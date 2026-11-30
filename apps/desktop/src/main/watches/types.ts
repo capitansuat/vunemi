@@ -4,9 +4,13 @@ import type { Schedule } from "../automations.js";
 
 /**
  * What the watched product is, as far as a page said so; the codes settle sameness, the name only suggests it.
- * `at`: the variant's own address, where nothing else tells it from its siblings; then only what states it is the product.
+ * `at`: the variant's own address, always a real http(s) one, where nothing else tells it from its siblings; then only
+ * what states it is the product.
+ * `told`: it stated no such address, and its siblings lacked what told it. Read again only by exactly the same name and
+ * codes: "page", which may be those of the product block; "offer", stated by an offer itself. "none": nothing will tell it
+ * later, so it is refused at set-up. Shown nowhere, and like `at` kept on later readings and dropped for other sellers.
  */
-export interface Identity { name: string; gtin?: string; brand?: string; mpn?: string; sku?: string; currency?: string; at?: string }
+export interface Identity { name: string; gtin?: string; brand?: string; mpn?: string; sku?: string; currency?: string; at?: string; told?: "page" | "offer" | "none" }
 
 export type PriceCondition = { when: "below" | "above"; target: number } | { when: "change" | "drop" | "back" };
 export type PageCondition = { when: "any" } | { when: "words"; words: string[] } | { when: "sentence"; sentence: string };

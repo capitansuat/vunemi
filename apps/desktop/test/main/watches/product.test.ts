@@ -574,7 +574,7 @@ describe("mainOffer: one product stated twice", () => {
     for (const other of [{ ...app, sku: "L2" }, { ...app, name: "Lamp 2" }, { ...app, offers: offer(99, { url: `${P}?variant=45` }) }]) expect(offers(page([theme, other])), JSON.stringify(other)).toHaveLength(2);
     // An address that another one states too never becomes the watch's.
     const twins = { "@type": "ProductGroup", name: "Lamp", url: P, hasVariant: [1, 2].map((n) => ({ "@type": "Product", offers: offer(n, offerAt) })) };
-    for (const v of variantsOf(mainOffer(page([twins])))) expect(v.identity.at).not.toBe(`${P}?variant=44`);
+    for (const v of variantsOf(mainOffer(page([twins])))) expect(v.identity).toEqual({ name: "Lamp", currency: "GBP", told: "none" });
   });
 
   it("is not one where a code, name or address says otherwise", () => {
@@ -664,6 +664,25 @@ describe("mainOffer: a code the page no longer states", () => {
     const first = isOffer(mainOffer(both));
     expect(first.price).toBe(10);
     expect(mainOffer(page([{ ...tee(offer(30, { sku: "SKU2002" })), url: "/tee" }], { url: "https://shop.example/tee" }), first.identity, "https://shop.example/tee")).toBeNull();
+  });
+
+  it("says what told it, never with an address no page states", () => {
+    const kept = (ld: object, n = 0) => { const found = mainOffer(at(ld)); const o = found && "variants" in found ? found.variants[n] : (found as Offer); return { at: o?.identity.at, told: o?.identity.told }; };
+    expect(kept(tee(offer(10, { sku: "SKU1001" }), offer(20, { url: "?v=2" })))).toEqual({ told: "offer" });
+    expect(kept({ "@type": "ProductGroup", name: "Tee", hasVariant: [product("Tee", 10, { sku: "SKU1001" }), product("Tee", 20, { url: "?v=2" })] })).toEqual({ told: "page" });
+    expect(kept(bunch(offer(10), offer(20, { sku: "SKU2002" })))).toEqual({ told: "none" });
+    expect(kept(tee(offer(10, { sku: "SKU1001", url: T }), offer(20, { url: "?v=2" })))).toEqual({ at: T });
+    expect(kept(tee(offer(10, { sku: "SKU1001" }), offer(20, { sku: "SKU2002" })))).toEqual({});
+    // "none" is never read, not even by its codes; nor is anything else that is not known.
+    const one = at(tee(offer(10, { sku: "SKU1001" })));
+    for (const told of ["none", "x"] as "none"[]) expect(mainOffer(one, { name: "Tee", sku: "SKU1001", told }, T)).toBeNull();
+    for (const told of ["page", "offer"] as const) {
+      expect(isOffer(mainOffer(one, { name: "Tee", sku: "SKU1001", told }, T)).price).toBe(10);
+      for (const id of [{ name: "Tee", sku: "SKU1001", gtin: A }, { name: "Tee 2", sku: "SKU1001" }, { name: "Tee" }]) expect(mainOffer(one, { ...id, told }, T)).toBeNull();
+    }
+    const lent = at({ ...tee(offer(10)), sku: "SKU1001" });
+    expect(isOffer(mainOffer(lent, { name: "Tee", sku: "SKU1001", told: "page" }, T)).price).toBe(10);
+    expect(mainOffer(lent, { name: "Tee", sku: "SKU1001", told: "offer" }, T)).toBeNull();
   });
 
   it("nor when the watch was kept without more than that code", () => {
