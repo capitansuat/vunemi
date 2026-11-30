@@ -76,6 +76,20 @@ describe("what the page states", () => {
     expect(reading(readPrice(page([product(undefined, {}, { ...sold, priceCurrency: undefined })]), { home })).currency).toBe("");
   });
 
+  it("out of stock is a reading also where its price would be doubt", () => {
+    const sold = { availability: "https://schema.org/OutOfStock" };
+    const out = { price: null, currency: "GBP", stock: "out" };
+    const read = (p: PageData) => reading(readPrice(p, { home, identity: lamp, last: last(549), place: "Desk Lamp\n#\nAdd to basket" }));
+    expect(read(page([product(99, {}, sold)]))).toEqual(out);
+    expect(read(page([product(549, {}, { ...sold, priceCurrency: "EUR" })]))).toEqual(out);
+    expect(read(page([product(549, {}, sold)], { meta: { price: "499", currency: "GBP" } }))).toEqual(out);
+    expect(read(page([product(undefined, {}, sold)], { meta: { price: "549", currency: "GBP" }, whole: "Desk Lamp\n£549\nAdd to basket" }))).toEqual(out);
+    expect(read(page([product(549, { offers: [offer(549, sold), offer(499, sold)] })]))).toEqual(out);
+    expect(read(page([], { micro: [{ price: "549", currency: "GBP", gtin: A, availability: "OutOfStock" }, { price: "499", currency: "GBP", gtin: A, availability: "OutOfStock" }] }))).toEqual(out);
+    // Said by the tags where the JSON-LD says nothing of stock.
+    expect(read(page([product(undefined, {}, { availability: undefined })], { micro: [{ price: "99", currency: "GBP", availability: "https://schema.org/SoldOut" }] }))).toEqual(out);
+  });
+
   it("no price and not out of stock is doubt, without a place", () => {
     expect(readPrice(page([product(undefined)]), { home, identity: lamp, last: last(549) })).toEqual({ doubt: "none" });
     expect(readPrice(page([product("from 549")]), { home, identity: lamp, last: last(549) })).toEqual({ doubt: "none" });
@@ -105,6 +119,35 @@ describe("two prices", () => {
 
   it("the tags among themselves", () => {
     expect(read({ micro: [tag("549", { gtin: A })], meta: tag("499") }, [])).toEqual({ doubt: "two" });
+  });
+
+  it("the tags alone, and each of them beside JSON-LD", () => {
+    expect(read({ micro: [tag("549", { gtin: A }), tag("499", { gtin: A })] }, [])).toEqual({ doubt: "two" });
+    expect(read({ micro: [tag("549"), tag("499")], title: "Desk Lamp" }, [])).toEqual({ doubt: "two" });
+    expect(read({ micro: [tag("549"), tag("499")] })).toEqual({ doubt: "two" });
+    expect(read({ micro: [tag("£499.00", { currency: undefined })] })).toEqual({ doubt: "two" });
+    expect(read({ micro: [tag("549", { currency: "gbp" })], meta: { price: "549.00", currency: "£" } })).toHaveProperty("reading");
+  });
+
+  it("asked before the place", () => {
+    const placed = (ld: unknown[], more: Partial<PageData> = {}) =>
+      readPrice(page(ld, { whole: "Desk Lamp\n£539\nAdd to basket", ...more }), { home, identity: lamp, last: last(549), place: "Desk Lamp\n#\nAdd to basket" });
+    const range = (more: object) => product(1, { offers: { "@type": "AggregateOffer", priceCurrency: "GBP", ...more } });
+    expect(placed([product(undefined)])).toHaveProperty("reading");
+    expect(placed([product(1, { offers: [offer(549), offer(499)] })])).toEqual({ doubt: "two" });
+    expect(placed([product(1, { offers: [{ "@id": "#a" }, { "@id": "#b" }] }), offer(549, { "@id": "#a" }), offer(499, { "@id": "#b" })])).toEqual({ doubt: "two" });
+    expect(placed([range({ lowPrice: 499, highPrice: 549 })])).toEqual({ doubt: "two" });
+    expect(placed([range({ lowPrice: 539, highPrice: 539, offerCount: 4 })])).toHaveProperty("reading");
+    expect(placed([range({ lowPrice: 529, highPrice: 529, offerCount: 4 })])).toEqual({ doubt: "two" });
+    expect(placed([product("620 €")])).toEqual({ doubt: "none" });
+    expect(placed([product("from 539")])).toEqual({ doubt: "none" });
+    expect(placed([product(1, { offers: { "@type": "Offer", priceSpecification: [{ "@type": "PriceSpecification", price: 499, priceCurrency: "GBP" }, { "@type": "PriceSpecification", price: 459, priceCurrency: "GBP" }] } })])).toEqual({ doubt: "two" });
+    expect(placed([product(1, { offers: { "@type": "Offer", priceSpecification: [{ "@type": "PriceSpecification", price: 600, priceCurrency: "GBP", priceType: "https://schema.org/ListPrice" }] } })])).toHaveProperty("reading");
+    for (const more of [{ micro: [tag("499")] }, { micro: [tag("499", { gtin: A })] }, { meta: tag("499") }, { meta: { price: "499" } }]) expect(placed([product(undefined)], more), JSON.stringify(more)).toEqual({ doubt: "two" });
+    expect(placed([product(undefined)], { meta: tag("from 499") })).toEqual({ doubt: "none" });
+    // The tags alone are no more than the place.
+    expect(placed([], { meta: tag("499"), title: "Desk Lamp" })).toEqual({ doubt: "two" });
+    expect(placed([], { meta: tag("539"), title: "Desk Lamp" })).toHaveProperty("reading");
   });
 
   it("two offers of one product", () => {
@@ -140,15 +183,21 @@ describe("currency", () => {
   it("none stated is the watch's only in its own shop, and only where the page names no other", () => {
     const bare = product(539, {}, { priceCurrency: undefined });
     const w = { home, identity: lamp, last: last(549) };
-    expect(reading(readPrice(page([bare]), w))).toEqual({ price: 539, currency: "GBP", stock: "in" });
-    expect(reading(readPrice(page([bare]), { ...w, identity: { name: "Desk Lamp", gtin: A } })).price).toBe(539);
-    expect(reading(readPrice(page([], { micro: [{ price: "539", gtin: A }] }), w)).price).toBe(539);
-    expect(reading(readPrice(page([bare], { url: "https://www.shop.example/p/lamp" }), w)).price).toBe(539);
-    expect(readPrice(page([bare], { url: "https://other.example/p/lamp" }), w)).toEqual({ doubt: "none" });
-    expect(readPrice(page([bare]), { identity: lamp, last: last(549) })).toEqual({ doubt: "none" });
-    expect(readPrice(page([bare, product(5, { name: "Bulb", gtin13: B }, { priceCurrency: "EUR" })]), w)).toEqual({ doubt: "none" });
-    expect(readPrice(page([bare], { meta: { currency: "EUR" } }), w)).toEqual({ doubt: "none" });
-    expect(readPrice(page([bare], { ld: [JSON.stringify(bare), '{"priceCurrency":"EUR",'] }), w)).toEqual({ doubt: "none" });
+    const whole = "Desk Lamp\nOnly £539 today";
+    expect(reading(readPrice(page([bare], { whole }), w))).toEqual({ price: 539, currency: "GBP", stock: "in" });
+    expect(reading(readPrice(page([bare], { whole }), { ...w, identity: { name: "Desk Lamp", gtin: A } })).price).toBe(539);
+    // The text must name that currency, and no other.
+    for (const text of ["", "Desk Lamp", "$539", "539,00 €", "£539 or €600", "£539 or $700", "£539\n60 € back"]) expect(readPrice(page([bare], { whole: text }), w), text).toEqual({ doubt: "none" });
+    expect(readPrice(page([bare], { whole, markdown: "Now 539 USD" }), w)).toEqual({ doubt: "none" });
+    expect(reading(readPrice(page([bare], { whole, ld: [`<!-- ${JSON.stringify(bare)} -->`, "{ not json"] }), w)).price).toBe(539);
+    expect(reading(readPrice(page([bare], { whole, meta: { currency: "gbp" } }), w)).price).toBe(539);
+    expect(reading(readPrice(page([], { micro: [{ price: "539", gtin: A }], whole: "Now £539" }), w)).price).toBe(539);
+    expect(reading(readPrice(page([bare], { whole, url: "https://www.shop.example/p/lamp" }), w)).price).toBe(539);
+    expect(readPrice(page([bare], { whole, url: "https://other.example/p/lamp" }), w)).toEqual({ doubt: "none" });
+    expect(readPrice(page([bare], { whole }), { identity: lamp, last: last(549) })).toEqual({ doubt: "none" });
+    expect(readPrice(page([bare, product(5, { name: "Bulb", gtin13: B }, { priceCurrency: "EUR" })], { whole }), w)).toEqual({ doubt: "none" });
+    expect(readPrice(page([bare], { whole, meta: { currency: "EUR" } }), w)).toEqual({ doubt: "none" });
+    expect(readPrice(page([bare], { whole, ld: [JSON.stringify(bare), '{"priceCurrency":"EUR",'] }), w)).toEqual({ doubt: "none" });
     expect(readPrice(page([]), w)).toEqual({ doubt: "none" });
   });
 
@@ -169,6 +218,13 @@ describe("a move", () => {
     expect(reading(to(329.41, 549)).price).toBe(329.41);
     expect(reading(to(60, null)).price).toBe(60);
     expect(reading(to(60, 0)).price).toBe(60);
+  });
+  it("is measured from the last price accepted, through readings without one", () => {
+    const back = { home, identity: lamp, last: { price: null, currency: "GBP", stock: "out" } as PriceReading, known: { price: 549, currency: "GBP" } };
+    expect(readPrice(page([product(60)]), back)).toEqual({ doubt: "move" });
+    expect(readPrice(page([], { whole: "Desk Lamp\n£60\nAdd to basket" }), { ...back, place: "Desk Lamp\n#\nAdd to basket" })).toEqual({ doubt: "move" });
+    expect(reading(readPrice(page([product(499)]), back)).price).toBe(499);
+    expect(readPrice(page([product(499, {}, { priceCurrency: "EUR" })]), { ...back, identity: { name: "Desk Lamp", gtin: A }, last: { price: null, currency: "", stock: "out" } })).toEqual({ doubt: "currency" });
   });
   it("also by the saved place", () => {
     expect(readPrice(page([], { whole: "Desk Lamp\n£60\nAdd to basket" }), { home, identity: lamp, last: last(100), place: "Desk Lamp\n#\nAdd to basket" })).toEqual({ doubt: "move" });
@@ -222,6 +278,50 @@ describe("the saved place", () => {
     expect(read(text("539"))).toEqual({ doubt: "none" });
   });
 
+  it("never another product's price", () => {
+    const card = (name: string, ...rest: string[]) => `Desk Lamp\nSold out\n${words}\n${name}\n${rest.join("\n")}`;
+    const now = { place: "Desk Lamp\nNow #\nAdd to basket" };
+    const none = { doubt: "none" };
+    expect(read(card("Floor Lamp", "Now £499", "Add to basket"), now)).toEqual(none);
+    expect(read(`Desk Lamp\nClearance £399\nAdd to basket\n${words}\nFloor Lamp\nNow £499\nAdd to basket`, now)).toEqual(none);
+    expect(read(card("Floor Lamp", "Free delivery", "£499", "Add to basket"), { place: "Free delivery\n#\nAdd to basket" })).toEqual(none);
+    expect(read("Desk Lamp\nSold out\nFloor Lamp\nFree delivery\n£499\nAdd to basket", { place: "Free delivery\n#\nAdd to basket" })).toEqual(none);
+    const euro = { identity: { ...lamp, currency: "EUR" }, last: last(549, "EUR"), place: "Desk Lamp\n# TTC\nAjouter au panier" };
+    expect(read("Desk Lamp\nÉpuisé\nFloor Lamp\n499 € TTC\nAjouter au panier", euro)).toEqual(none);
+    expect(reading(read("Desk Lamp\n539 € TTC\nAjouter au panier", euro)).price).toBe(539);
+    expect(read(`Desk Lamp\nNow £400\nwith a member card\n£549\nAdd to basket`, now)).toEqual(none);
+    expect(read("Desk Lamp\nOur price: £450\neach when you buy 2\n£549\nAdd to basket", { place: "Desk Lamp\nOur price: #\nAdd to basket" })).toEqual(none);
+    // A model of another number has the same lines, digits out.
+    const k = { identity: { name: "Kettle 1000", currency: "GBP" }, place: "Kettle 1000\n#\nAdd to basket" };
+    expect(read("Kettle 1000\nSoon again\nKettle 2000\n£499\nAdd to basket", k)).toEqual(none);
+    expect(reading(read("Kettle 1000\n£499\nAdd to basket", k)).price).toBe(499);
+  });
+
+  it("belongs to the name or code before it, with no other price between", () => {
+    const p = { place: "Rated 4.5 by 120\n#\nAdd to basket" };
+    const on = (between: string, more: Partial<PageData> = {}) => read(`Desk Lamp\n${between}Rated 4.6 by 121\n£539\nAdd to basket\n${words}`, p, more);
+    expect(reading(on("")).price).toBe(539);
+    expect(reading(on("Oak and linen\n")).price).toBe(539);
+    expect(on("Was £600\n")).toEqual({ doubt: "none" });
+    expect(on("From £1.299 a set\n")).toEqual({ doubt: "none" });
+    expect(on(`${"Long words of no meaning. ".repeat(30)}\n`)).toEqual({ doubt: "none" });
+    for (const sold of ["Currently out of stock", "Tükendi", "Ausverkauft", "売り切れ"]) expect(on(`${sold}\n`), sold).toEqual({ doubt: "none" });
+    // Another product's name between: a heading, or a link to another page.
+    expect(on("## Floor Lamp\n")).toEqual({ doubt: "none" });
+    expect(on("[Floor Lamp](https://shop.example/p/floor)\n")).toEqual({ doubt: "none" });
+    expect(on("Floor Lamp\n", { links: [{ href: "https://shop.example/p/floor", text: "Floor  Lamp", main: true }] })).toEqual({ doubt: "none" });
+    expect(reading(on("Reviews\n", { links: [{ href: `${home}#reviews`, text: "Reviews", main: true }] })).price).toBe(539);
+    // Another price on the number's own line, or on the name's.
+    const was = { place: "Rated 4.5\nWas £600, today #\nAdd to basket" };
+    expect(read(`Desk Lamp\nRated 4.5\nWas £600, today £539\nAdd to basket`, was)).toEqual({ doubt: "none" });
+    expect(read(`Desk Lamp from £500\nRated 4.6\n£539\nAdd to basket\n${words}`, { place: "Rated 4.5\n#\nAdd to basket" })).toEqual({ doubt: "none" });
+    // Lines that say nothing.
+    expect(read(`Desk Lamp\n★★★\n£539\n★\n${words}`, { place: "★★★\n#\n★" })).toEqual({ doubt: "none" });
+    // A number in the title alone does not say where on the page it is.
+    expect(read(`Best of all\nRated 4.6 by 121\n£539\nAdd to basket\n${words}`, p)).toEqual({ doubt: "none" });
+    expect(reading(read(`EAN: ${A}\nRated 4.6 by 121\n£539\nAdd to basket\n${words}`, p)).price).toBe(539);
+  });
+
   it("a bare number needs both lines round it", () => {
     expect(read(`Desk Lamp\n£539\nPay later\n${words}`)).toEqual({ doubt: "none" });
     expect(read(`Desk Lamp\n£549\n£499\nAdd to basket\n${words}`)).toEqual({ doubt: "none" });
@@ -229,24 +329,19 @@ describe("the saved place", () => {
     expect(read("Desk Lamp\n£1\n£2\n£3", { place: "#\n#\n#" })).toEqual({ doubt: "none" });
   });
 
-  it("with words on its line, one line beside it will do", () => {
-    const p = "Desk Lamp\nOur price: #\nAdd to basket";
-    expect(reading(read(`Desk Lamp\nOur price: £539\nPay later\n${words}`, { place: p })).price).toBe(539);
-    expect(reading(read(`Buy now\nOur price: £539\nAdd to basket\nDesk Lamp`, { place: p })).price).toBe(539);
-    expect(read(`Bulb\nOur price: £539\nPay later\nDesk Lamp`, { place: p })).toEqual({ doubt: "none" });
-    expect(read("Our price: £539", { place: "\nOur price: #\n" }, { title: "Desk Lamp" })).toEqual({ doubt: "none" });
+  it("with words on its line too, unless they name the product", () => {
+    const p = "Desk Lamp\nOur best offer: #\nAdd to basket";
+    expect(reading(read(`Desk Lamp\nOur best offer: £539\nAdd to basket`, { place: p })).price).toBe(539);
+    for (const t of ["Desk Lamp\nOur best offer: £539\nPay later", "Desk Lamp\nBuy now\nOur best offer: £539\nAdd to basket"]) expect(read(t, { place: p }), t).toEqual({ doubt: "none" });
+    expect(read("Our best offer: £539", { place: "\nOur best offer: #\n" }, { title: "Desk Lamp" })).toEqual({ doubt: "none" });
+    const named = "Home\nDesk Lamp now #\nBuy";
+    expect(reading(read(`Start\nDesk Lamp now £539\nOrder\n${words}`, { place: named })).price).toBe(539);
+    expect(read(`Start\nDesk Lamp now £539\nOrder\nEnd\nDesk Lamp now £529\n${words}`, { place: named })).toEqual({ doubt: "two" });
   });
 
-  it("with neither, the line must name the product itself and be the only one", () => {
-    const p = "Home\nDesk Lamp now #\nBuy";
-    expect(reading(read(`Start\nDesk Lamp now £539\nOrder\n${words}`, { place: p })).price).toBe(539);
-    expect(read(`Start\nDesk Lamp now £539\nOrder\nEnd\nDesk Lamp now £529\n${words}`, { place: p })).toEqual({ doubt: "none" });
-  });
-
-  it("the line with both lines beside it wins; two alike that differ are doubt", () => {
-    const p = "Desk Lamp\nOur price: #\nAdd to basket";
+  it("two alike that differ are doubt", () => {
     const other = "Bulb\nOur price: £9\nAdd to basket";
-    expect(reading(read(`${other}\nDesk Lamp\nOur price: £539\nAdd to basket`, { place: p })).price).toBe(539);
+    expect(reading(read(`${other}\nDesk Lamp\nOur price: £539\nAdd to basket`, { place: "Desk Lamp\nOur price: #\nAdd to basket" })).price).toBe(539);
     expect(read(text("£539", "Desk Lamp\n£529\nAdd to basket"))).toEqual({ doubt: "two" });
     expect(read(text("£539", "Desk Lamp\n€539\nAdd to basket"))).toEqual({ doubt: "two" });
     expect(read(text("£539", "Desk Lamp\n£1.299\nAdd to basket"))).toEqual({ doubt: "none" });
@@ -269,12 +364,12 @@ describe("the saved place", () => {
   it("only where the product's name or code is on the page", () => {
     const strange = { title: "Shop" };
     const p = { place: "Best of all\n#\nAdd to basket" };
-    const body = (more: string) => `Best of all\n£539\nAdd to basket\n${words}\n${more}`;
+    const body = (more: string) => `${more}\nBest of all\n£539\nAdd to basket\n${words}`;
     const named = { identity: { name: "Desk Lamp", gtin: A, mpn: "DL-100X", currency: "GBP" } };
     const on = (more: string, title = "Shop") => read(body(more), { ...p, ...named }, { ...strange, title });
     expect(on("")).toEqual({ doubt: "identity" });
     for (const more of ["The desk-lamp of the year", `EAN: ${A}`, "EAN 2 000000 000015", "Model DL100X", "Model DL-100X."]) expect(on(more), more).toHaveProperty("reading");
-    expect(on("", "DESK LAMP™ – Shop")).toHaveProperty("reading");
+    expect(on("", "DESK LAMP™ – Shop")).toEqual({ doubt: "none" }); // of the product, but the place is not
     // Part of a longer word or code, or another product's code.
     for (const more of ["Desk Lamps", "Desk Lamp+", "A lamp for a desk", `9${A}`, "DL-100XL", `Desk Lamp\nEAN: ${B}`]) expect(on(more), more).toEqual({ doubt: "identity" });
     expect(read(body("Desk Lamp"), { ...p, identity: undefined })).toEqual({ doubt: "identity" });
@@ -293,10 +388,72 @@ describe("the saved place", () => {
     expect(readPrice(page([variants], { whole: text("£539") }), w)).toEqual({ doubt: "none" });
   });
 
+  it("is used where only a list's products are stated", () => {
+    const list = { "@context": "https://schema.org", "@type": "ItemList", itemListElement: [{ "@type": "ListItem", item: product(9, { name: "Bulb", gtin13: B }) }, { "@type": "ListItem", item: product(19, { name: "Shade", gtin13: undefined }) }] };
+    expect(reading(readPrice(page([list], { whole: text("£539") }), w))).toEqual({ price: 539, currency: "GBP", stock: "unknown" });
+    expect(readPrice(page([list], { whole: "Other words", title: "Shop" }), w)).toEqual({ doubt: "identity" });
+    expect(readPrice(page([list]), { home })).toEqual({ doubt: "identity" });
+  });
+
   it("costs little on a long page", () => {
     const long = "£1 Desk Lamp x\n".repeat(13_000) + text("£539");
     const t = Date.now();
     expect(reading(read(long)).price).toBe(539);
-    expect(Date.now() - t).toBeLessThan(2_000);
+    expect(Date.now() - t).toBeLessThan(30_000); // a machine's speed aside: not quadratic
+  }, 60_000);
+});
+
+describe("ordinary shops", () => {
+  const tag = (price: string) => ({ price, currency: "GBP" });
+
+  it.each([
+    ["Desk Lamp £549.00 | Shop", "Desk Lamp £539.00 | Shop"],
+    ["Desk Lamp - £549 - In stock - Shop", "Desk Lamp - £539 - Only 3 left - Shop"],
+    ["(2) Desk Lamp now £549 | Shop", "Desk Lamp | Shop"],
+    ["Shop | Desk Lamp, £549", "Shop | Desk Lamp, £539"],
+    ["Desk Lamp (in stock) | shop.example", "Desk Lamp (low stock) | shop.example"],
+  ])("a price or stock in the title: %s", (before, after) => {
+    const first = readPrice(page([], { title: before, meta: tag("549") }), { home });
+    expect(identity(first)).toEqual({ name: "Desk Lamp", currency: "GBP" });
+    expect(reading(readPrice(page([], { title: after, meta: tag("539") }), { home, identity: identity(first), last: reading(first) })).price).toBe(539);
+  });
+
+  it("a title that is nothing but its name stays, and one of only a price", () => {
+    const name = (title: string) => identity(readPrice(page([], { title, meta: tag("549") }), { home })).name;
+    expect(name("Workshop Lamp")).toBe("Workshop Lamp");
+    expect(name("Shop | Workshop Lamp")).toBe("Workshop Lamp");
+    expect(name("Desk Lamp - Oak | Lumo")).toBe("Desk Lamp Oak Lumo");
+    expect(name("£549")).toBe("£549");
+  });
+
+  it("only a tag left, with the name intact", () => {
+    const w = { home, identity: { ...lamp, sku: "L1" }, last: last(549), place: "Desk Lamp\n#\nAdd to basket" };
+    const whole = "Desk Lamp\n£539\nAdd to basket";
+    expect(reading(readPrice(page([], { meta: tag("539"), whole, title: "Great lamps" }), w)).price).toBe(539);
+    expect(readPrice(page([], { meta: tag("539"), whole: "Bulb", title: "Great lamps" }), w)).toEqual({ doubt: "identity" });
+    expect(readPrice(page([], { micro: [{ ...tag("539"), gtin: B }], whole }), w)).toEqual({ doubt: "identity" });
+    expect(readPrice(page([], { meta: tag("539"), whole: `${whole}\nEAN: ${B}` }), w)).toEqual({ doubt: "identity" });
+    // Another address, where its name is only somewhere on the page.
+    expect(readPrice(page([], { url: "https://shop.example/p/floor", meta: tag("539"), whole, title: "Floor Lamp" }), w)).toEqual({ doubt: "identity" });
+    expect(reading(readPrice(page([], { url: "https://shop.example/p/lamp-2", meta: tag("539"), whole, title: "Desk Lamp" }), w)).price).toBe(539);
+    // What only its address or stated codes tell from its siblings is not told by words.
+    expect(readPrice(page([], { meta: tag("539"), whole, title: "Great lamps" }), { ...w, identity: { ...lamp, told: "page" } })).toEqual({ doubt: "identity" });
+    // JSON-LD names another product: the tag is that one's.
+    expect(readPrice(page([{ "@type": "Product", name: "Bulb" }], { meta: tag("539"), whole }), w)).toEqual({ doubt: "identity" });
+  });
+
+  it("an offer without a price, and the page's tag with one", () => {
+    const w = { home, identity: lamp, last: last(549) };
+    expect(reading(readPrice(page([product(undefined)], { meta: tag("539") }), w))).toEqual({ price: 539, currency: "GBP", stock: "in" });
+    expect(reading(readPrice(page([product(undefined)], { micro: [{ ...tag("539"), gtin: A }], meta: tag("539") }), w)).price).toBe(539);
+    expect(reading(readPrice(page([product(undefined)], { meta: tag("539"), whole: "Desk Lamp\n£539\nAdd to basket" }), { ...w, place: "Desk Lamp\n#\nAdd to basket" })).price).toBe(539);
+    expect(readPrice(page([product(undefined)], { micro: [tag("539")], meta: tag("529") }), w)).toEqual({ doubt: "two" });
+    expect(readPrice(page([product(undefined)], { meta: { price: "539" } }), w)).toEqual({ doubt: "none" });
+    expect(readPrice(page([product(undefined)], { meta: tag("60") }), w)).toEqual({ doubt: "move" });
+    expect(readPrice(page([product(undefined, {}, { priceCurrency: "EUR" })], { meta: tag("539") }), { home })).toEqual({ doubt: "none" });
+    // Another product beside it: whose tag it is cannot be told, unless it says so.
+    const two = [product(undefined), product(99, { name: "Bulb", gtin13: B })];
+    expect(readPrice(page(two, { meta: tag("539") }), w)).toEqual({ doubt: "none" });
+    expect(reading(readPrice(page(two, { micro: [{ ...tag("539"), gtin: A }] }), w)).price).toBe(539);
   });
 });

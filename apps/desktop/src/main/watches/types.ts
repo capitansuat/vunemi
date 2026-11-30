@@ -30,6 +30,8 @@ export interface WatchEvent { at: number; kind: "report" | "switch" | "candidate
 export interface Watch {
   id: string; title: string; spec: WatchSpec; schedule: Schedule; enabled: boolean; createdAt: number; lastSlot?: number; lastCheckAt?: number;
   identity?: Identity; place?: string; last?: PriceReading; lastReported?: PriceReading; met?: boolean;
+  /** The last price accepted, kept through readings without one. */
+  known?: { price: number; currency: string };
   seen?: string[]; lines?: string[]; noise?: string[]; failures: number; unreadable?: string; toldUnreadable?: boolean; doubtful?: string;
   outStreak: number; rung2At?: number; rung2Hash?: string; rung3At?: number; switchedAt?: number; sentenceCalls?: { day: string; n: number };
   sources: { url: string; seller: string; identity: Identity; last?: PriceReading; checkedAt?: number }[]; refused: string[]; candidate?: Candidate; events: WatchEvent[];
