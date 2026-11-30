@@ -20,16 +20,19 @@ export async function checkMail(account: MailAccount, w: Watch): Promise<MailChe
     try { open = await account.running(); } catch { open = false; }
     if (!open) return { unread: "closed" };
   }
+  const sender = spec.from?.trim();
+  const words = spec.words?.trim();
   let found: MessageSummary[];
   try {
     // No `days`: Outlook refuses it together with from or text. Dates are compared here.
-    found = await account.search({ ...(spec.from && { from: spec.from }), ...(spec.words && { text: spec.words }), limit: LIMIT });
+    // INBOX: without a mailbox Outlook searches every folder (Sent, Drafts, Junk); each account reads "INBOX" as its inbox.
+    found = await account.search({ ...(sender && { from: sender }), ...(words && { text: words }), mailbox: "INBOX", limit: LIMIT });
   } catch {
     return { unread: "mail" };
   }
   if (!Array.isArray(found)) return { unread: "mail" };
 
-  const from = spec.from?.trim().toLowerCase();
+  const from = sender?.toLowerCase();
   const first = w.seen === undefined;
   const known = new Set(w.seen ?? []);
   const added: string[] = [];
@@ -39,7 +42,8 @@ export async function checkMail(account: MailAccount, w: Watch): Promise<MailChe
     if (from && String(m.from?.address ?? "").trim().toLowerCase() !== from) return;
     known.add(m.id);
     const at = Date.parse(m.date);
-    if (Number.isFinite(at)) {
+    // IMAP writes a message with no Date header as 1970-01-01: no date, not an old one.
+    if (Number.isFinite(at) && at > 0) {
       if (at > w.createdAt) fresh.push({ m, at, order });
       else if (first) added.push(m.id); // already there when the watch was made
     } else if (first) added.push(m.id);

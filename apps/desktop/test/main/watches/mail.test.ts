@@ -62,11 +62,31 @@ describe("checkMail", () => {
     expect(await checkMail(account([], new Error("x")).a, watch())).toEqual({ unread: "closed" });
     const { a, queries } = account([], true);
     expect(await checkMail(a, watch({ from: "a@x.example", words: "invoice" }))).toEqual({ fresh: [], seen: [] });
-    expect(queries).toEqual([{ from: "a@x.example", text: "invoice", limit: 50 }]);
+    expect(queries).toEqual([{ from: "a@x.example", text: "invoice", mailbox: "INBOX", limit: 50 }]);
   });
   it("never asks with days", async () => {
     const { a, queries } = account([]);
     await checkMail(a, watch({ from: "a@x.example" }));
     expect(queries[0]).not.toHaveProperty("days");
+  });
+  it("searches the inbox only, even with no sender or words, and ignores blank ones", async () => {
+    const { a, queries } = account([]);
+    await checkMail(a, watch({ from: "  ", words: " " }));
+    expect(queries).toEqual([{ mailbox: "INBOX", limit: 50 }]);
+  });
+  it("trims the sender and words it sends", async () => {
+    const { a, queries } = account([]);
+    await checkMail(a, watch({ from: " a@x.example ", words: " bill " }));
+    expect(queries[0]).toMatchObject({ from: "a@x.example", text: "bill" });
+  });
+  it("a date of 1970 (IMAP with no Date header) is undated: by id, silent at the first check", async () => {
+    const { a } = account([msg("5", "1970-01-01T00:00:00.000Z")]);
+    expect(await checkMail(a, watch())).toEqual({ fresh: [], seen: ["5"] });
+    expect(await checkMail(a, watch({}, { seen: [] }))).toEqual({ fresh: [expect.objectContaining({ id: "5" })], seen: ["5"] });
+  });
+  it("sorts by date itself, whatever order the server answered in", async () => {
+    const { a } = account([msg("1", "2026-11-30T11:00:00Z"), msg("2", "2026-11-30T13:00:00Z"), msg("3", "2026-11-30T12:00:00Z")]);
+    const r = await checkMail(a, watch({}, { seen: [] })) as { seen: string[] };
+    expect(r.seen).toEqual(["1", "3", "2"]);
   });
 });
