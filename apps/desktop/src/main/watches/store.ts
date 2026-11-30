@@ -5,7 +5,7 @@
  *
  * What a watch accumulates is capped on every write, so a long-running one
  * cannot grow the file without end: the newest 20 events, the newest 1,000
- * seen keys, the first 2 other sellers.
+ * seen keys, the newest 2 other sellers. All three lists are oldest first.
  */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ const MAX_SOURCES = 2;
 function trim(w: Watch): void {
   if (w.events.length > MAX_EVENTS) w.events = w.events.slice(-MAX_EVENTS);
   if (w.seen && w.seen.length > MAX_SEEN) w.seen = w.seen.slice(-MAX_SEEN);
-  if (w.sources.length > MAX_SOURCES) w.sources = w.sources.slice(0, MAX_SOURCES);
+  if (w.sources.length > MAX_SOURCES) w.sources = w.sources.slice(-MAX_SOURCES);
 }
 
 export class WatchStore {
@@ -44,19 +44,22 @@ export class WatchStore {
 
   add(input: NewWatch, now: number): Watch {
     if (this.items.length >= MAX_WATCHES) throw new Error(t("watches.full", { max: MAX_WATCHES }));
-    const item: Watch = { failures: 0, outStreak: 0, sources: [], refused: [], events: [], enabled: true, createdAt: now, ...structuredClone(input), id: randomUUID() };
+    const item: Watch = { failures: 0, outStreak: 0, sources: [], refused: [], events: [], enabled: true, createdAt: now, ...(structuredClone(Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined))) as NewWatch), id: randomUUID() };
     trim(item);
     this.items.push(item);
     this.save();
     return structuredClone(item);
   }
 
-  /** Edits the stored watch in place; false, and nothing written, when it is gone (deleted while a check ran). */
+  /** Edits the stored watch; false, and nothing written, when it is gone (deleted while a check ran). */
   change(id: string, edit: (w: Watch) => void): boolean {
     const item = this.items.find((w) => w.id === id);
     if (!item) return false;
-    edit(item);
-    trim(item);
+    // Edited as a copy: an edit that throws leaves the stored watch as it was.
+    const copy = structuredClone(item);
+    edit(copy);
+    trim(copy);
+    this.items[this.items.indexOf(item)] = copy;
     this.save();
     return true;
   }

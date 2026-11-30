@@ -24,6 +24,21 @@ describe("the watch store", () => {
     expect(store.get(w.id)).toEqual(w);
   });
 
+  it("does not let an explicit undefined overwrite a default", () => {
+    const store = new WatchStore(file);
+    const w = store.add({ ...kettle, enabled: undefined, failures: undefined, events: undefined, createdAt: undefined }, 5);
+    expect(w).toMatchObject({ enabled: true, failures: 0, events: [], createdAt: 5 });
+  });
+
+  it("leaves the stored watch unchanged when the edit throws", () => {
+    const store = new WatchStore(file);
+    const w = store.add(kettle, 1);
+    const before = readFileSync(file, "utf8");
+    expect(() => store.change(w.id, (x) => { x.title = "Half"; x.events.push(event(1)); throw new Error("boom"); })).toThrow("boom");
+    expect(store.get(w.id)).toEqual(w);
+    expect(readFileSync(file, "utf8")).toBe(before);
+  });
+
   it("survives reopening", () => {
     const store = new WatchStore(file);
     const w = store.add(kettle, 1);
@@ -55,7 +70,7 @@ describe("the watch store", () => {
     expect(new WatchStore(file).list()).toHaveLength(20);
   });
 
-  it("cuts events to the newest 20, seen to the newest 1,000 and sources to 2", () => {
+  it("cuts events to the newest 20, seen to the newest 1,000 and sources to the newest 2", () => {
     const store = new WatchStore(file);
     const source = (n: number) => ({ url: `https://seller${n}.example/p`, seller: `Seller ${n}`, identity: { name: "Kettle" } });
     const w = store.add({ ...kettle, events: Array.from({ length: 25 }, (_, i) => event(i)), seen: Array.from({ length: 1005 }, (_, i) => `k${i}`), sources: [source(1), source(2), source(3)] }, 1);
@@ -63,14 +78,14 @@ describe("the watch store", () => {
     expect(w.seen).toHaveLength(1000);
     expect(w.seen?.[0]).toBe("k5");
     expect(w.seen?.at(-1)).toBe("k1004");
-    expect(w.sources.map((s) => s.seller)).toEqual(["Seller 1", "Seller 2"]);
+    expect(w.sources.map((s) => s.seller)).toEqual(["Seller 2", "Seller 3"]);
     // Growing through change is cut the same way, and on disk too.
     store.change(w.id, (x) => { for (let i = 25; i < 40; i++) x.events.push(event(i)); x.seen!.push("new"); x.sources.push(source(4)); });
     const got = new WatchStore(file).get(w.id)!;
     expect(got.events.map((e) => e.at)).toEqual(Array.from({ length: 20 }, (_, i) => i + 20));
     expect(got.seen).toHaveLength(1000);
     expect(got.seen?.at(-1)).toBe("new");
-    expect(got.sources).toHaveLength(2);
+    expect(got.sources.map((x) => x.seller)).toEqual(["Seller 3", "Seller 4"]);
   });
 
   it("does not cap long lines or noise", () => {
