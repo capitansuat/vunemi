@@ -146,13 +146,17 @@ export class PageReader {
     });
     ses.webRequest.onHeadersReceived((details, callback) => {
       if (details.resourceType !== "mainFrame") return callback({});
-      const headers = { ...details.responseHeaders };
-      const add = (header: string, value: string) => {
-        const name = Object.keys(headers).find((h) => h.toLowerCase() === header.toLowerCase()) ?? header;
-        headers[name] = [...(headers[name] ?? []), value];
-      };
-      add("Content-Security-Policy", PAGE_POLICY);
-      add("Permissions-Policy", NO_FEATURES);
+      const headers: Record<string, string[]> = {};
+      const csp = [PAGE_POLICY];
+      for (const [name, values] of Object.entries(details.responseHeaders ?? {})) {
+        const header = name.toLowerCase();
+        // Each of a site's content policies stands on its own, so ours only adds one.
+        if (header === "content-security-policy") csp.unshift(...values);
+        // The permissions are one list, though: where part of it can't be read, all of it is dropped, ours too. So only ours.
+        else if (header !== "permissions-policy" && header !== "feature-policy") headers[name] = values;
+      }
+      headers["Content-Security-Policy"] = csp;
+      headers["Permissions-Policy"] = [NO_FEATURES];
       callback({ responseHeaders: headers });
     });
     return (this.ses = ses);

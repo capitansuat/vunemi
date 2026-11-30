@@ -3,7 +3,7 @@
  * server of its own. Not a vitest file: run it with
  *   node apps/desktop/test/main/watches/reader-live.mjs
  * Node bundles the reader and starts Electron; Electron runs the checks.
- * Takes about three minutes. Opens no real site.
+ * Takes about three and a half minutes. Opens no real site.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -31,8 +31,9 @@ if (!process.versions.electron) {
   await bundle("main/watches/reader.ts", "reader.mjs", "es");
   await bundle("preload/watch-page.ts", "watch-page.cjs", "cjs");
   const child = spawn(electron, [fileURLToPath(import.meta.url)], { stdio: ["ignore", "inherit", "pipe"], env: { ...process.env, VUNEMI_READER_DIR: dir, ELECTRON_RUN_AS_NODE: undefined } });
-  // Chromium's own note about the sandboxed frames some of these pages hold; anything else it says is shown.
-  createInterface({ input: child.stderr }).on("line", (line) => line.includes("site_info.cc") || console.error(line));
+  // Bare Electron says this of any sandboxed frame with a data: address (/frames holds one). Only that line is left out.
+  const known = /^\[[\d:/.]+:ERROR:content\/browser\/site_info\.cc:\d+\] Check failed: origin\.GetTupleOrPrecursorTupleIfOpaque\(\)\.IsValid\(\)\.\s*$/;
+  createInterface({ input: child.stderr }).on("line", (line) => known.test(line) || console.error(line));
   child.on("exit", (code) => {
     rmSync(dir, { recursive: true, force: true });
     process.exit(code ?? 1);
@@ -118,7 +119,7 @@ async function main({ app, BrowserWindow, session, webContents }, dir) {
       <script>document.getElementById("b").submit(); document.getElementById("a").submit();</script>`,
     ...roads(`<main>${`<p>${words}</p>`.repeat(12)}</main>`, insidePort, udpPort),
     "/sw": `<main>${`<p>${words}</p>`.repeat(12)}</main><script>navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready).then(() => (location.href = "/swpage")).catch(() => document.body.append("no worker"))</script>`,
-    "/policy": `<main>${`<p>${words}</p>`.repeat(12)}</main><p id="own"></p><iframe src="/policy-frame" allow="publickey-credentials-get *; geolocation *"></iframe>
+    "/policy": `<main>${`<p>${words}</p>`.repeat(12)}</main><p id="own"></p><script>for (const base of ["", "http://localhost:" + location.port]) { const f = document.createElement("iframe"); f.allow = "publickey-credentials-get *; geolocation *; usb *"; f.src = base + "/policy-frame" + location.search; document.body.append(f); }</script>
       <script>const on = () => document.featurePolicy.features().filter((f) => /^(publickey|otp|identity-cred|usb|hid|serial|bluetooth|camera|microphone|geolocation)/.test(f) && document.featurePolicy.allowsFeature(f)).join();
       own.textContent = "own:[" + on() + "]"; onmessage = (e) => document.body.append(" frame:[" + e.data + "]");</script>`,
     "/policy-frame": `<script>parent.postMessage(document.featurePolicy.features().filter((f) => /^(publickey|otp|identity-cred|usb|hid|serial|bluetooth|camera|microphone|geolocation)/.test(f) && document.featurePolicy.allowsFeature(f)).join(), "*")</script>`,
@@ -142,6 +143,18 @@ async function main({ app, BrowserWindow, session, webContents }, dir) {
   };
   const tail = `<script>parent.postMessage("other site " + ["RTCPeerConnection", "WebTransport", "SharedWorker"].filter((n) => n in self), "*"); new Worker("/wt.js").onmessage = (e) => parent.postMessage("its worker " + e.data, "*")</script>`;
   pages["/other-site"] = tail;
+  // Headers a site could send so that what the reader adds is dropped with them.
+  const odd = {
+    "pp-bad": ["permissions-policy", "((((, publickey-credentials-get=*"],
+    "pp-dup": ["permissions-policy", "geolocation=()", "permissions-policy", 'usb=*, "bad'],
+    "pp-casing": ["permissions-policy", "geolocation=*", "PERMISSIONS-POLICY", '"bad', "Permissions-Policy", "usb=*"],
+    "pp-old": ["Feature-Policy", "publickey-credentials-get *; geolocation *; usb *"],
+    "pp-old-bad": ["FEATURE-policy", "geolocation *; ((((", "permissions-policy", "usb=*, ("],
+    "csp-bad": ["content-security-policy", '((((, "sandbox allow-forms, ;;; sandbox'],
+    "csp-dup": ["content-security-policy", "sandbox allow-forms allow-scripts allow-same-origin allow-modals allow-popups", "Content-Security-Policy", '"bad', "CONTENT-SECURITY-POLICY", "img-src *;"],
+    "csp-report": ["content-security-policy-report-only", "sandbox", "content-security-policy", "img-src *; report-uri /,"],
+    "csp-long": ["content-security-policy", `img-src ${"a.example ".repeat(5000)}`],
+  };
   const [server, port] = await listen((req, res) => {
     const path = req.url.split("?")[0];
     hits.push(path);
@@ -152,7 +165,8 @@ async function main({ app, BrowserWindow, session, webContents }, dir) {
     if (path.endsWith(".js")) return res.writeHead(200, { "content-type": "text/javascript" }).end(scripts[path]);
     if (path === "/nothing") return res.writeHead(204).end();
     if (path === "/file") return res.writeHead(200, { "content-type": "application/octet-stream", "content-disposition": "attachment; filename=x.txt" }).end("x".repeat(1000));
-    res.writeHead(path in pages ? 200 : 404, { "content-type": "text/html; charset=utf-8", "content-security-policy": "img-src *", "permissions-policy": "publickey-credentials-get=*, geolocation=*", "cache-control": "max-age=3600" });
+    const own = odd[new URL(req.url, "http://x").searchParams.get("odd")] ?? ["content-security-policy", "img-src *", "permissions-policy", "publickey-credentials-get=*, geolocation=*"];
+    res.writeHead(path in pages ? 200 : 404, ["content-type", "text/html; charset=utf-8", "cache-control", "max-age=3600", ...own]);
     res.end(`<!doctype html><html><body>${pages[path] ?? "<h1>Not here</h1>"}</body></html>`);
   });
 
@@ -272,7 +286,8 @@ async function main({ app, BrowserWindow, session, webContents }, dir) {
   });
 
   await check("no POST sent", async () => {
-    assert.ok((await read("/form")).page);
+    // Read, so it was the page's policy that stopped the form: the rule behind it refuses the page.
+    for (const name of ["", ...Object.keys(odd).filter((n) => n.startsWith("csp"))]) assert.ok((await read(`/form?odd=${name}`)).page, name);
     assert.deepEqual(posts, []);
   });
 
@@ -308,9 +323,11 @@ async function main({ app, BrowserWindow, session, webContents }, dir) {
   });
 
   await check("permissions policy", async () => {
-    const { page } = await read("/policy");
-    assert.match(page.whole, /own:\[\]/);
-    assert.match(page.whole, /frame:\[\]/);
+    for (const name of ["", ...Object.keys(odd).filter((n) => n.startsWith("pp"))]) {
+      const { page } = await read(`/policy?odd=${name}`);
+      assert.match(page.whole, /own:\[\]/, `${name}: ${/own:.*/.exec(page.whole)}`);
+      assert.equal(page.whole.match(/frame:\[\]/g)?.length, 2, `${name}: ${page.whole.match(/frame:.*/g)}`); // from its own site and from another
+    }
   });
 
   await check("a page without end", async () => {
