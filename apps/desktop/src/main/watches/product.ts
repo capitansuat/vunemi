@@ -479,7 +479,7 @@ function readProduct(g: Graph, n: Node, place: Place): Read[] {
         stock: terms.stock, condition: terms.condition ?? "unstated", source: "ld",
       },
       clash: sellers.some((s) => s.codes.clash) || (gtin === undefined && own.clash), named: several ? first.name !== undefined : ownName !== undefined,
-      bare: offers.length === 0, primary: place.primary, variant: place.variant || several, group, url: several ? first.url ?? url : url ?? first.url, id: g.idOf(n),
+      bare: offers.length === 0, primary: place.primary, variant: place.variant || several, group, url: several ? sellers.find((s) => s.url)?.url : url ?? first.url, id: g.idOf(n),
     };
   });
 }
@@ -647,6 +647,23 @@ function inAddress(code: string, at: Address, longer: boolean): boolean {
   return [...at.segments, ...at.values].some((p) => inside(p, code) || (squashed.length >= 5 && squashed !== code && inside(p, squashed)));
 }
 
+const TRACKING = /^(?:utm_.*|gclid|gclsrc|dclid|gbraid|wbraid|fbclid|msclkid|yclid|srsltid|igshid|mc_cid|mc_eid|_ga|_gl|_pos|_sid|_ss|_psq)$/i;
+/** An address without what does not say which page it is: tracking, the fragment, a last slash, the order of parameters. */
+function pageKey(url: unknown): string | undefined {
+  if (typeof url !== "string" || url.length > MAX_URL) return undefined;
+  try {
+    const u = new URL(url);
+    const query = [...u.searchParams].filter(([k]) => !TRACKING.test(k)).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).sort();
+    return `${u.origin}${u.pathname.replace(/\/$/, "")}?${query.join("&")}`;
+  } catch { return undefined; }
+}
+/** The only one that states the page's address as its own. */
+function atUrl(reads: Read[], url: unknown): Read | undefined {
+  const key = pageKey(url);
+  const own = key === undefined ? [] : reads.filter((r) => r.url !== undefined && pageKey(r.url) === key);
+  return own.length === 1 ? own[0] : undefined;
+}
+
 /** Those of them whose GTIN, sku or manufacturer number is in the address. */
 function inUrl(reads: Read[], url: unknown): Read[] {
   const at = addressOf(url);
@@ -659,17 +676,21 @@ function inUrl(reads: Read[], url: unknown): Read[] {
 const hostOf = (url: unknown) => { try { return new URL(String(url)).hostname.replace(/^www\./, ""); } catch { return undefined; } };
 
 /**
- * The page's product: the watch's (`identity`), or the only one, or the one whose code is in the address. Several and
+ * The page's product: the watch's (`identity`), or the only one, or the one whose code is in the address or whose address this is. Several and
  * nothing to choose by: `variants` without an identity, null with one.
  * `home`: the address the identity was read from. A sku means nothing outside its shop, so without `home` an equal sku
- * is no match, and a different one still rules a name match out.
+ * is no match, and a different one still rules a name match out. With an identity, a variant's own address counts only
+ * where the page is still at `home`: elsewhere it says which variant the page shows, not which one is watched.
  */
 export function mainOffer(page: PageData, identity?: Identity, home?: string): Offer | { variants: Offer[] } | null {
   const { reads, nested } = readPage(page);
   if (reads.length === 0) return null;
   if (identity) return findIdentity(page, reads, nested, identity, home)?.offer ?? null;
   if (!nested && oneThing(reads)) return merge(reads).offer;
-  const addressed = inUrl(reads, page.url);
+  const coded = inUrl(reads, page.url);
+  const stated = atUrl(reads, page.url);
+  // The variant at this very address, unless a code in the address is another's.
+  const addressed = !stated ? coded : coded.includes(stated) ? [stated] : [...coded, stated];
   const primary = reads.filter((r) => r.primary);
   // The address must not name something other than what the page says it is about.
   if (primary.length === 0 || addressed.every((r) => r.primary)) {
@@ -687,9 +708,11 @@ function findIdentity(page: PageData, reads: Read[], nested: boolean, identity: 
   const bySku = (from: Read[]) => (atHome ? of(sameSku, from) : []);
   const byName = (from: Read[]) => of(sameName, from).filter((r) => r.named);
   const otherSku = (r: Read) => atHome !== false && skuKey(identity.sku) !== undefined && skuKey(r.offer.identity.sku) !== undefined && !sameSku(identity, r.offer.identity);
-  // Those that match, when they are one thing; else the one of them the sku or the name tells apart.
+  const stated = home === undefined || (pageKey(home) !== undefined && pageKey(home) === pageKey(page.url)) ? atUrl(reads, page.url) : undefined;
+  const byUrl = (from: Read[]) => (stated && from.includes(stated) && !otherSku(stated) ? [stated] : []);
+  // Those that match, when they are one thing; else the one of them the sku, the name or the address tells apart.
   const settle = (matched: Read[]): Read | undefined => {
-    for (const some of [matched, bySku(matched), byName(matched)]) if (some.length > 0 && oneThing(some)) return merge(some);
+    for (const some of [matched, bySku(matched), byName(matched), byUrl(matched)]) if (some.length > 0 && oneThing(some)) return merge(some);
     return undefined;
   };
 
@@ -701,12 +724,14 @@ function findIdentity(page: PageData, reads: Read[], nested: boolean, identity: 
   }
   // From here on nothing that states another code of the same kind.
   const rest = reads.filter((r) => !conflict(identity, r.offer.identity) && !(gtin !== undefined && r.clash));
-  // One manufacturer number may cover several colours: not another sku of the same shop, and a variant also needs its sku or name.
+  // One manufacturer number may cover several colours: not another sku of the same shop, and a variant also needs its sku, name or address.
   const mpn = of(sameMpn, rest).filter((r) => !otherSku(r));
-  const byMpn = [...new Set([...mpn.filter((r) => !r.variant), ...bySku(mpn), ...byName(mpn)])];
+  const byMpn = [...new Set([...mpn.filter((r) => !r.variant), ...bySku(mpn), ...byName(mpn), ...byUrl(mpn)])];
   if (byMpn.length > 0) return settle(byMpn);
   const sku = bySku(rest);
   if (sku.length > 0) return settle(sku);
   const named = nested ? [] : byName(rest).filter((r) => !otherSku(r));
-  return named.length > 0 && oneThing(named) ? merge(named) : undefined;
+  if (named.length > 0) return oneThing(named) ? merge(named) : undefined;
+  // Its address, under a name that may be lent by its group: the address tells the variants apart.
+  return nested ? undefined : byUrl(of(sameName, rest))[0];
 }

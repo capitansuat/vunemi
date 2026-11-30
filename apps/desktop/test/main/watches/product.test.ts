@@ -215,7 +215,7 @@ describe("offers: stock, condition, codes", () => {
     const N = { itemCondition: "https://schema.org/NewCondition" };
     const out = { availability: "https://schema.org/OutOfStock" };
     for (const [one, two] of [
-      [{ url: "https://shop.example/p/tee?variant=1" }, { url: "https://shop.example/p/tee?variant=2" }], [{ url: "?variant=1" }, {}], [{ name: "Small" }, { name: "Large" }],
+      [{ url: "https://shop.example/p/tee?variant=3" }, { url: "https://shop.example/p/tee?variant=2" }], [{ url: "?variant=3" }, {}], [{ name: "Small" }, { name: "Large" }],
       [{ itemOffered: { "@type": "Product", name: "Tee S" } }, { itemOffered: { "@type": "Product", name: "Tee L" } }], [{ name: "One-time purchase" }, { name: "Subscribe & save" }], [{ sku: "T-S" }, { sku: "T-L" }],
     ]) {
       const at = (a: number, b: number) => page([{ "@type": "Product", name: "Tee", gtin13: A, offers: [offer(a, { ...N, ...out, ...one }), offer(b, { ...N, ...two })] }], { url: "https://shop.example/p/tee?variant=1" });
@@ -353,6 +353,71 @@ describe("mainOffer: variants and carousels", () => {
     // A page that names its main product while the address names another: no guess.
     const other = product("Floor Lamp", 9, { sku: "FL-2001" });
     expect(variantsOf(mainOffer(page([{ "@type": "WebPage", mainEntity: product("Desk Lamp", 99, { sku: "DL-1001" }) }, other], { url: "https://shop.example/fl-2001" })))).toHaveLength(2);
+  });
+});
+
+describe("mainOffer: a variant's own address", () => {
+  const P = "https://shop.example/products/tee";
+  const out = { availability: "https://schema.org/OutOfStock" };
+  const tee = (urls: (string | undefined)[], more: (i: number) => object = () => ({})) => ({
+    "@type": "ProductGroup", name: "Tee", hasVariant: urls.map((url, i) => ({ "@type": "Product", name: `Tee ${i}`, offers: offer(10 * (i + 1), { url }), ...more(i) })),
+  });
+  const URLS = [`${P}?variant=1`, `${P}?variant=2`, `${P}?variant=3`];
+
+  it("picks the variant whose address is the page's", () => {
+    URLS.forEach((url, i) => expect(isOffer(mainOffer(page([tee(URLS)], { url }))).price).toBe(10 * (i + 1)));
+    expect(variantsOf(mainOffer(page([tee(URLS)], { url: P })))).toHaveLength(3);
+    expect(variantsOf(mainOffer(page([tee(URLS)], { url: `${P}?variant=4` })))).toHaveLength(3);
+    expect(variantsOf(mainOffer(page([tee(URLS)], { url: "https://other.example/products/tee?variant=1" })))).toHaveLength(3);
+    // The old misreading: the one out of stock is the page's, the other is the one in stock.
+    const flat = { "@type": "Product", name: "Tee", gtin13: A, offers: [offer(10, { ...out, url: URLS[0] }), offer(20, { url: URLS[1] })] };
+    for (const id of [undefined, { name: "Tee" }, { name: "Tee", gtin: A }]) expect(isOffer(mainOffer(page([flat], { url: `${P}?variant=1` }), id, id && `${P}?variant=1`))).toMatchObject({ price: 10, stock: "out" });
+    // Variants that state their own address, not their offer's; a top-level product among others.
+    const own = { "@type": "ProductGroup", name: "Tee", hasVariant: [{ "@type": "Product", url: URLS[0], offers: offer(10) }, { url: URLS[1] }] };
+    expect(isOffer(mainOffer(page([own], { url: URLS[0] as string }))).price).toBe(10);
+    expect(isOffer(mainOffer(page([product("Desk Lamp", 99, { url: "/lamp" }), product("Cheap Lamp", 9, { url: "/cheap" })], { url: "https://shop.example/lamp" }))).price).toBe(99);
+  });
+
+  it("ignores tracking and the fragment, and resolves relative addresses", () => {
+    expect(isOffer(mainOffer(page([tee(URLS)], { url: `${P}/?utm_source=x&gclid=1&variant=2&fbclid=3#reviews` }))).price).toBe(20);
+    expect(isOffer(mainOffer(page([tee(URLS.map((u) => `${u}&utm_medium=feed#v`))], { url: `${P}?variant=2` }))).price).toBe(20);
+    expect(isOffer(mainOffer(page([tee(["?variant=1", "/products/tee?variant=2", "tee?variant=3"])], { url: `${P}?variant=2` }))).price).toBe(20);
+    expect(isOffer(mainOffer(page([tee(["/products/tee?variant=1&size=s", "/products/tee?size=s&variant=2"])], { url: `${P}?variant=2&size=s` }))).price).toBe(20);
+    expect(variantsOf(mainOffer(page([tee([`${P}#red`, `${P}#blue`])], { url: `${P}#red` })))).toHaveLength(2);
+    expect(variantsOf(mainOffer(page([tee(URLS)], { url: `${P}?variant=2&size=s` })))).toHaveLength(3);
+  });
+
+  it("two that state the page's address settle nothing, nor does an address lent by the product", () => {
+    expect(variantsOf(mainOffer(page([tee([URLS[0], URLS[0], URLS[1]])], { url: URLS[0] as string })))).toHaveLength(3);
+    expect(variantsOf(mainOffer(page([{ "@type": "Product", name: "Tee", url: P, offers: [offer(10, { name: "Small" }), offer(20, { name: "Large", url: URLS[1] })] }], { url: P })))).toHaveLength(2);
+  });
+
+  it("not against a code or sku in the address, or the page's own main product", () => {
+    const skus = tee([`${P}/ts-1002`, "/b", "/c"], (i) => ({ sku: `TS-100${i}` }));
+    expect(variantsOf(mainOffer(page([skus], { url: `${P}/ts-1002` })))).toHaveLength(3);
+    expect(isOffer(mainOffer(page([tee(URLS.map((u) => u.replace("tee", "ts-1000")), () => ({ sku: "TS-1000" }))], { url: `${P.replace("tee", "ts-1000")}?variant=2` }))).price).toBe(20); // one sku for all says nothing
+    const main = { "@type": "WebPage", mainEntity: product("Desk Lamp", 99) };
+    expect(variantsOf(mainOffer(page([main, product("Floor Lamp", 9, { url: "/p/lamp" })])))).toHaveLength(2);
+  });
+
+  it("with an identity: only where nothing contradicts it, and only at the watch's own address", () => {
+    const url = URLS[1] as string;
+    const at = (more: (i: number) => object, id: Parameters<typeof mainOffer>[1], home: string | undefined = url) => mainOffer(page([tee(URLS, (i) => ({ name: undefined, ...more(i) }))], { url }), id, home);
+    expect(isOffer(at(() => ({}), { name: "Tee" })).price).toBe(20);
+    expect(isOffer(at(() => ({}), { name: "Tee", gtin: A })).price).toBe(20);
+    expect(isOffer(at(() => ({}), { name: "Tee" }, `${url}&utm_source=x#top`)).price).toBe(20);
+    expect(at((i) => ({ gtin13: GTINS[i] }), { name: "Tee", gtin: "2000000000077" })).toBeNull();
+    expect(isOffer(at((i) => ({ gtin13: GTINS[i] }), { name: "Tee", gtin: C })).price).toBe(30); // the code, not the address
+    expect(at((i) => ({ sku: `S${i}` }), { name: "Tee", sku: "S9" })).toBeNull();
+    expect(isOffer(at((i) => ({ sku: `S${i}` }), { name: "Tee", sku: "S0" })).price).toBe(10);
+    expect(at(() => ({}), { name: "Another thing" })).toBeNull();
+    expect(at(() => ({}), { name: "Tee" }, URLS[0])).toBeNull(); // sent on to another variant's address
+    expect(at(() => ({}), { name: "Tee" }, "https://elsewhere.example/tee")).toBeNull();
+    expect(isOffer(at((i) => ({ name: `Tee ${i}` }), { name: "Tee 0" })).price).toBe(10); // its own name, not the address
+    // One manufacturer number or GTIN for all: the address tells which.
+    expect(isOffer(at(() => ({ brand: "N", mpn: "VC-1" }), { name: "Old", brand: "N", mpn: "VC-1" })).price).toBe(20);
+    expect(isOffer(at((i) => ({ gtin13: A, sku: `S${i}` }), { name: "Old", gtin: A })).price).toBe(20);
+    expect(at((i) => ({ gtin13: A, sku: `S${i}` }), { name: "Old", gtin: A, sku: "S9" })).toBeNull();
   });
 });
 
