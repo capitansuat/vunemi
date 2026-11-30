@@ -22,7 +22,7 @@ export type PageScriptResult = Omit<PageData, "status" | "markdown"> & { tree: C
  * prices struck out; and an AggregateOffer's lowPrice, which is "from".
  */
 export const PAGE_SCRIPT = String.raw`(function () {
-  var TEXT = 200000, LD_BLOCKS = 100, LD_CHARS = 500000, LINKS = 2000, MICRO = 500, SCAN = 10000, VALUE = 300, HREF = 4000;
+  var TEXT = 200000, LD_BLOCKS = 100, LD_CHARS = 500000, LINKS = 2000, MICRO = 500, SCAN = 10000, VALUE = 300, HREF = 4000, HREFS = 500000, NODES = 20000;
   function part(read, otherwise) { try { return read(); } catch (e) { return otherwise; } }
   function getter(proto, name) { return Object.getOwnPropertyDescriptor(proto, name).get; }
   function body() { return getter(Document.prototype, "body").call(document); }
@@ -42,7 +42,24 @@ export const PAGE_SCRIPT = String.raw`(function () {
 
   function tree() {
     var doc = { body: body(), querySelector: function (s) { return one(s); }, querySelectorAll: function (s) { return all(s); } };
-    return (${CONTENT_SCRIPT})(doc).tree;
+    return trimmed((${CONTENT_SCRIPT})(doc).tree);
+  }
+  /** The tree held to size: its text is, already; what its links and pictures carry, and how many nodes there are, is not. */
+  function trimmed(nodes) {
+    var left = NODES, chars = HREFS;
+    function fits(s, max) { if (s.length > max || s.length > chars) return ""; chars -= s.length; return s; }
+    return (function copy(list) {
+      var out = [];
+      for (var i = 0; i < list.length && left > 0; i++) {
+        var n = list[i];
+        left--;
+        if (n.t === "img") out.push({ t: "img", alt: fits(n.alt.slice(0, VALUE), VALUE) });
+        else if (n.t === "a") out.push({ t: "a", href: fits(n.href, HREF), kids: copy(n.kids) });
+        else if (n.kids) out.push(Object.assign({}, n, { kids: copy(n.kids) }));
+        else out.push(n);
+      }
+      return out;
+    })(nodes);
   }
 
   function structured() {
@@ -150,16 +167,18 @@ export const PAGE_SCRIPT = String.raw`(function () {
     for (var i = 0; i < kinds.length; i++) { var v = named(item, kinds[i]); if (v.length) return only(v); }
   }
 
-  var content = part(tree, []);
+  // Turned into text once here, where one nested too deep costs only itself.
+  var content = part(function () { var t = tree(); JSON.stringify(t); return t; }, []);
   function links() {
-    var inside = {}, out = [];
+    var inside = {}, out = [], chars = HREFS;
     (function mark(nodes) {
       nodes.forEach(function (n) { if (n.t === "a" && n.href) inside["u" + n.href] = 1; if (n.kids) mark(n.kids); });
     })(content);
     each(all("a[href]"), SCAN, function (a) {
-      if (out.length >= LINKS || typeof a.href !== "string" || !/^https?:/i.test(a.href) || a.href.length > HREF || !shown(a)) return;
+      if (out.length >= LINKS || typeof a.href !== "string" || !/^https?:/i.test(a.href) || a.href.length > HREF || a.href.length > chars || !shown(a)) return;
       var text = trim(a.innerText, VALUE);
       if (!text) return;
+      chars -= a.href.length;
       // Beside the content, the same address may also stand in a menu.
       var main = inside["u" + a.href] === 1 && !closest(a, "nav, header, footer, aside, [role=navigation], [role=banner], [role=contentinfo], [role=complementary]");
       out.push({ href: a.href, text: text, main: main });

@@ -3,14 +3,16 @@
  * server of its own. Not a vitest file: run it with
  *   node apps/desktop/test/main/watches/reader-live.mjs
  * Node bundles the reader and starts Electron; Electron runs the checks.
- * Takes about a minute and a half. Opens no real site.
+ * Takes about three minutes. Opens no real site.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { createSocket } from "node:dgram";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -19,14 +21,18 @@ if (!process.versions.electron) {
   const { build } = await import("vite");
   const { default: electron } = await import("electron");
   const dir = mkdtempSync(join(tmpdir(), "vunemi-reader-"));
-  await build({
+  const bundle = (entry, file, format) => build({
     logLevel: "error",
     configFile: false,
     root: resolve(here, "../../.."),
     ssr: { noExternal: true, external: ["electron"] },
-    build: { ssr: resolve(here, "../../../src/main/watches/reader.ts"), outDir: dir, rollupOptions: { output: { entryFileNames: "reader.mjs" } } },
+    build: { ssr: resolve(here, "../../../src", entry), outDir: dir, emptyOutDir: false, rollupOptions: { output: { entryFileNames: file, format } } },
   });
-  const child = spawn(electron, [fileURLToPath(import.meta.url)], { stdio: "inherit", env: { ...process.env, VUNEMI_READER_DIR: dir, ELECTRON_RUN_AS_NODE: undefined } });
+  await bundle("main/watches/reader.ts", "reader.mjs", "es");
+  await bundle("preload/watch-page.ts", "watch-page.cjs", "cjs");
+  const child = spawn(electron, [fileURLToPath(import.meta.url)], { stdio: ["ignore", "inherit", "pipe"], env: { ...process.env, VUNEMI_READER_DIR: dir, ELECTRON_RUN_AS_NODE: undefined } });
+  // Chromium's own note about the sandboxed frames some of these pages hold; anything else it says is shown.
+  createInterface({ input: child.stderr }).on("line", (line) => line.includes("site_info.cc") || console.error(line));
   child.on("exit", (code) => {
     rmSync(dir, { recursive: true, force: true });
     process.exit(code ?? 1);
@@ -37,6 +43,7 @@ if (!process.versions.electron) {
   app.setPath("userData", join(dir, "profile"));
   app.setPath("downloads", join(dir, "downloads"));
   app.on("window-all-closed", () => {});
+  process.removeAllListeners("warning"); // Electron tells of every page that does not load; here that is the point
   // Awaiting whenReady at the top of an ES module never comes back.
   app.whenReady().then(() => main({ app, BrowserWindow, session, webContents }, dir)).catch((err) => {
     console.error(err);
@@ -56,6 +63,16 @@ async function main({ app, BrowserWindow, session, webContents }, dir) {
   });
   const private_ = [];
   const [inside, insidePort] = await listen((req, res) => { private_.push(req.url); res.end("secret"); });
+  let connections = 0;
+  inside.on("connection", (socket) => {
+    connections++;
+    socket.on("error", () => {});
+  });
+  const udp = createSocket("udp4");
+  await new Promise((done) => udp.bind(0, "127.0.0.1", done));
+  const udpPort = udp.address().port;
+  let datagrams = 0;
+  udp.on("message", () => datagrams++);
   const words = "The lamp has an oak foot and a linen shade, and stands on the desk. ";
   const pages = {
     "/plain": `<title>Desk Lamp</title><main><h1>Desk Lamp</h1>${`<p>${words}</p>`.repeat(12)}</main>`,
@@ -94,13 +111,37 @@ async function main({ app, BrowserWindow, session, webContents }, dir) {
     "/moved": `<script>setTimeout(() => location.replace("/plain"), 300)</script>`,
     "/hanging": `<title>Desk Lamp</title><main>${`<p>${words}</p>`.repeat(12)}</main><img src="/never">`,
     "/to-inside-by-script": `<script>location.href = "http://127.0.0.1:${insidePort}/script"</script>`,
-    "/reaches-inside": `<main>${`<p>${words}</p>`.repeat(12)}</main><iframe src="http://127.0.0.1:${insidePort}/frame"></iframe><img src="http://127.0.0.1:${insidePort}/img"><script>fetch("http://127.0.0.1:${insidePort}/fetch", { mode: "no-cors" }); new WebSocket("ws://127.0.0.1:${insidePort}/ws");</script>`,
+    "/reaches-inside": `<main>${`<p>${words}</p>`.repeat(12)}</main><iframe src="http://127.0.0.1:${insidePort}/frame"></iframe><img src="http://127.0.0.1:${insidePort}/img"><script>fetch("http://127.0.0.1:${insidePort}/fetch", { mode: "no-cors" }); new WebSocket("ws://127.0.0.1:${insidePort}/ws"); try { fetchLater("http://127.0.0.1:${insidePort}/later", { activateAfter: 0 }); fetchLater("http://127.0.0.1:${insidePort}/last"); } catch {} addEventListener("pagehide", () => navigator.sendBeacon("http://127.0.0.1:${insidePort}/beacon"));</script><link rel="preconnect" href="http://127.0.0.1:${insidePort}">`,
     "/popup": `<main>${`<p>${words}</p>`.repeat(12)}</main><script>window.open("/opened"); const a = document.createElement("a"); a.href = "/opened"; a.target = "_blank"; document.body.append(a); a.click(); location.href = "vunemi-test:open";</script>`,
     "/download": `<main>${`<p>${words}</p>`.repeat(12)}</main><iframe src="/file"></iframe><script>const a = document.createElement("a"); a.href = "/file"; a.download = "x.txt"; document.body.append(a); a.click();</script>`,
     "/form": `<main>${`<p>${words}</p>`.repeat(12)}</main><iframe name="f"></iframe><form id="a" method="post" action="/sent"><input name="x" value="1"></form><form id="b" method="post" action="/sent" target="f"></form>
       <script>document.getElementById("b").submit(); document.getElementById("a").submit();</script>`,
+    ...roads(`<main>${`<p>${words}</p>`.repeat(12)}</main>`, insidePort, udpPort),
+    "/sw": `<main>${`<p>${words}</p>`.repeat(12)}</main><script>navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready).then(() => (location.href = "/swpage")).catch(() => document.body.append("no worker"))</script>`,
+    "/policy": `<main>${`<p>${words}</p>`.repeat(12)}</main><p id="own"></p><iframe src="/policy-frame" allow="publickey-credentials-get *; geolocation *"></iframe>
+      <script>const on = () => document.featurePolicy.features().filter((f) => /^(publickey|otp|identity-cred|usb|hid|serial|bluetooth|camera|microphone|geolocation)/.test(f) && document.featurePolicy.allowsFeature(f)).join();
+      own.textContent = "own:[" + on() + "]"; onmessage = (e) => document.body.append(" frame:[" + e.data + "]");</script>`,
+    "/policy-frame": `<script>parent.postMessage(document.featurePolicy.features().filter((f) => /^(publickey|otp|identity-cred|usb|hid|serial|bluetooth|camera|microphone|geolocation)/.test(f) && document.featurePolicy.allowsFeature(f)).join(), "*")</script>`,
+    "/hugehref": `<title>${"t".repeat(5000)}</title><main>${`<p>${words}</p>`.repeat(12)}</main><script>const m = document.querySelector("main"), h = "https://shop.example/?" + "a".repeat(1000000); for (let i = 0; i < 150; i++) { const a = document.createElement("a"); a.href = h + i; a.textContent = "x"; m.append(a); }</script>`,
+    "/hugealt": `<main>${`<p>${words}</p>`.repeat(12)}</main><script>const m = document.querySelector("main"); for (let i = 0; i < 200; i++) { const a = document.createElement("img"); a.alt = "price 49.00 GBP " + i + "x".repeat(20000); m.append(a); }</script>`,
+    "/breaks": `<main>${`<p>${words}</p>`.repeat(12)}</main><script>const m = document.querySelector("main"); for (let i = 0; i < 200000; i++) m.append(document.createElement("br"))</script>`,
+    "/deep": `<main>${`<p>${words}</p>`.repeat(12)}</main><script>let d = document.querySelector("main"); for (let i = 0; i < 400; i++) { const u = document.createElement("ul"), l = document.createElement("li"); u.append(l); d.append(u); d = l; } d.append("x")</script>`,
+    "/deeper": `<main>${`<p>${words}</p>`.repeat(12)}</main><script>let d = document.querySelector("main"); for (let i = 0; i < 4000; i++) { const u = document.createElement("ul"), l = document.createElement("li"); u.append(l); d.append(u); d = l; } d.append("x")</script>`,
+    "/longaddress": `<main>${`<p>${words}</p>`.repeat(12)}</main><script>history.replaceState(null, "", "/?" + "a".repeat(1000000))</script>`,
+    "/manylongs": `<main>${`<p>${words}</p>`.repeat(12)}${Array.from({ length: 3000 }, (_, i) => `<a href="/p/${i}?${"t".repeat(1500)}">Lamp ${i}</a> `).join("")}</main>`,
+    "/mailto": `<main>${`<p>${words}</p>`.repeat(12)}</main><script>setInterval(() => (location.href = "mailto:a@shop.example"), 1000)</script>`,
     "/busy": `<title>Busy</title><script>setTimeout(() => { for (;;); }, 200)</script>`,
   };
+  const tryTransport = `try { new WebTransport("https://127.0.0.1:${udpPort}/x", { serverCertificateHashes: [{ algorithm: "sha-256", value: new Uint8Array(32) }] }).ready.catch(() => {}); postMessage("WebTransport") } catch (e) { postMessage("no WebTransport") }`;
+  const scripts = {
+    "/wt.js": tryTransport,
+    "/nested.js": `new Worker("/wt.js").onmessage = (e) => postMessage("nested " + e.data);`,
+    "/shared.js": `onconnect = () => {}; ${tryTransport}`,
+    "/sw.js": `self.addEventListener("install", () => self.skipWaiting()); self.addEventListener("activate", (e) => e.waitUntil(clients.claim()));
+      self.addEventListener("fetch", (e) => { if (new URL(e.request.url).pathname === "/swpage") e.respondWith(new Response("<main>from the worker</main>", { headers: { "content-type": "text/html" } })); });`,
+  };
+  const tail = `<script>parent.postMessage("other site " + ["RTCPeerConnection", "WebTransport", "SharedWorker"].filter((n) => n in self), "*"); new Worker("/wt.js").onmessage = (e) => parent.postMessage("its worker " + e.data, "*")</script>`;
+  pages["/other-site"] = tail;
   const [server, port] = await listen((req, res) => {
     const path = req.url.split("?")[0];
     hits.push(path);
@@ -108,13 +149,14 @@ async function main({ app, BrowserWindow, session, webContents }, dir) {
     if (path === "/slow" || path === "/never") return; // never answers
     if (path === "/to-inside") return res.writeHead(302, { location: `http://127.0.0.1:${insidePort}/redirect` }).end();
     if (path === "/to-lan") return res.writeHead(302, { location: "http://192.168.255.1/" }).end();
+    if (path.endsWith(".js")) return res.writeHead(200, { "content-type": "text/javascript" }).end(scripts[path]);
     if (path === "/nothing") return res.writeHead(204).end();
     if (path === "/file") return res.writeHead(200, { "content-type": "application/octet-stream", "content-disposition": "attachment; filename=x.txt" }).end("x".repeat(1000));
-    res.writeHead(path in pages ? 200 : 404, { "content-type": "text/html; charset=utf-8", "content-security-policy": "img-src *", "cache-control": "max-age=3600" });
+    res.writeHead(path in pages ? 200 : 404, { "content-type": "text/html; charset=utf-8", "content-security-policy": "img-src *", "permissions-policy": "publickey-credentials-get=*, geolocation=*", "cache-control": "max-age=3600" });
     res.end(`<!doctype html><html><body>${pages[path] ?? "<h1>Not here</h1>"}</body></html>`);
   });
 
-  const reader = new PageReader({ trusted: () => new Set(), blockedHosts: () => [], online: () => true, allow: (url) => new URL(url).host === `127.0.0.1:${port}` });
+  const reader = new PageReader({ trusted: () => new Set(), blockedHosts: () => [], online: () => true, preload: join(dir, "watch-page.cjs"), allow: (url) => [`127.0.0.1:${port}`, `localhost:${port}`].includes(new URL(url).host) });
   const at = (path) => `http://127.0.0.1:${port}${path}`;
   const read = (path, signal = new AbortController().signal) => reader.read(at(path), signal);
   const closed = async () => {
@@ -125,7 +167,9 @@ async function main({ app, BrowserWindow, session, webContents }, dir) {
   };
 
   let ok = 0;
+  const pick = process.env.ONLY?.split("|"); // the names of a few, while working on them
   const check = async (name, work) => {
+    if (pick && !pick.includes(name)) return;
     const t = Date.now();
     try {
       await work();
@@ -198,7 +242,8 @@ async function main({ app, BrowserWindow, session, webContents }, dir) {
     for (const path of ["/to-inside", "/to-lan", "/to-inside-by-script"]) assert.deepEqual(await read(path), { unread: "refused" }, path);
     assert.deepEqual(await reader.read(`http://127.0.0.1:${insidePort}/`, new AbortController().signal), { unread: "refused" });
     assert.ok((await read("/reaches-inside")).page);
-    assert.deepEqual(private_, []);
+    await new Promise((r) => setTimeout(r, 1_000));
+    assert.deepEqual([private_, connections], [[], 0]);
     const shut = new PageReader({ trusted: () => new Set(), blockedHosts: () => [], online: () => true });
     assert.deepEqual(await shut.read(at("/plain"), new AbortController().signal), { unread: "refused" });
   });
@@ -231,8 +276,107 @@ async function main({ app, BrowserWindow, session, webContents }, dir) {
     assert.deepEqual(posts, []);
   });
 
+  await check("WebRTC and WebTransport closed", async () => {
+    for (const path of Object.keys(roads("", 0, 0))) {
+      const { page } = await read(path);
+      assert.ok(page, `${path} was not read`);
+      // Each says what it found, so a page that merely failed to run is not taken for one that is closed.
+      assert.match(page.whole, /found:/, path);
+      assert.doesNotMatch(page.whole.replace(/no WebTransport/g, ""), /RTCPeerConnection|WebTransport|SharedWorker/, `${path}: ${/found:.*/.exec(page.whole)}`);
+    }
+    await new Promise((r) => setTimeout(r, 1_000));
+    assert.deepEqual([connections, datagrams], [0, 0]);
+    // What is meant to run does: each kind of frame, and the workers in them. Three times, as frames start in any order.
+    for (let i = 0; i < 3; i++) {
+      const { whole } = (await read("/frames")).page;
+      for (const name of ["srcdoc", "data", "blob", "boxed0", "boxed4", "boxed-data", "boxed-blob"]) for (const said of [`frame ${name} none none`, `worker of ${name} none`]) assert.ok(whole.includes(said), `${said}: ${/found:.*/.exec(whole)}`);
+      assert.equal(whole.match(/other site(?! \w+Conn)/g)?.length, 2, whole);
+      assert.match(whole, /its worker no WebTransport/);
+      assert.doesNotMatch(whole.replace(/no WebTransport/g, ""), /RTCPeerConnection|WebTransport|SharedWorker/);
+    }
+    // A worker itself still runs.
+    const { page } = await read("/wt-worker");
+    assert.match(page.whole, /found:.*file no WebTransport/);
+    assert.match(page.whole, /nested no WebTransport/);
+    assert.match(page.whole, /blob no WebTransport/);
+  });
+
+  await check("service worker", async () => {
+    const { page } = await read("/sw");
+    assert.match(page.whole, /no worker/);
+    assert.ok(!hits.includes("/sw.js") && !hits.includes("/swpage"), "its script was asked for");
+  });
+
+  await check("permissions policy", async () => {
+    const { page } = await read("/policy");
+    assert.match(page.whole, /own:\[\]/);
+    assert.match(page.whole, /frame:\[\]/);
+  });
+
+  await check("a page without end", async () => {
+    for (const path of ["/hugehref", "/hugealt", "/breaks", "/deep", "/manylongs"]) {
+      let lag = 0, last = Date.now();
+      const timer = setInterval(() => { lag = Math.max(lag, Date.now() - last); last = Date.now(); }, 20);
+      const { page, unread } = await read(path);
+      clearInterval(timer);
+      assert.ok(page, `${path} was not read: ${unread}`);
+      assert.match(page.whole, /oak foot/, path);
+      assert.ok(page.markdown.length <= 200_000 && page.title.length <= 1_000 && JSON.stringify(page).length < 3_000_000, `${path}: ${page.markdown.length}`);
+      assert.ok(lag < 500, `${path} held the app up for ${lag} ms`);
+    }
+    assert.deepEqual(await read("/deeper"), { unread: "load" }); // Chromium's own limit: its process ends
+    assert.deepEqual(await read("/longaddress"), { unread: "load" });
+    const t = Date.now();
+    assert.ok((await read("/mailto")).page);
+    assert.ok(Date.now() - t < 8_000, "an address that is no page kept it from settling");
+  });
+
   console.log(`${ok} ok`);
   server.closeAllConnections();
   inside.closeAllConnections();
-  app.exit(ok === 7 ? 0 : 1);
+  app.exit(ok === (pick?.length ?? 11) ? 0 : 1);
+}
+
+/** Pages that look for a way round the request guard, and say what they found. */
+function roads(words, tcp, udp) {
+  const rtc = `(w) => { const C = w.RTCPeerConnection || w.webkitRTCPeerConnection; if (!C) return "none"; const p = new C({ iceServers: [{ urls: "turn:127.0.0.1:${tcp}?transport=tcp", username: "a", credential: "b" }, { urls: "stun:127.0.0.1:${udp}" }] }); p.createDataChannel("x"); p.createOffer().then((o) => p.setLocalDescription(o)); return "RTCPeerConnection"; }`;
+  const wt = `(w) => { if (!w.WebTransport) return "none"; new w.WebTransport("https://127.0.0.1:${udp}/x", { serverCertificateHashes: [{ algorithm: "sha-256", value: new Uint8Array(32) }] }).ready.catch(() => {}); return "WebTransport"; }`;
+  const page = (script) => `${words}<p id="out">found:</p><script>const say = (t) => (out.textContent += " " + t), rtc = ${rtc}, wt = ${wt}; ${script}</script>`;
+  // By location too: the frame's own code, not the parent's hands.
+  const inner = `<script>parent.postMessage("frame " + name + " " + (${rtc})(self) + " " + (${wt})(self), "*"); new Worker(URL.createObjectURL(new Blob(['postMessage(typeof WebTransport === "undefined" ? "none" : "Web" + "Transport")']))).onmessage = (e) => parent.postMessage("worker of " + name + " " + e.data, "*")<\/script>`;
+  const text = JSON.stringify(inner).replaceAll("</", "<\\/"); // inside a script of its own
+  return {
+    "/turn": page("say(rtc(window));"),
+    "/icetcp": page(`(async () => { if (!window.RTCPeerConnection) return say("none"); say("RTCPeerConnection"); const a = new RTCPeerConnection(), b = new RTCPeerConnection(); a.createDataChannel("x"); const o = await a.createOffer(); await a.setLocalDescription(o); await b.setRemoteDescription(o); const n = await b.createAnswer(); await b.setLocalDescription(n); await a.setRemoteDescription(n); await a.addIceCandidate({ candidate: "candidate:1 1 tcp 1518280447 127.0.0.1 ${tcp} typ host tcptype passive", sdpMid: "0", sdpMLineIndex: 0 }); })();`),
+    "/wt": page("say(wt(window));"),
+    "/frames": page(`
+      onmessage = (e) => say(e.data);
+      const add = (set) => { const f = document.createElement("iframe"); set(f); document.body.append(f); return f; };
+      const both = (name, w) => say(name + " " + rtc(w) + " " + wt(w));
+      const blank = add(() => {}); both("at once", blank.contentWindow);
+      const doc = blank.contentDocument; doc.open(); doc.write("x"); doc.close(); both("written", blank.contentWindow);
+      both("javascript", add((f) => (f.src = "javascript:'x'")).contentWindow);
+      const src = add((f) => (f.name = "srcdoc", f.srcdoc = ${text})); both("srcdoc at once", src.contentWindow);
+      src.onload = () => both("srcdoc loaded", src.contentWindow);
+      const boxed = (name, set) => add((f) => { f.name = name; f.sandbox = "allow-scripts"; set(f); });
+      for (let i = 0; i < 5; i++) boxed("boxed" + i, (f) => (f.srcdoc = ${text}));
+      boxed("boxed-data", (f) => (f.src = "data:text/html," + encodeURIComponent(${text})));
+      boxed("boxed-blob", (f) => (f.src = URL.createObjectURL(new Blob([${text}], { type: "text/html" }))));
+      boxed("boxed-other", (f) => (f.src = "http://localhost:" + location.port + "/other-site"));
+      add((f) => (f.name = "data", f.src = "data:text/html," + encodeURIComponent(${text})));
+      add((f) => (f.src = "http://localhost:" + location.port + "/other-site"));
+      add((f) => (f.name = "blob", f.src = URL.createObjectURL(new Blob([${text}], { type: "text/html" }))));
+      const object = document.createElement("object"); object.data = "/plain"; document.body.append(object); if (object.contentWindow) both("object", object.contentWindow);
+      const nested = blank.contentDocument.createElement("iframe"); blank.contentDocument.body.append(nested); both("nested", nested.contentWindow);
+      for (let i = 0; i < 5; i++) { const f = add(() => {}); both("again", f.contentWindow); both("by index", window[window.length - 1]); f.remove(); }
+      blank.contentWindow.location.reload(); both("reloaded", blank.contentWindow);
+      setTimeout(() => both("later", blank.contentWindow), 800);`),
+    "/wt-worker": page(`
+      say(window.SharedWorker ? "SharedWorker" : "none");
+      const from = (name, w) => (w.onmessage = (e) => say(name + " " + e.data), w.onerror = () => say(name + " failed"));
+      from("file", new Worker("/wt.js")); from("nested", new Worker("/nested.js"));
+      fetch("/wt.js").then((r) => r.text()).then((t) => { from("blob", new Worker(URL.createObjectURL(new Blob([t])))); from("module", new Worker(URL.createObjectURL(new Blob([t], { type: "text/javascript" })), { type: "module" })); from("data", new Worker("data:text/javascript," + encodeURIComponent(t))); });
+      for (let i = 0; i < 10; i++) from("many", new Worker("/wt.js"));
+      const f = document.createElement("iframe"); document.body.append(f); from("from a frame", new f.contentWindow.Worker("/wt.js"));`),
+  };
 }
