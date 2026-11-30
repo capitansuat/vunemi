@@ -57,35 +57,56 @@ export function textLines(text: string): string[] {
 }
 
 // Words that only say when: units next to a number, and the names of days and months. They are one token in a shape, so
-// "17 minutes ago" and "2 days ago" are one kind of line, as are "Mon 30 Nov" and "Tue 1 Dec".
-const words = (list: string) => new Set(list.split(/\s+/).filter(Boolean).map(foldWords));
-const UNITS = words(`second seconds sec secs minute minutes min mins hour hours hr hrs day days week weeks month months year years
-  sekunde sekunden sek minuten stunde stunden std tag tage tagen woche wochen monat monate monaten jahr jahre jahren
-  seconde secondes heure heures jour jours semaine semaines mois an ans annee annees
-  segundo segundos minuto hora horas dia dias semana mes meses ano anos
-  secondo secondi minuti ora ore giorno giorni settimana settimane mese mesi anno anni
-  saniye sn dakika dk saat gun hafta ay yil
-  секунду секунды секунд секунда сек минуту минуты минут минута мин час часа часов день дня дней неделю недели недель месяц месяца месяцев год года лет`);
-const NAMES = words(`monday tuesday wednesday thursday friday saturday sunday mon tue tues wed thu thur thurs fri sat sun
-  january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec
-  montag dienstag mittwoch donnerstag freitag samstag sonntag januar februar marz mai juni juli oktober dezember
-  lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril juin juillet aout septembre octobre novembre decembre
-  lunes martes miercoles jueves viernes sabado domingo enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre
-  lunedi martedi mercoledi giovedi venerdi sabato domenica gennaio febbraio aprile maggio giugno luglio settembre ottobre dicembre
-  segunda terca quarta quinta sexta janeiro fevereiro marco junho julho setembro outubro novembro dezembro
-  pazartesi sali carsamba persembe cuma cumartesi pazar ocak subat nisan mayis haziran temmuz agustos eylul ekim kasim aralik
-  понедельник вторник среда четверг пятница суббота воскресенье январь февраль март апрель май июнь июль август сентябрь октябрь ноябрь декабрь
-  января февраля марта апреля мая июня июля августа сентября октября ноября декабря`);
+// "17 minutes ago" and "2 days ago" are one kind of line, as are "Mon 30 Nov" and "Tue 1 Dec". The words come from the
+// runtime's own locale data for the 11 languages, in long, short and narrow forms; a short hand list adds what it lacks.
+const LOCALES = ["en", "de", "fr", "es", "it", "pt", "pt-BR", "tr", "ru", "ja", "ko", "zh"];
+const WORD = /^[\p{Script=Latin}\p{Script=Cyrillic}]+$/u; // CJK is read by the patterns below, not by words
+const add = (set: Set<string>, raw: string) => {
+  for (const w of raw.trim().replace(/\.$/, "").split(/[\s-]+/)) if (WORD.test(w)) set.add(foldWords(w)); // "segunda-feira"
+};
+const hand = (list: string) => new Set(list.split(/\s+/).filter(Boolean).map(foldWords));
+
+function localeUnits(): Set<string> {
+  const set = hand(`sn dk dakika saat gun hafta ay yil minuten tagen sek std annee annees секунду секунды секунд минуту минуты минут час часа часов день дня дней неделю недели недель месяц месяца месяцев год года лет`);
+  for (const locale of LOCALES) for (const unit of ["second", "minute", "hour", "day", "week", "month", "year"]) for (const unitDisplay of ["long", "short", "narrow"] as const) {
+    let f: Intl.NumberFormat;
+    try { f = new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay }); } catch { continue; }
+    for (const n of [0, 1, 2, 3, 5, 11, 17, 21, 22]) for (const part of f.formatToParts(n)) if (part.type === "unit") add(set, part.value);
+  }
+  return set;
+}
+
+function localeNames(): Set<string> {
+  const set = new Set<string>();
+  const days = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 10, 1 + i)));
+  const months = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2026, i, 15)));
+  for (const locale of LOCALES) for (const width of ["long", "short"] as const) {
+    // With a day beside it, a month may take another form (Russian "ноября").
+    for (const [kind, dates, options] of [
+      ["weekday", days, { weekday: width }], ["month", months, { month: width }], ["month", months, { day: "numeric", month: width }],
+    ] as const) {
+      const f = new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
+      for (const d of dates) for (const part of f.formatToParts(d)) if (part.type === kind) add(set, part.value);
+    }
+  }
+  return set;
+}
+const UNITS = localeUnits();
+const NAMES = localeNames();
 const CJK_UNIT = /(?<=#\s?)(?:秒|分钟|分鐘|分|時間|时间|小时|小時|時|日|天|週間|週|周|ヶ月|か月|ケ月|カ月|个月|個月|月|年|초|분|시간|일|주|개월|달|년)(?:前|后|後|전)?/gu;
-const CJK_DAY = /[月火水木金土日]曜日?|星期[一二三四五六日天]|周[一二三四五六日]|[월화수목금토일]요일/gu;
+const CJK_DAY = /[月火水木金土日]曜日?|星期[一二三四五六日天]|周[一二三四五六日]|[월화수목금토일]요일|(?<=[(（])[月火水木金土日월화수목금토일](?=[)）])/gu;
 
 /** A line with its numbers and web addresses left out, and its time words made one: what stays when only a count, a clock or a link moved. */
 export function shape(line: string): string {
   const s = line.replace(/https?:\/\/\S+/gi, "").replace(/\p{Nd}+/gu, "#").replace(CJK_DAY, "¤").replace(CJK_UNIT, "§");
-  return s.replace(/\p{L}+/gu, (w, at: number) => {
+  // A name or unit takes its trailing dot with it ("Nov." is "Nov"); a two-letter Latin name only with the dot ("Mo.", not "so").
+  return s.replace(/(\p{L}+)(\.?)/gu, (all, w: string, dot: string, at: number) => {
     const f = foldWords(w);
-    if (NAMES.has(f)) return "¤";
-    return UNITS.has(f) && /#\s?$/.test(s.slice(Math.max(0, at - 2), at)) ? "§" : w;
+    const near = /#\s?$/.test(s.slice(Math.max(0, at - 2), at)); // a number just before
+    if (UNITS.has(f) && near) return "§";
+    // "ago" is also a month's short name: one only beside a number.
+    if (NAMES.has(f) && (f !== "ago" || near || /^\s?#/.test(s.slice(at + all.length, at + all.length + 2))) && (f.length >= 3 || dot !== "" || /\p{Script=Cyrillic}/u.test(f))) return "¤";
+    return all;
   }).replace(/\s+/g, " ").trim();
 }
 

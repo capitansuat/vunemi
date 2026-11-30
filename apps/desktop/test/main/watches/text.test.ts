@@ -104,3 +104,45 @@ describe("noise, in context and across languages", () => {
     expect(() => calibrate(base.join("\n"), "One\nTwo")).toThrow(t("watches.refuse.empty"));
   });
 });
+
+describe("time words in every language", () => {
+  const ago: Record<string, string[]> = {
+    en: ["17 minutes ago", "1 hour ago", "2 days ago", "2 h ago", "3 weeks ago", "1 min. ago"],
+    de: ["vor 17 Minuten", "vor 1 Stunde", "vor 2 Tagen", "vor 2 Std."],
+    fr: ["il y a 17 minutes", "il y a 1 heure", "il y a 2 jours", "il y a 2 h"],
+    es: ["hace 17 minutos", "hace 1 hora", "hace 2 días", "hace 2 h"],
+    it: ["17 minuti fa", "1 ora fa", "2 giorni fa", "2 h fa"],
+    pt: ["há 17 minutos", "há 1 hora", "há 2 dias", "há 2 h"],
+    tr: ["17 dakika önce", "1 saat önce", "2 gün önce", "2 sa. önce"],
+    ru: ["17 минут назад", "1 минуту назад", "2 часа назад", "5 часов назад", "21 день назад", "3 дня назад", "2 ч назад"],
+    ja: ["17分前", "1時間前", "2日前"],
+    ko: ["17분 전", "1시간 전", "2일 전"],
+    zh: ["17分钟前", "1小时前", "2天前"],
+  };
+  it.each(Object.entries(ago))("%s: minutes, hours and days are one shape", (_lang, lines) => {
+    for (const l of lines.slice(1)) expect(shape(`Updated ${l}`), l).toBe(shape(`Updated ${lines[0]}`));
+  });
+  const dated: Record<string, string[][]> = {
+    en: [["Mon 30 Nov", "Tue 1 Dec", "Monday 30 November", "Tuesday 1 December"]],
+    de: [["Mo. 30. Nov.", "Di. 1. Dez.", "Montag 30. November", "Dienstag 1. Dezember"]],
+    fr: [["lun. 30 nov.", "mar. 1 déc.", "lundi 30 novembre", "mardi 1 décembre"]],
+    es: [["Lun 30 nov", "Mar 1 dic", "lunes 30 noviembre", "martes 1 diciembre"]],
+    it: [["lun 30 nov", "mar 1 dic", "lunedì 30 novembre", "martedì 1 dicembre"]],
+    pt: [["seg 30 nov", "ter 1 dez", "segunda 30 novembro", "terça 1 dezembro", "sexta 15 maio"]],
+    tr: [["Pzt 30 Kas", "Sal 1 Ara", "Pazartesi 30 Kasım", "Salı 1 Aralık"]],
+    ru: [["пн 30 нояб.", "вт 1 дек.", "понедельник 30 ноября", "вторник 1 декабря"]],
+    ja: [["11月30日(月)", "12月1日(火)"], ["11月30日月曜日", "12月1日火曜日"]],
+    ko: [["11월 30일 (월)", "12월 1일 (화)"], ["11월 30일 월요일", "12월 1일 화요일"]],
+    zh: [["11月30日 周一", "12月1日 周二"], ["11月30日 星期一", "12月1日 星期二"]],
+  };
+  it.each(Object.entries(dated))("%s: a dated line in short and long form", (_lang, groups) => {
+    for (const g of groups) for (const l of g.slice(1)) expect(shape(l), l).toBe(shape(g[0]!));
+  });
+  it("does not fold inside longer words or ordinary words", () => {
+    expect(shape("Sunday service so 3 dogs")).not.toBe(shape("Sunday service so 3 hours"));
+    expect(shape("Minutes of the meeting 3")).toBe("Minutes of the meeting #");
+    expect(shape("So what, do it 2 times")).toBe("So what, do it # times");
+    expect(shape("Mondays are busy")).toBe("Mondays are busy");
+  });
+});
+
