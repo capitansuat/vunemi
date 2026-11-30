@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findPrices, parsePrice } from "../../../src/main/watches/money.js";
 
+const doubts = (...texts: string[]) => { for (const t of texts) expect(parsePrice(t), t).toBe("doubt"); };
 const ok = (amount: number, currency: string) => ({ amount, currency });
 
 describe("parsePrice", () => {
@@ -127,11 +128,9 @@ describe("parsePrice", () => {
     expect(parsePrice("-20% £299.99")).toBe("doubt");
   });
 
-  it("gives null for a negative number", () => {
-    expect(parsePrice("-£5.00")).toBeNull();
-    expect(parsePrice("£-5.00")).toBeNull();
-    expect(parsePrice("−5,00 €")).toBeNull();
-    expect(parsePrice("-12.50", { currency: "GBP" })).toBeNull();
+  it("doubts a negative number", () => {
+    doubts("-£5.00", "£-5.00", "−5,00 €");
+    expect(parsePrice("-12.50", { currency: "GBP" })).toBe("doubt");
   });
 
   it("gives null for absurdly long digit strings and long input", () => {
@@ -150,7 +149,6 @@ describe("parsePrice", () => {
   });
 });
 
-const doubts = (...texts: string[]) => { for (const t of texts) expect(parsePrice(t), t).toBe("doubt"); };
 const GBP = { currency: "GBP" };
 
 describe("parsePrice: a cell, not a sentence", () => {
@@ -186,7 +184,7 @@ describe("parsePrice: a cell, not a sentence", () => {
 
   it("doubts several numbers even when one is negative; a lone negative stays null", () => {
     doubts("Angebot 12.05.2024 1.299,00 €", "£299 (-£50)", "£299 -£50", "-£50 £299");
-    expect(parsePrice("-£50")).toBeNull();
+    doubts("-£50");
   });
 
   it("still reads an ordinary cell in every UI language", () => {
@@ -214,6 +212,24 @@ describe("parsePrice: a cell, not a sentence", () => {
   });
 });
 
+describe("parsePrice: words before and after the number", () => {
+  it("takes only a label before the number", () => {
+    doubts("с 299 ₽", "с 50 ₽", "VAT £50", "KDV 50 TL", "Toplam KDV 50 TL", "MwSt. 50 €", "TVA 50 €", "НДС 50 ₽", "Tax £5", "税 500円", "부가세 500원", "Included VAT £50", "Incl. £5 VAT", "included £50", "dahil 50 TL");
+  });
+
+  it("takes tax words after the number only as an inclusion phrase", () => {
+    doubts("£50 VAT", "50 TL KDV", "50 € MwSt.", "£50 included", "£50 inc.", "299 ₽ с");
+    expect(parsePrice("299 ₽ с НДС")).toEqual(ok(299, "RUB"));
+    expect(parsePrice("£299 inc. VAT")).toEqual(ok(299, "GBP"));
+    expect(parsePrice("£299 VAT included")).toEqual(ok(299, "GBP"));
+    expect(parsePrice("299 € TTC")).toEqual(ok(299, "EUR"));
+    expect(parsePrice("299 € toutes taxes comprises")).toEqual(ok(299, "EUR"));
+    expect(parsePrice("1.299,00 TL (KDV dahil)")).toEqual(ok(1299, "TRY"));
+    expect(parsePrice("12,800円（税込）")).toEqual(ok(12800, "JPY"));
+    expect(parsePrice("129,000원 부가세 포함")).toEqual(ok(129000, "KRW"));
+  });
+});
+
 describe("findPrices", () => {
   const texts = (s: string, o?: Parameters<typeof findPrices>[1]) => findPrices(s, o).map((x) => s.slice(x.start, x.end));
 
@@ -233,7 +249,7 @@ describe("findPrices", () => {
   });
 
   it("gives each mark to the number it belongs to", () => {
-    expect(texts("299 € 349 € and 12 £349")).toEqual(["299 €", "349 €", "£349"]);
+    expect(texts("299 £349 and 12 £349")).toEqual(["£349", "£349"]);
     expect(findPrices("£349 €299").map((x) => x.price)).toEqual([ok(349, "GBP"), ok(299, "EUR")]);
   });
 
@@ -242,6 +258,12 @@ describe("findPrices", () => {
     expect(prices("Sony XM5 299 GBP")).toEqual(["doubt"]);
     expect(prices("iPhone 15 799 €")).toEqual(["doubt"]);
     expect(prices("£299¹ today")).toEqual(["doubt"]);
+    expect(prices("£299 TL")).toEqual(["doubt"]);
+    expect(prices("£299 GBP")).toEqual([ok(299, "GBP")]);
+    expect(prices("12£299")).toEqual(["doubt", "doubt"]);
+    expect(prices("£299£349")).toEqual(["doubt", "doubt"]);
+    expect(prices("299 € 349 €")).toEqual(["doubt", "doubt"]);
+    expect(prices("299 £ 349")).toEqual(["doubt", "doubt"]);
     expect(prices("£299 per week")).toEqual([ok(299, "GBP")]);
     expect(prices("£12.99/wk")).toEqual(["doubt"]);
     expect(prices("£299+")).toEqual(["doubt"]);

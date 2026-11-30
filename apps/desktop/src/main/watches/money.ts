@@ -1,9 +1,11 @@
 // Price parsing for watches. A silent wrong number is the worst outcome, so anything that is not plainly one price is "doubt".
 //
 // parsePrice takes a price CELL, not a sentence: one number, its currency mark and punctuation, and at most a few
-// neutral words from the allowlist below ("Price:", "now", "incl. VAT", "KDV dahil"). Any other word ("was", "save",
-// "delivery", "per week", "from", "only 3 left"), a "/", "+", "~" or a second number makes it "doubt".
-// null = no price at all: no digit, a minus sign, a digit run over 12 digits or an amount of a billion or more.
+// neutral words: a label BEFORE the number ("Price:", "now", "total") and an inclusion phrase AFTER it ("inc. VAT",
+// "KDV dahil", "TTC", "税込"). Any other word ("was", "save", "delivery", "per week", "from", "only 3 left"), a tax or
+// "included" word before the number, a bare tax word after it ("£50 VAT"), a "/", "+", "~", a minus or a second number
+// makes it "doubt".
+// null = no price at all: no digit, a digit run over 12 digits or an amount of a billion or more.
 // A bare number with words ("Only 3 left", "Item 12345", "Rated 4.5") is "doubt", also with opts.currency.
 //
 // findPrices lists the price-shaped spans (a number touching a currency mark) of running text, for callers that
@@ -72,31 +74,38 @@ const MARKS: [RegExp, string[]][] = [
   [/\$/gu, ["USD", "CAD", "AUD"]],
 ];
 
-// The only words a price cell may hold besides its number and mark (lower case). Everything else is doubt.
-const NEUTRAL_WORDS = new Set([
-  // en
-  "price", "now", "total", "our", "sale", "current", "vat", "tax", "inc", "incl", "including", "included", "includes",
-  // de
-  "preis", "jetzt", "gesamt", "gesamtpreis", "aktuell", "aktueller", "inkl", "inklusive", "mwst", "ust", "steuer", "steuern", "mehrwertsteuer", "enthalten",
-  // fr
-  "prix", "maintenant", "actuel", "ttc", "tva", "inclus", "incluse", "compris", "comprise", "comprises", "taxes", "toutes",
-  // es
-  "precio", "ahora", "actual", "iva", "incluido", "incluye", "impuestos",
-  // it
-  "prezzo", "ora", "adesso", "totale", "attuale", "inclusa", "incluso", "compresa", "compreso",
-  // pt
-  "preço", "preco", "agora", "atual", "impostos", "incluído", "incluido", "incluídos", "incluso", "incluindo",
-  // tr
-  "fiyat", "fiyatı", "fiyati", "şimdi", "simdi", "toplam", "güncel", "kdv", "dahil",
-  // ru
-  "цена", "сейчас", "итого", "текущая", "ндс", "включен", "включена", "включая", "с",
-  // ja
-  "価格", "税込", "税込み", "税込価格", "現在", "現在価格", "合計", "今", "販売価格",
-  // ko
-  "가격", "현재", "합계", "포함", "부가세", "부가세포함", "세금포함",
-  // zh
-  "价格", "价钱", "现价", "现在", "合计", "总计", "含税", "售价", "税",
-].flatMap((row) => row.split(", ")));
+// Words a price cell may hold besides its number and mark (lower case); anything else is doubt.
+// A label may stand before the number only: it says what the number is, and holds no tax or "included" word.
+const LABEL_WORDS = new Set(
+  ("price now total our sale current preis jetzt gesamt gesamtpreis aktuell aktueller prix maintenant actuel precio ahora actual " +
+    "prezzo ora adesso totale attuale preço preco agora atual fiyat fiyatı fiyati şimdi simdi toplam güncel цена сейчас итого текущая " +
+    "価格 現在 現在価格 合計 今 販売価格 가격 현재 합계 价格 价钱 现价 现在 合计 总计 售价").split(" "),
+);
+// After the number, tax words count only as an inclusion phrase: a tax word and an "included" word, or a word that says both.
+const TAX_WORDS = new Set("vat tax mwst ust steuer steuern mehrwertsteuer tva taxes iva kdv ндс 税 부가세 impostos".split(" "));
+const INCLUDED_WORDS = new Set(
+  ("inc incl including included includes inkl inklusive enthalten inclus incluse compris comprise comprises incluido incluye inclusa incluso " +
+    "compresa compreso incluído incluídos incluindo dahil включен включена включая 포함 含").split(" "),
+);
+const WHOLE_PHRASES = new Set("ttc 税込 税込み 税込価格 含税 부가세포함 세금포함".split(" "));
+
+const wordsOf = (text: string) => text.replace(/[¤\s:()[\]*.,;!|·•]/g, " ").split(" ").filter(Boolean).map((w) => w.toLowerCase());
+
+const labelOk = (words: string[]) => words.every((w) => LABEL_WORDS.has(w));
+function inclusionOk(words: string[]): boolean {
+  let tax = false;
+  let included = false;
+  let whole = false;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i] as string;
+    if (w === "с" && words[i + 1] === "ндс") { tax = included = true; i++; } // "с НДС" = with VAT; "с" alone means "from"
+    else if (TAX_WORDS.has(w)) tax = true;
+    else if (INCLUDED_WORDS.has(w)) included = true;
+    else if (WHOLE_PHRASES.has(w)) whole = true;
+    else if (w !== "toutes") return false;
+  }
+  return words.length === 0 || whole || (tax && included);
+}
 
 const countOf = (s: string, ch: string) => s.split(ch).length - 1;
 
@@ -214,15 +223,14 @@ export function parsePrice(text: string, opts: PriceOptions = {}): Price | "doub
   if (tokens.some((m) => /\d{13,}/.test(m[0]))) return null;
   if (tokens.length > 1) return "doubt";
   // A minus sign on the number itself (not a hyphen in a name or a dash between two prices).
-  if (/(?:^|[\s(:£€$¥₺₩₽₹])[-−][^\d\s]{0,3}\d/u.test(s)) return null;
+  if (/(?:^|[\s(:£€$¥₺₩₽₹])[-−][^\d\s]{0,3}\d/u.test(s)) return "doubt";
   const token = tokens[0];
   if (!token || raised) return "doubt";
   const at = token.index ?? 0;
   const before = body.slice(0, at);
 
-  // Only the number, marks, light punctuation and allowlisted words may be in the cell.
-  const rest = (before + " " + body.slice(at + token[0].length)).replace(/[¤\s:()[\]*.,;!|·•]/g, " ").trim();
-  if (rest && !rest.split(" ").filter(Boolean).every((w) => NEUTRAL_WORDS.has(w.toLowerCase()))) return "doubt";
+  // Only the number, marks, light punctuation, a label before and an inclusion phrase after.
+  if (!labelOk(wordsOf(before)) || !inclusionOk(wordsOf(body.slice(at + token[0].length)))) return "doubt";
   if (isWordChar(body[at - 1]) || isWordChar(body[at + token[0].length]) || groupAfterWord(token[0], before)) return "doubt";
   // ".99" or ",99" with nothing before it: part of the number is missing.
   if (/[.,]/.test(body[at - 1] ?? "")) return "doubt";
@@ -238,7 +246,7 @@ export function parsePrice(text: string, opts: PriceOptions = {}): Price | "doub
 export type PriceSpan = { start: number; end: number; price: Price | "doubt" };
 
 /**
- * The price-shaped spans of running text: a number touching a currency mark ("£349", "4,99 €", "R$ 1.299,00"), in order.
+ * The price-shaped spans of running text: a number touching a currency mark, or a space away ("£349", "4,99 €", "R$ 1.299,00"), in order.
  * A number without a mark is not listed. A span that is not plainly one amount is "doubt": ambiguous separators or sign,
  * a group after a word ("XM5 299 GBP"), a raised digit, a range, a "+", "/", "~" or "x 12" beside it, a minus before it.
  * Only the first 20,000 characters are read.
@@ -248,16 +256,22 @@ export function findPrices(text: string, opts: PriceOptions = {}): PriceSpan[] {
   const original = text.slice(0, MAX_SCAN);
   const { body, marks } = cutMarks(fold(original));
   const found = [...body.matchAll(/\d+(?:[.,'’ ]\d+)*(?:[.,][-–—]+(?!\d))?/g)].map((m) => ({ text: m[0], start: m.index ?? 0, end: (m.index ?? 0) + m[0].length }));
-  const used = new Set<Mark>();
+  // A mark goes to the number it touches; failing that, to the one number a space away. A mark that touches two
+  // numbers, or is a space from two, is ambiguous: both numbers get it, and both are doubt.
   const owned = found.map(() => [] as Mark[]);
-  // First the marks that touch their number, then, for a number with none, a mark one space away.
-  for (const gap of ["", " "]) {
-    found.forEach((t, i) => {
-      if (gap === " " && (owned[i]?.length ?? 0) > 0) return;
-      const left = marks.find((m) => !used.has(m) && m.end <= t.start && body.slice(m.end, t.start) === gap);
-      const right = marks.find((m) => !used.has(m) && m.start >= t.end && body.slice(t.end, m.start) === gap);
-      for (const m of gap === "" ? [left, right] : [left ?? right]) if (m) { used.add(m); owned[i]?.push(m); }
-    });
+  const unclear = found.map(() => false);
+  let next = 0; // the first number after the mark; marks come in order, so this only moves forward
+  for (const m of marks) {
+    while (next < found.length && (found[next]?.start ?? 0) < m.end) next++;
+    const before = found[next - 1];
+    const after = found[next];
+    const left = before && body.slice(before.end, m.start).trim() === "" && m.start - before.end <= 1 ? { i: next - 1, gap: m.start - before.end } : undefined;
+    const right = after && body.slice(m.end, after.start).trim() === "" && after.start - m.end <= 1 ? { i: next, gap: after.start - m.end } : undefined;
+    const touchL = left?.gap === 0;
+    const touchR = right?.gap === 0;
+    const to = touchL !== touchR ? [touchL ? left : right] : [left, right];
+    for (const x of to) if (x) owned[x.i]?.push(m);
+    if (to.length === 2 && left && right) { unclear[left.i] = true; unclear[right.i] = true; }
   }
 
   const known = knownCurrency(opts);
@@ -272,7 +286,7 @@ export function findPrices(text: string, opts: PriceOptions = {}): PriceSpan[] {
     const near = body.slice(Math.max(0, start - 6), start);
     const after = body.slice(end, end + 6);
     const unsafe =
-      isWordChar(body[t.start - 1]) || isWordChar(body[t.end]) || groupAfterWord(num, body.slice(0, t.start)) ||
+      unclear[i] || isWordChar(body[t.start - 1]) || isWordChar(body[t.end]) || groupAfterWord(num, body.slice(0, t.start)) ||
       digitLike(original[t.start - 1] ?? "") || digitLike(original[t.end] ?? "") || digitLike(original[end] ?? "") || digitLike(original[start - 1] ?? "") ||
       /^\s*(?:[\/+~〜]|[-–—]\s*[¤\d]|[x×]\s*\d)/u.test(after) ||
       /(?:[+~〜]|(?<![\p{L}])[x×])\s*$|[-−–—]$|[\d¤]\s*[-–—]\s*$/u.test(near);
