@@ -421,6 +421,132 @@ describe("mainOffer: a variant's own address", () => {
   });
 });
 
+describe("mainOffer: another variant than the address's", () => {
+  const P = "https://shop.example/p/tee";
+  const list = (...variants: [number, string?][]) => ({ "@type": "Product", name: "Tee", offers: variants.map(([price, url]) => offer(price, { url })) });
+  const id = { name: "Tee", currency: "GBP" };
+
+  it("is never returned once the watched one has gone", () => {
+    const first = isOffer(mainOffer(page([list([10, `${P}?variant=1`], [20, `${P}?variant=2`])], { url: `${P}?variant=1` })));
+    expect(first).toMatchObject({ price: 10, url: `${P}?variant=1`, identity: id });
+    for (const left of [list([20, `${P}?variant=2`]), list([20, "/p/tee?variant=2"]), list([20, `http://www.shop.example/p/tee?utm_source=x&variant=2#a`]), { ...list([20, `${P}?variant=2`]), url: `${P}?variant=1` },
+      { "@type": "Product", name: "Tee", url: `${P}?variant=2`, offers: offer(20) }, { ...list([20, `${P}?variant=2`]), gtin13: A }]) {
+      const name = JSON.stringify(left);
+      for (const url of [`${P}?variant=1`, P, `${P}?variant=2`]) {
+        expect(mainOffer(page([left], { url }), id, `${P}?variant=1`), `${url} ${name}`).toBeNull();
+        expect(mainOffer(page([left], { url }), { ...id, gtin: A }, `${P}?variant=1`), `${url} ${name}`).toBeNull();
+      }
+      expect(mainOffer(page([left], { url: `${P}?variant=1` })), name).toBeNull();
+      expect(mainOffer(page([left], { url: `${P}?variant=1` }), id), name).toBeNull();
+    }
+    expect(mainOffer(page([list([20, `${P}?variant=2`])], { url: `https://shop.example/collections/all/p/tee?variant=1` }))).toBeNull();
+    expect(variantsOf(mainOffer(page([list([20, `${P}?variant=2`], [30, `${P}?variant=3`])], { url: `${P}?variant=1` })))).toHaveLength(2);
+    expect(variantsOf(mainOffer(page([list([10], [20, `${P}?variant=2`])], { url: `${P}?variant=1` })))).toHaveLength(2); // the other is not it just because this one is not
+  });
+
+  it("an ordinary single product that states a variant is read", () => {
+    for (const url of [P, `${P}?variant=44`, `${P}?utm_source=x`, `https://shop.example/collections/all/p/tee`]) {
+      expect(isOffer(mainOffer(page([list([99, `${P}?variant=44`])], { url })), ).price, url).toBe(99);
+      expect(isOffer(mainOffer(page([list([99, `${P}?variant=44`])], { url }), id, url)).price, url).toBe(99);
+    }
+    expect(isOffer(mainOffer(page([list([99, `${P}?variant=44`])], { url: P }), id, "https://elsewhere.example/p/tee?variant=1")).price).toBe(99); // another shop's number
+  });
+
+  it("states where each one is, absolute, web addresses only", () => {
+    const found = variantsOf(mainOffer(page([list([10, "?variant=1"], [20, "/p/tee?variant=2"], [30, "javascript:alert(1)"])], { url: P })));
+    expect(found.map((o) => o.url)).toEqual([`${P}?variant=1`, `${P}?variant=2`, undefined]);
+  });
+
+  it("a fragment never picks one of several", () => {
+    expect(variantsOf(mainOffer(page([list([10, "#red"], [20, "?variant=2"])], { url: P })))).toHaveLength(2);
+    expect(variantsOf(mainOffer(page([list([10, "#red"], [20, "#blue"])], { url: `${P}#red` })))).toHaveLength(2);
+    expect(mainOffer(page([list([10, "#red"], [20, "?variant=2"])], { url: P }), id, P)).toBeNull();
+  });
+});
+
+describe("mainOffer: one product stated twice", () => {
+  const P = "https://shop.example/p/lamp";
+  const lamp = (more: object = {}, offerMore: object = {}) => product("Lamp", 0, { offers: offer(99, offerMore), ...more });
+  const review = (more: object = {}) => ({ "@type": "Product", name: "Lamp", aggregateRating: { "@type": "AggregateRating", ratingValue: 4.5 }, ...more });
+
+  it("is one", () => {
+    const cases: [string, object[], string?][] = [
+      ["an offer's fragment", [lamp({ sku: "L1" }, { url: P }), lamp({ sku: "L1" }, { url: `${P}#buy` })]],
+      ["http and https", [lamp({ url: P }), lamp({ url: "http://www.shop.example/p/lamp" })], `${P}?color=red`],
+      ["theme and app", [lamp({ url: P, sku: "L1" }, { url: `${P}?variant=44` }), lamp({ sku: "L1", "@id": "#app" }, { url: `${P}?variant=44`, sku: "L1" })], "https://shop.example/collections/all/p/lamp"],
+      ["a fragment, no sku", [lamp({ url: P }), lamp({ url: `${P}#product` })]],
+      ["tracking, no sku", [lamp({ url: P }), lamp({ url: `${P}?utm_source=feed` })]],
+      ["equal sku, other node", [lamp({ sku: "L1", "@id": "#a", url: P }), lamp({ sku: "L1", "@id": "#b", url: "https://shop.example/x" })]],
+      ["reviews, another @id", [lamp({ "@id": "#product" }), review({ "@id": "#reviews" })]],
+      ["reviews first", [review({ "@id": "#reviews", url: `${P}#reviews` }), lamp({ "@id": "#product", url: P, sku: "L1" })]],
+      ["reviews with the page's address", [lamp({}, { url: `${P}?variant=44` }), review({ url: P, gtin13: A })]],
+      ["reviews twice", [review({ "@id": "#r1" }), lamp({ "@id": "#product" }), review({ "@id": "#r2" })]],
+    ];
+    for (const [name, ld, url] of cases) {
+      const p = page(ld, { url: url ?? P });
+      expect(isOffer(mainOffer(p)).price, name).toBe(99);
+      expect(isOffer(mainOffer(p, { name: "Lamp" }, url ?? P)).price, name).toBe(99);
+    }
+  });
+
+  it("is not one where a code, name or address says otherwise", () => {
+    for (const other of [review({ sku: "L2" }), review({ name: "Other" }), review({ url: "https://shop.example/p/other-lamp" }), review({ gtin13: B })]) {
+      expect(variantsOf(mainOffer(page([lamp({ sku: "L1", gtin13: A }), other], { url: P }))), JSON.stringify(other)).toHaveLength(2);
+    }
+  });
+
+  it("two prices for one sku are no price, also where the address names one of them", () => {
+    const a = lamp({ sku: "LAMP1", url: P });
+    const b = product("Lamp", 79, { sku: "LAMP1", url: `${P}-b` });
+    for (const ld of [[a, b], [a, { ...b, brand: "Lumo" }], [a, { ...b, brand: "Lumo" }, product("Cheap Lamp", 9, { url: "/cheap" })]]) {
+      for (const id of [undefined, { name: "Lamp" }, { name: "Lamp", sku: "LAMP1" }]) {
+        const found = mainOffer(page(ld, { url: P }), id, P);
+        if (found && "variants" in found) expect(found.variants.every((o) => o.identity.name !== "Lamp" || o.price === null)).toBe(true);
+        else expect(found?.price ?? null).toBeNull();
+      }
+    }
+    const tee = { "@type": "Product", name: "Tee", offers: [offer(10, { sku: "T", url: "?variant=1" }), offer(20, { sku: "T", url: "?variant=2" })] };
+    expect(isOffer(mainOffer(page([tee], { url: `${P}?variant=1` }))).price).toBeNull();
+  });
+});
+
+describe("ordinary shops", () => {
+  const P = "https://shop.example/product/desk-lamp";
+  const S = "https://shop.example/products/desk-lamp";
+  const rating = { "@type": "AggregateRating", ratingValue: "4.6", reviewCount: "12" };
+  const crumbs = { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, item: { "@id": "https://shop.example/", name: "Home" } }, { "@type": "ListItem", position: 2, item: { "@id": P, name: "Desk Lamp" } }] };
+  const woo = (spec: object[], more: object = {}) => ({ "@context": "https://schema.org/", "@graph": [crumbs, { "@type": "Product", "@id": `${P}/#product`, name: "Desk Lamp", url: `${P}/`, sku: "DL-7",
+    offers: [{ "@type": "Offer", priceSpecification: spec, availability: "https://schema.org/InStock", url: `${P}/`, seller: { "@type": "Organization", name: "Shop" } }], ...more }] });
+  const unit = (price: string, more: object = {}) => ({ "@type": "UnitPriceSpecification", price, priceCurrency: "GBP", valueAddedTaxIncluded: true, validThrough: "2027-12-31", ...more });
+  const shopify = (variant: number, price: string, more: object = {}) => ({ "@type": "Product", sku: `DL-${variant}`, name: `Desk Lamp - ${variant}`, offers: { "@type": "Offer", "@id": `${S}?variant=${variant}#offer`, price, priceCurrency: "GBP", availability: "http://schema.org/InStock", url: `${S}?variant=${variant}` }, ...more });
+  const magento = { "@context": "http://schema.org/", "@type": "Product", name: "Desk Lamp", sku: "24-MB01", brand: { "@type": "Brand", name: "Lumo" }, offers: { "@type": "Offer", url: P, price: "49.000000", priceCurrency: "GBP", itemCondition: "http://schema.org/NewCondition", availability: "http://schema.org/InStock" } };
+
+  const shops: [string, Partial<PageData> & { url: string }, unknown[]][] = [
+    ["a single product", { url: P }, [product("Desk Lamp", "49.00")]],
+    ["Shopify, one variant", { url: S }, [{ "@context": "http://schema.org/", "@id": "/products/desk-lamp#product", ...shopify(44, "49.00"), name: "Desk Lamp", url: S }]],
+    ["Shopify, one variant, in a collection", { url: "https://shop.example/collections/all/products/desk-lamp" }, [{ ...shopify(44, "49.00"), name: "Desk Lamp", url: S }]],
+    ["Shopify, a group", { url: `${S}?variant=45&_pos=1&_ss=r` }, [{ "@type": "ProductGroup", "@id": "/products/desk-lamp#product", name: "Desk Lamp", url: S, productGroupID: "9", hasVariant: [shopify(44, "39.00"), shopify(45, "49.00"), shopify(46, "59.00")] }]],
+    ["Shopify, offers in a list, with a review app", { url: `${S}?variant=45` }, [{ "@type": "Product", name: "Desk Lamp", url: S, offers: ["39.00", "49.00"].map((p, i) => ({ "@type": "Offer", sku: `DL-${i}`, price: p, priceCurrency: "GBP", url: `${S}?variant=${44 + i}` })) }, { "@type": "Product", "@id": `${S}#reviews`, name: "Desk Lamp", url: S, aggregateRating: rating }]],
+    ["WooCommerce", { url: `${P}/` }, [woo([unit("49.00")])]],
+    ["WooCommerce, older", { url: `${P}/` }, [woo([], { offers: [{ "@type": "Offer", price: "49.00", priceCurrency: "GBP", priceValidUntil: "2027-12-31", priceSpecification: { "@type": "PriceSpecification", price: "49.00", priceCurrency: "GBP" }, url: `${P}/` }] })]],
+    ["WooCommerce, on sale", { url: `${P}/` }, [woo([unit("49.00"), unit("69.00", { priceType: "https://schema.org/ListPrice" })])]],
+    ["WooCommerce, with an SEO plugin", { url: `${P}/`, meta: { price: "49.00", currency: "GBP" } }, [woo([unit("49.00")]), { "@graph": [{ "@type": ["WebPage", "ItemPage"], "@id": `${P}/`, url: `${P}/`, name: "Desk Lamp - Shop", breadcrumb: { "@id": `${P}/#breadcrumb` } }, { "@type": "Product", "@id": `${P}/#richSnippet`, name: "Desk Lamp", sku: "DL-7", mainEntityOfPage: { "@id": `${P}/` }, offers: { "@type": "Offer", price: "49.00", priceCurrency: "GBP", availability: "InStock", url: `${P}/` } }, { "@type": "Organization", name: "Shop" }] }]],
+    ["Magento", { url: `${P}.html` }, [{ ...magento, offers: { ...magento.offers, url: `${P}.html` } }]],
+    ["Magento, microdata", { url: `${P}.html`, micro: [{ price: "49", currency: "GBP", availability: "https://schema.org/InStock" }, { price: "49", currency: "GBP" }], meta: { price: "49", currency: "GBP" } }, [crumbs]],
+    ["a review app's block", { url: P }, [product("Desk Lamp", "49.00", { "@id": `${P}#product`, sku: "DL-7" }), { "@type": "Product", "@id": `${P}#yo`, name: "Desk Lamp", aggregateRating: rating, review: [{ "@type": "Review", reviewBody: "Good" }] }]],
+    ["microdata and a review app's block", { url: P, micro: [{ price: "49.00", currency: "GBP" }] }, [{ "@type": "Product", name: "Desk Lamp", aggregateRating: rating }]],
+    ["related products in a list", { url: P }, [product("Desk Lamp", "49.00", { isRelatedTo: [product("Other", "9.00")] }), { "@type": "ItemList", itemListElement: [{ "@type": "ListItem", item: product("Cheap", "5.00") }] }]],
+  ];
+
+  it.each(shops)("%s", (_name, more, ld) => {
+    const p = page(ld, more);
+    const first = isOffer(mainOffer(p));
+    expect(first).toMatchObject({ price: 49, currency: "GBP" });
+    // And again later, for the watch made of it.
+    expect(isOffer(mainOffer(p, first.identity, p.url)).price).toBe(49);
+  });
+});
+
 describe("mainOffer with an identity", () => {
   it("never returns an offer of a different GTIN, even under the same name", () => {
     expect(mainOffer(page([product("Desk Lamp", 99, { gtin13: B, brand: "Lumo", mpn: "DL-100", sku: "S1" })]), { name: "Desk Lamp", gtin: A, brand: "Lumo", mpn: "DL-100", sku: "S1" }, "https://shop.example/")).toBeNull();
@@ -536,5 +662,6 @@ describe("names", () => {
     expect(same("İstanbul Çanta", "istanbul canta")).toBe(true);
     expect(same("Lumo® Lamp", "LUMO LAMP")).toBe(true);
     for (const [a, b] of [["Lamp", "Lamp 2"], ["Bottle 1.5 L", "Bottle 15 L"], ["Phone S24+", "Phone S24"], ["Pack 1 2m", "Pack 12m"], ["!!", "??"], ["バス", "ハス"], ["Watch ♂", "Watch ♀"], ["Card ★", "Card"]] as const) expect(same(a, b), a).toBe(false);
+    for (const mark of ["|", "`", "´", "^", "~", "="]) expect(same(`Lamp ${mark} Red`, "Lamp Red"), mark).toBe(true);
   });
 });
