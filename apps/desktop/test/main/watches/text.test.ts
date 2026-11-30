@@ -14,8 +14,8 @@ describe("textLines", () => {
 
 describe("shape", () => {
   it("leaves digits and link addresses out, month and day names alone", () => {
-    expect(shape("17 minutes ago")).toBe("# minutes ago");
-    expect(shape("Mon 3 Nov 2026")).toBe("Mon # Nov #");
+    expect(shape("17 minutes ago")).toBe("# § ago");
+    expect(shape("Mon 3 Nov 2026")).toBe("¤ # ¤ #");
     expect(shape("Source https://a.example/x?y=1 here")).toBe("Source here");
   });
 });
@@ -23,7 +23,7 @@ describe("shape", () => {
 describe("calibrate", () => {
   it("learns the moving line as noise and ignores it later", () => {
     const c = calibrate(withAge(17), withAge(19));
-    expect(c.noise).toEqual(["Last updated # minutes ago"]);
+    expect(c.noise).toEqual(["Last updated # § ago"]);
     expect(c.lines).toEqual(base);
     expect(changedLines(withAge(3), c)).toEqual({ was: [], now: [] });
   });
@@ -56,5 +56,51 @@ describe("calibrate", () => {
     expect(got.now).toHaveLength(40);
     expect(got.now[0]!.length).toBe(300);
     expect(got.now[0]!.endsWith("…")).toBe(true);
+  });
+});
+
+describe("hostile and large text", () => {
+  it.each(["[", "!["])("a line of 200k %s is read in linear time", (ch) => {
+    const t0 = Date.now();
+    const got = textLines(`${ch.repeat(200_000)}\nNext line here`);
+    expect(Date.now() - t0).toBeLessThan(1_000);
+    expect(got[1]).toBe("Next line here");
+    expect(got[0]!.length).toBeLessThanOrEqual(500);
+  });
+  it("handles a ] inside link text", () => { expect(textLines("See [a [b] c](https://a.example/u) now")).toEqual(["See a [b] c now"]); });
+  it("caps at 2,000 lines of 500 characters", () => {
+    const got = textLines(Array.from({ length: 2_500 }, (_, i) => `line ${i} ${"x".repeat(i === 0 ? 900 : 1)}`).join("\n"));
+    expect(got).toHaveLength(2_000);
+    expect([...got[0]!].length).toBe(500);
+  });
+});
+
+describe("noise, in context and across languages", () => {
+  it("a number alone is noise only under the line before it", () => {
+    const mk = (visitors: string, sold: string) => [...base, "Visitors", visitors, "Items sold", sold].join("\n");
+    const c = calibrate(mk("1234", "10"), mk("1240", "10"));
+    expect(changedLines(mk("1300", "10"), c)).toEqual({ was: [], now: [] });
+    expect(changedLines(mk("1300", "15"), c)).toEqual({ was: ["10"], now: ["15"] });
+  });
+  it("a relative time stays noise whatever its unit, in four languages", () => {
+    for (const [a, b, later] of [
+      ["Updated 17 minutes ago", "Updated 19 minutes ago", "Updated 2 days ago"],
+      ["17 dakika önce güncellendi", "19 dakika önce güncellendi", "1 saat önce güncellendi"],
+      ["Vor 17 Minuten aktualisiert", "Vor 19 Minuten aktualisiert", "Vor 2 Tagen aktualisiert"],
+      ["17分前に更新", "19分前に更新", "2日前に更新"],
+    ] as const) {
+      const c = calibrate([...base, a].join("\n"), [...base, b].join("\n"));
+      expect(changedLines([...base, later].join("\n"), c), later).toEqual({ was: [], now: [] });
+    }
+  });
+  it("weekday and month names are one token, but a changed date outside noise is still a change", () => {
+    expect(shape("Mon 30 Nov")).toBe(shape("Tue 1 Dec"));
+    expect(shape("Dienstag 1. Dezember")).toBe(shape("Montag 30. November"));
+    const c = calibrate(base.join("\n"), base.join("\n"));
+    expect(changedLines([...base, "Opens Tue 1 Dec"].join("\n"), { lines: [...base, "Opens Mon 30 Nov"], noise: c.noise })).toEqual({ was: ["Opens Mon 30 Nov"], now: ["Opens Tue 1 Dec"] });
+  });
+  it("refuses a page with too little text", () => {
+    expect(() => calibrate("One\nTwo", "One\nTwo")).toThrow(t("watches.refuse.empty"));
+    expect(() => calibrate(base.join("\n"), "One\nTwo")).toThrow(t("watches.refuse.empty"));
   });
 });
