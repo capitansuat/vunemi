@@ -180,11 +180,11 @@ function samePath(a: unknown, b: unknown, loose: boolean): boolean {
 
 // Parameters that choose a variant; never a language, a currency or a country, which one page may state several ways.
 const VARIANT_KEYS = /^(?:(?:sku|pid|product|item|variant|variation|article|artikel)(?:id|code)?|id|ean13?|gtin13?|upc|mpn|model|style|option\d*|colou?r|couleur|farbe|renk|cor|colore|size|beden|taille|gr(?:oe|ö)(?:ss|ß)e|talla|taglia|tamanho|material|attribute.*|dwvar.*)$/;
-/** Whether `url` is another variant of the page at `ref`: the same page with another value of the same parameter. */
+/** Whether `url` is another variant of the page at `ref`: the same page with another value of the same parameter, case aside. */
 export function otherVariant(url: string, ref: unknown): boolean {
   if (!samePath(url, ref, true)) return false;
   const [x, y] = [split(url)?.params, split(ref)?.params];
-  return [...(y ?? [])].some(([k, v]) => VARIANT_KEYS.test(k.toLowerCase().replace(/[_-]/g, "")) && x?.has(k) === true && x.get(k) !== v);
+  return [...(y ?? [])].some(([k, v]) => VARIANT_KEYS.test(k.toLowerCase().replace(/[_-]/g, "")) && x?.has(k) === true && x.get(k)?.toLowerCase() !== v.toLowerCase());
 }
 
 // ---- Offers ----
@@ -216,6 +216,12 @@ export interface Read {
   id?: string;
   /** The addresses its offers state, else its own: which variant it is. */
   own: string[];
+  /** The address it would have from its product if it were the only one left: one of several that states none. */
+  lent: string[];
+  /** Put together from several, not all of which state the GTIN or sku it has. */
+  part?: { gtin: boolean; sku: boolean };
+  /** Its GTIN or sku is its product's, not stated by its offer, which is its product's only one or one of several. */
+  borrows?: "only" | "several";
 }
 
 // "299", "1299.00", "299.0000"; three decimals are left to parsePrice ("1.299").
@@ -413,7 +419,8 @@ function readProduct(g: Graph, n: Node, place: Place): Read[] {
       },
       clash: sellers.some((s) => s.codes.clash) || (gtin === undefined && own.clash), named: several ? first.name !== undefined : ownName !== undefined,
       distinct: several ? first.name !== undefined && foldName(first.name) !== foldName(name) : ownName !== undefined && foldName(ownName) !== foldName(place.name),
-      bare: offers.length === 0, primary: place.primary, variant: place.variant || several, group, at: several ? links[0] : url ?? links[0], id: g.idOf(n), own: stands,
+      bare: offers.length === 0, primary: place.primary, variant: place.variant || several, group, at: several ? links[0] : url ?? links[0], id: g.idOf(n), own: stands, lent: several && stands.length === 0 && url ? [url] : [],
+      borrows: !(["gtin", "sku"] as const).some((k) => code(k) !== undefined && stated(k) === undefined) ? undefined : several ? "several" : "only",
     };
   });
 }
@@ -444,7 +451,7 @@ function readGraph(g: Graph): { main: Read[]; nested: Read[] } {
   return { main: once(main), nested: once(nested) };
 }
 
-// The same thing stated twice is one: alike in everything, or of one sku or GTIN with nothing else different.
+// The same thing stated twice is one: alike in everything, or of one sku or GTIN, or one name at one address, with nothing else different.
 function once(reads: Read[]): Read[] {
   const alike = together(reads, (r) => {
     const { name, gtin, brand, mpn, sku } = r.offer.identity;
@@ -452,7 +459,8 @@ function once(reads: Read[]): Read[] {
     if (r.variant && code === undefined) return undefined;
     return JSON.stringify([foldName(name) || name, gtinKey(gtin), brandKey(brand), mpnKey(mpn), skuKey(sku), r.clash, code !== undefined ? "" : [pageKey(r.at), r.id, r.bare]]);
   });
-  return [(r: Read) => skuKey(r.offer.identity.sku), (r: Read) => gtinKey(r.offer.identity.gtin)].reduce((all, key) => together(all, key), alike);
+  const spot = (r: Read) => (r.variant || r.group || r.bare || !r.named || r.own.length > 1 ? undefined : JSON.stringify([foldName(r.offer.identity.name), variantKey(r.own[0])]));
+  return [(r: Read) => skuKey(r.offer.identity.sku), (r: Read) => gtinKey(r.offer.identity.gtin), spot].reduce((all, key) => together(all, key), alike);
 }
 function together(reads: Read[], key: (r: Read) => string | undefined): Read[] {
   const by = new Map<string, Read[]>();
@@ -500,8 +508,9 @@ export function merge(all: Read[]): Read {
   const identity = [...stated, ...all.filter((r) => !stated.includes(r))].reduceRight<Identity>((id, r) => ({ ...id, ...r.offer.identity, name: r.offer.identity.name || id.name }), { name: "" });
   if (terms.currency) identity.currency = terms.currency; else delete identity.currency;
   const own = [...new Map(stated.flatMap((r) => r.own).map((u) => [variantKey(u), u])).values()];
+  const some = (k: "gtin" | "sku", key: (code: unknown) => string | undefined) => stated.some((r) => r.part?.[k] || key(r.offer.identity[k]) === undefined);
   return {
-    ...first, offer: { ...first.offer, ...terms, condition: terms.condition ?? "unstated", identity, url: own.length === 1 ? own[0] : undefined }, own, at: stated.find((r) => r.at)?.at,
+    ...first, lent: stated.flatMap((r) => r.lent), borrows: stated.some((r) => !r.borrows) ? undefined : (stated.find((r) => r.borrows === "several") ?? first).borrows, part: { gtin: some("gtin", gtinKey), sku: some("sku", skuKey) }, offer: { ...first.offer, ...terms, condition: terms.condition ?? "unstated", identity, url: own.length === 1 ? own[0] : undefined }, own, at: stated.find((r) => r.at)?.at,
     primary: all.some((r) => r.primary), clash: all.some((r) => r.clash), named: first.named || all.some((r) => r.named && sameName(r.offer.identity, identity)),
   };
 }
@@ -512,7 +521,7 @@ function readTags(page: PageData): Read[] {
   const read = (terms: Terms, codes: Codes, source: "micro" | "meta", several: boolean): Read => ({
     offer: { identity: identityOf(name ?? "", codes, undefined, terms.currency), price: terms.price, currency: terms.currency, stock: terms.stock, condition: "unstated", source },
     // With several, the page's title is the name of none of them.
-    clash: codes.clash, named: name !== undefined && !several, distinct: false, bare: false, primary: false, variant: several, group: false, own: [],
+    clash: codes.clash, named: name !== undefined && !several, distinct: false, bare: false, primary: false, variant: several, group: false, own: [], lent: [],
   });
   const groups = new Map<string, { terms: Terms[]; codes: Codes }>();
   let priced = false;
@@ -568,7 +577,11 @@ export function oneThing(reads: Read[]): boolean {
   if (reads.length === 1) return true;
   const shared = (xs: (string | undefined)[]) => xs.every((x) => x !== undefined);
   if (shared(gtins) || shared(skus)) return true;
+  if (new Set(reads.map((r) => r.bare)).size > 1 || !reads.every((r) => !r.variant && r.named)) return false;
+  // One name, and one address they all state: one thing, whichever nodes say it.
+  if (shared(reads.map((r) => variantKey(r.own[0]))) && atMostOne(reads.flatMap((r) => r.own.map(variantKey)))) return true;
   // The same name at two addresses, as two nodes, or once without an offer is two things unless a code says otherwise.
-  if (!atMostOne(reads.map((r) => pageKey(r.at))) || !atMostOne(reads.map((r) => r.id)) || new Set(reads.map((r) => r.bare)).size > 1) return false;
-  return reads.every((r) => !r.variant && r.named);
+  if (!atMostOne(reads.map((r) => pageKey(r.at))) || !atMostOne(reads.map((r) => r.id))) return false;
+  const links = [...new Map(reads.flatMap((r) => r.own).map((u) => [variantKey(u), u])).values()];
+  return links.length <= 20 && !links.some((x, i) => links.slice(i + 1).some((y) => otherVariant(x, y)));
 }

@@ -516,6 +516,11 @@ describe("mainOffer: a variant known by its address alone", () => {
       expect(isOffer(mainOffer(p)).price, key).toBe(99);
       expect(isOffer(mainOffer(p, { name: "Tee" }, p.url)).price, key).toBe(99);
     }
+    for (const [a, b] of [["size=M", "size=m"], ["color=Red", "color=RED"]]) {
+      const p = page([flat([99, `${T}?${b}`])], { url: `${T}?${a}` });
+      expect(isOffer(mainOffer(p)).price, a).toBe(99);
+      expect(isOffer(mainOffer(p, isOffer(mainOffer(p)).identity, p.url)).price, a).toBe(99);
+    }
     const theme = { ...flat([99, `${T}?variant=44`]), sku: "S1" };
     const p = page([theme], { url: `${T}?variant=45` });
     expect(isOffer(mainOffer(p, { name: "Tee", sku: "S1" }, p.url)).price).toBe(99);
@@ -548,6 +553,28 @@ describe("mainOffer: one product stated twice", () => {
       expect(isOffer(mainOffer(p)).price, name).toBe(99);
       expect(isOffer(mainOffer(p, { name: "Lamp" }, url ?? P)).price, name).toBe(99);
     }
+  });
+
+  it("is one by its name and own address, and is read again", () => {
+    const offerAt = { url: `${P}?variant=44` };
+    const theme = { "@type": "Product", name: "Lamp", sku: "LAMP1", url: "/p/lamp", offers: [offer(99, { ...offerAt, sku: "LAMP1" })] };
+    const app = { "@type": "Product", name: "Lamp", offers: offer(99, offerAt) };
+    for (const ld of [[theme, app], [app, theme], [theme, { ...app, "@id": "#app", gtin13: A }], [{ ...theme, "@id": "#a", sku: undefined, offers: [offer(99, offerAt)] }, { ...app, "@id": "#b" }], [theme, app, product("Cheap Lamp", 9, { url: "/cheap" })], [product("Lamp", 99, { sku: "LAMP1" }), product("Lamp", 99), product("Cheap Lamp", 9)]]) {
+      for (const url of [P, `${P}?variant=44`]) {
+        const p = page(ld, { url });
+        const found = mainOffer(p);
+        const first = found && "variants" in found ? (found.variants[0] as Offer) : (found as Offer);
+        expect(first, JSON.stringify(ld)).toMatchObject({ price: 99, identity: { name: "Lamp" } });
+        expect(first.identity.at, JSON.stringify(ld)).toBeUndefined();
+        expect(isOffer(mainOffer(p, first.identity, url)).price, JSON.stringify(ld)).toBe(99);
+      }
+    }
+    // Two prices are none; two codes, names or addresses are two.
+    expect(isOffer(mainOffer(page([theme, { ...app, offers: offer(79, offerAt) }]))).price).toBeNull();
+    for (const other of [{ ...app, sku: "L2" }, { ...app, name: "Lamp 2" }, { ...app, offers: offer(99, { url: `${P}?variant=45` }) }]) expect(offers(page([theme, other])), JSON.stringify(other)).toHaveLength(2);
+    // An address that another one states too never becomes the watch's.
+    const twins = { "@type": "ProductGroup", name: "Lamp", url: P, hasVariant: [1, 2].map((n) => ({ "@type": "Product", offers: offer(n, offerAt) })) };
+    for (const v of variantsOf(mainOffer(page([twins])))) expect(v.identity.at).not.toBe(`${P}?variant=44`);
   });
 
   it("is not one where a code, name or address says otherwise", () => {
@@ -595,6 +622,91 @@ describe("mainOffer: one product stated twice", () => {
     }
     const tee = { "@type": "Product", name: "Tee", offers: [offer(10, { sku: "T", url: "?variant=1" }), offer(20, { sku: "T", url: "?variant=2" })] };
     expect(isOffer(mainOffer(page([tee], { url: `${P}?variant=1` }))).price).toBeNull();
+  });
+});
+
+// What is left of a page once the watched one has gone, and the page read again as it was.
+describe("mainOffer: a code the page no longer states", () => {
+  const T = "https://shop.example/tee/sku1001";
+  const tee = (...o: object[]) => ({ "@type": "Product", name: "Tee", offers: o });
+  const bunch = (...v: object[]) => ({ "@type": "ProductGroup", name: "Tee", hasVariant: v.map((o) => ({ "@type": "Product", offers: o })) });
+  const at = (ld: object, more: Partial<PageData> = {}) => page([ld], { url: T, ...more });
+
+  it("a variant chosen by its code is not the one that states none", () => {
+    for (const of of [tee, bunch]) {
+      for (const code of [{ sku: "SKU1001" }, { gtin13: A }, { sku: "SKU1001", gtin13: A }]) {
+        const url = `https://shop.example/tee/${"sku" in code ? "sku1001" : A}`;
+        for (const other of [{ url: "?v=2" }, { url: "/tee/blue" }, { url: `${url}#blue` }, { url }, {}]) {
+          const note = JSON.stringify([code, other]);
+          const both = page([of(offer(10, code), offer(20, other))], { url });
+          const found = mainOffer(both);
+          const first = found && "variants" in found ? (found.variants[0] as Offer) : (found as Offer);
+          expect(first, note).toMatchObject({ price: 10, identity: code.sku ? { sku: "SKU1001" } : { gtin: A } });
+          expect(isOffer(mainOffer(both, first.identity, url)).price, note).toBe(10);
+          expect(isOffer(mainOffer(page([of(offer(12, code))], { url }), first.identity, url)).price, note).toBe(12);
+          for (const here of [url, `${url}?v=2`]) for (const home of [url, undefined]) expect(mainOffer(page([of(offer(20, other))], { url: here }), first.identity, home), note).toBeNull();
+        }
+      }
+    }
+  });
+
+  it("also where the product's own code would be lent to the one left", () => {
+    const own = (...o: object[]) => at({ ...tee(...o), sku: "SKU1001" });
+    for (const other of [{ url: "?v=2" }, {}, { name: "Tee" }]) {
+      const both = own(offer(10, { sku: "SKU1001", gtin13: A }), offer(20, other));
+      const found = mainOffer(both);
+      const { identity } = found && "variants" in found ? (found.variants[0] as Offer) : (found as Offer);
+      expect(isOffer(mainOffer(both, identity, T)).price).toBe(10);
+      for (const home of [T, undefined]) expect(mainOffer(own(offer(20, other)), identity, home), JSON.stringify(other)).toBeNull();
+    }
+    // Nor the product's own address.
+    const both = page([{ ...tee(offer(20, { sku: "SKU2002", name: "Tee blue" }), offer(10, { url: "/tee" }), offer(30, { sku: "SKU2002" })), url: "/tee", sku: "SKU1001" }], { url: "https://shop.example/tee" });
+    const first = isOffer(mainOffer(both));
+    expect(first.price).toBe(10);
+    expect(mainOffer(page([{ ...tee(offer(30, { sku: "SKU2002" })), url: "/tee" }], { url: "https://shop.example/tee" }), first.identity, "https://shop.example/tee")).toBeNull();
+  });
+
+  it("nor when the watch was kept without more than that code", () => {
+    for (const id of [{ sku: "SKU1001" }, { brand: "N", mpn: "VC-1" }, { gtin: A }, { gtin: A, sku: "SKU1001" }]) {
+      for (const left of [tee(offer(20, { url: "?v=2" })), { ...tee(offer(20)), url: "/tee/blue" }, tee(offer(20, { url: `${T}#blue` })), bunch(offer(20)), bunch({ ...offer(20), name: "Tee" }), { ...tee(), hasVariant: [product("Tee", 20)] }]) {
+        for (const home of [T, undefined]) expect(mainOffer(at({ ...left, brand: "N" }), { name: "Tee", ...id }, home), JSON.stringify([id, left])).toBeNull();
+      }
+    }
+    expect(mainOffer(page([tee(offer(20))], { url: "https://shop.example/tee/blue" }), { name: "Tee", sku: "SKU1001" }, T)).toBeNull(); // sent on
+    // Not one that states the address either, where the shop's own code is missing.
+    expect(mainOffer(at(tee(offer(20, { url: T }), offer(30, { url: "?v=3" }))), { name: "Tee", sku: "SKU1001" }, T)).toBeNull();
+  });
+
+  it("the page's one plain product still is, and so is one whose code the text names", () => {
+    for (const id of [{ sku: "SKU1001" }, { gtin: A, sku: "SKU1001" }]) for (const ld of [tee(offer(11)), { ...tee(offer(11)), url: T }, tee(offer(11, { url: `${T}?utm_source=x` }))]) expect(isOffer(mainOffer(at(ld), { name: "Tee", ...id }, T)).price).toBe(11);
+    const shopify = tee(offer(11, { url: "?variant=44" }));
+    expect(isOffer(mainOffer(at(shopify, { whole: `Barcode: ${A}` }), { name: "Tee", gtin: A }, T)).price).toBe(11);
+    expect(mainOffer(at(shopify), { name: "Tee", gtin: A }, T)).toBeNull();
+    // One equal code is enough for a single product; at another shop, whatever it states.
+    expect(isOffer(mainOffer(at({ ...shopify, sku: "SKU1001" }), { name: "Tee", gtin: A, sku: "SKU1001" }, T)).price).toBe(11);
+    expect(isOffer(mainOffer(at(shopify), { name: "Tee", gtin: A, brand: "N", mpn: "VC-1" }, "https://elsewhere.example/tee")).price).toBe(11);
+  });
+
+  it("an equal code or name of two does not outweigh the one that tells them apart", () => {
+    const first = (...v: object[]) => isOffer(variantsOf(mainOffer(page(v)))[0] as Offer).identity;
+    for (const [a, b] of [[{ sku: "S1" }, { sku: "S2" }], [{ name: "Tee red" }, { name: "Tee blue" }], [{ sku: "S1" }, { sku: "S2", name: "Tee blue" }]]) {
+      const [one, two] = [product("Tee", 10, { gtin13: A, ...a }), product("Tee", 20, { gtin13: A, ...b })];
+      const id = first(one, two);
+      expect(mainOffer(page([two]), id, "https://shop.example/p/lamp"), JSON.stringify(b)).toBeNull();
+      expect(isOffer(mainOffer(page([one, two]), id, "https://shop.example/p/lamp")).price, JSON.stringify(a)).toBe(10);
+    }
+    const [red, blue] = ["red", "blue"].map((c, i) => product(`Tee ${c}`, 10 * (i + 1), { brand: "N", mpn: "VC-1", url: `/p/${c}` }));
+    expect(mainOffer(page([blue]), first(red as object, blue as object), "https://shop.example/p/lamp")).toBeNull();
+  });
+
+  it("one of several that nothing at all tells apart is read never, not as the one left", () => {
+    for (const other of [{ url: "?v=2" }, {}]) {
+      const found = variantsOf(mainOffer(page([bunch(offer(10), offer(20, other))])));
+      expect(mainOffer(page([tee(offer(20, other))]), found[0]?.identity, "https://shop.example/p/lamp")).toBeNull();
+    }
+    // Two Products that differ only in the variant their offers state are two, also at one price.
+    const two = [1, 2].map((v) => ({ ...tee(offer(10, { url: `?variant=${v}` })), url: "/p/lamp" }));
+    expect(variantsOf(mainOffer(page(two)))).toHaveLength(2);
   });
 });
 

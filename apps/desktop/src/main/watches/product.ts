@@ -2,7 +2,7 @@
 // whatever is not plain gives null, a list of variants to choose from, or "no". Everything here comes from a page:
 // the work is bounded, nothing throws, and a page that is too much to read whole gives nothing rather than half.
 
-import { brandKey, conflict, foldCode, foldName, gtinKey, labelledCode, sameGtin, sameMpn, sameName, sameSku, skuKey } from "./codes.js";
+import { brandKey, conflict, foldCode, foldName, gtinKey, labelledCode, mpnKey, sameGtin, sameMpn, sameName, sameSku, skuKey } from "./codes.js";
 import { MAX_URL, merge, oneThing, otherVariant, pageKey, readPage, split, variantKey, type Offer, type PageData, type Read } from "./structured.js";
 import type { Identity } from "./types.js";
 
@@ -82,20 +82,45 @@ function atUrl(reads: Read[], url: unknown): Read | undefined {
 const elsewhere = (r: Read, refs: unknown[]) =>
   refs.some((ref) => ref !== undefined && r.own.some((u) => otherVariant(u, ref)) && !r.own.some((u) => pageKey(u) === pageKey(ref)));
 
+// In `identity.at`, for one of several that nothing tells from the others and that states no address only it has: addresses
+// no page states. It is read again by its name and codes as they were, where one of these is only its own.
+const NOWHERE = "about:blank";
+/** The same, where its offer states its code itself: one that has it only from their product may be another of the product's offers. */
+const NOWHERE_OWN = "about:blank#offer";
+/** Where none is: it can never be told. */
+const NEVER = "about:blank#none";
+
 /**
- * Adds its address to the identity of each that nothing else tells from the others: a code all of them state and only it
- * has, or a name of its own. What the others lack tells nothing once only they are left.
+ * Adds its address to the identity of what nothing else tells from the rest: a GTIN or sku all of them state and only it
+ * has, or a name of its own; not where one of its codes is another's too, or may be lent to another by their product. What
+ * the others lack tells nothing once only they are left.
  */
-function placed(reads: Read[]): (r: Read) => Offer {
-  const counts = [(r: Read) => gtinKey(r.offer.identity.gtin), (r: Read) => skuKey(r.offer.identity.sku), (r: Read) => foldName(r.offer.identity.name)].map((key) => {
+function placed(reads: Read[]): (parts: Read[], whole: Read) => Offer {
+  const count = (keys: (r: Read) => (string | undefined)[]) => {
     const of = new Map<string | undefined, number>();
-    for (const r of reads) of.set(key(r), (of.get(key(r)) ?? 0) + 1);
-    return { key, of };
-  });
-  return (r) => {
-    const [gtin, sku, name] = counts.map(({ key, of }) => key(r) !== undefined && of.get(key(r)) === 1 && !of.has(undefined));
-    const told = gtin || sku || (name && r.distinct);
-    return reads.length < 2 || told || r.offer.url === undefined ? r.offer : { ...r.offer, identity: { ...r.offer.identity, at: r.offer.url } };
+    for (const r of reads) for (const k of new Set(keys(r))) of.set(k, (of.get(k) ?? 0) + 1);
+    /** How many others have it. */
+    const others = (parts: Read[], k: string | undefined) => (of.get(k) ?? 0) - parts.filter((r) => keys(r).includes(k)).length;
+    return { key: (r: Read) => keys(r)[0], others, alone: (parts: Read[], r: Read) => keys(r)[0] !== undefined && others(parts, undefined) === 0 && others(parts, keys(r)[0]) === 0 };
+  };
+  // What one part of it lacks, it lacks too.
+  const gtin = count((r) => [gtinKey(r.offer.identity.gtin), ...(r.part?.gtin ? [undefined] : [])]);
+  const sku = count((r) => [skuKey(r.offer.identity.sku), ...(r.part?.sku ? [undefined] : [])]);
+  const mpn = count(({ offer: { identity: i } }) => [brandKey(i.brand) && mpnKey(i.mpn) ? `${brandKey(i.brand)} ${mpnKey(i.mpn)}` : undefined]);
+  const name = count((r) => [foldName(r.offer.identity.name)]);
+  const links = count((r) => [...r.own, ...r.lent].map(variantKey));
+  return (parts, whole) => {
+    const { offer } = whole;
+    if (parts.length === reads.length) return offer;
+    const codes = [gtin, sku].filter((c) => c.key(whole) !== undefined);
+    const shared = codes.some((c) => c.others(parts, c.key(whole)) > 0);
+    const unnamed = whole.variant && codes.length > 0; // the name of one of several counts only where no code may be lent
+    const named = whole.distinct && !unnamed && name.alone(parts, whole);
+    if (!shared && ((named && !(mpn.key(whole) !== undefined && mpn.others(parts, mpn.key(whole)) > 0)) || codes.some((c) => c.alone(parts, whole)))) return offer;
+    const { url } = offer;
+    if (url !== undefined && links.others(parts, variantKey(url)) === 0) return { ...offer, identity: { ...offer.identity, at: url } };
+    const again = whole.borrows !== "several" && (named || codes.some((c) => c.others(parts, c.key(whole)) === 0));
+    return { ...offer, identity: { ...offer.identity, at: !again ? NEVER : whole.borrows ? NOWHERE : NOWHERE_OWN } };
   };
 }
 
@@ -115,9 +140,11 @@ const hostOf = (url: unknown) => { try { return new URL(String(url)).hostname.re
  * nothing to choose by: `variants` without an identity, null with one.
  * `home`: the address the identity was read from. A sku means nothing outside its shop, so without `home` an equal sku
  * is no match, and a different one still rules a name match out.
- * `identity.at` is set where only its address tells a variant; with it, only what states that address is accepted. Without
- * it, a variant's address counts only where the page is still at `home`, and one that states another variant's address than
- * `home` or the page's is not returned, unless the watch's code or name tells it from the others.
+ * `identity.at` is set where only its address tells a variant; with it, only what states that address is accepted. Where
+ * it states none that tells it, only what states the same name and codes, and has a GTIN or the shop's sku, is. Without
+ * `at`, a variant's address counts only where the page is still at `home`, and one that states another variant's address
+ * than `home` or the page's is not returned, unless the watch's code or name tells it from the others; nor is, in the
+ * watch's shop, one that lacks a code the watch has (`mayLack`).
  */
 export function mainOffer(page: PageData, identity?: Identity, home?: string): Offer | { variants: Offer[] } | null {
   const { reads, nested } = readPage(page);
@@ -126,10 +153,14 @@ export function mainOffer(page: PageData, identity?: Identity, home?: string): O
   if (!identity) {
     const found = findOwn(page, reads, nested);
     const place = placed(reads);
-    if (found && !elsewhere(found.read, refs)) return found.byAddress ? place(found.read) : found.read.offer;
+    if (found) {
+      const read = merge(found);
+      if (!elsewhere(read, refs)) return place(found, read);
+    }
     // A lone product in a list is not the page's own, nor a lone variant of another address.
-    return reads.length > 1 ? { variants: reads.map(place) } : null;
+    return reads.length > 1 ? { variants: reads.map((r) => place([r], r)) } : null;
   }
+  if (identity.at === NOWHERE || identity.at === NOWHERE_OWN) return nested ? null : asStated(page, reads, identity, home);
   if (identity.at !== undefined) {
     const at = variantKey(identity.at);
     const there = split(identity.at) ? reads.filter((r) => r.own.some((u) => variantKey(u) === at)) : [];
@@ -147,9 +178,9 @@ export function mainOffer(page: PageData, identity?: Identity, home?: string): O
   return told || !elsewhere(found, refs) ? found.offer : null;
 }
 
-/** Without an identity. `byAddress`: chosen among several by its own address. */
-function findOwn(page: PageData, reads: Read[], nested: boolean): { read: Read; byAddress: boolean } | undefined {
-  if (!nested && oneThing(reads)) return { read: merge(reads), byAddress: false };
+/** Without an identity: what is stated of the one that is the page's. */
+function findOwn(page: PageData, reads: Read[], nested: boolean): Read[] | undefined {
+  if (!nested && oneThing(reads)) return reads;
   const coded = inUrl(reads, page.url);
   const stated = atUrl(reads, page.url);
   // The variant at this very address, unless a code in the address is another's.
@@ -157,13 +188,45 @@ function findOwn(page: PageData, reads: Read[], nested: boolean): { read: Read; 
   const primary = reads.filter((r) => r.primary);
   // The address must not name something other than what the page says it is about.
   if (primary.length === 0 || addressed.every((r) => r.primary)) {
-    if (primary.length > 0 && oneThing(primary)) return { read: merge(primary), byAddress: false };
-    if (addressed.length > 0 && oneThing(addressed)) return { read: merge(addressed), byAddress: stated !== undefined };
+    if (primary.length > 0 && oneThing(primary)) return primary;
+    if (addressed.length > 0 && oneThing(addressed)) return addressed;
   }
   return undefined;
 }
 
+/** One of several whose codes the others may lack: what states just its name and codes. */
+function asStated(page: PageData, reads: Read[], identity: Identity, home: string | undefined): Offer | null {
+  const own = gtinKey(identity.gtin) ?? (home !== undefined && hostOf(home) === hostOf(page.url) ? skuKey(identity.sku) : undefined);
+  const same = reads.filter(({ borrows, offer: { identity: i } }) => !(borrows && identity.at === NOWHERE_OWN) && sameName(identity, i) && !conflict(identity, i) &&
+    gtinKey(identity.gtin) === gtinKey(i.gtin) && skuKey(identity.sku) === skuKey(i.sku) && mpnKey(identity.mpn) === mpnKey(i.mpn));
+  return own !== undefined && same.length > 0 && oneThing(same) ? merge(same).offer : null;
+}
+
+/**
+ * Of the shop the watch is of (`home`; unknown counts as it): whether what was found may lack a code the watch has. Where
+ * codes tell variants apart, the one without is another. Not so the page's one product, with another of the codes or
+ * plainly at the watch's address; nor a variant that states that very address, where the watch has no other code than a GTIN.
+ */
+function mayLack(page: PageData, reads: Read[], nested: boolean, identity: Identity, home: string | undefined, found: Read): boolean {
+  const i = found.offer.identity;
+  const sole = !nested && oneThing(reads) && !reads.some((r) => r.variant || r.group);
+  const gtin = gtinKey(identity.gtin) !== undefined && gtinKey(i.gtin) === undefined && !(sole && gtinKey(labelledCode(page.whole) ?? undefined) === gtinKey(identity.gtin));
+  const others = (skuKey(identity.sku) !== undefined && skuKey(i.sku) === undefined) || (mpnKey(identity.mpn) !== undefined && mpnKey(i.mpn) === undefined);
+  if (!gtin && !others) return true;
+  if (sole && (sameGtin(identity, i) || (home !== undefined && sameSku(identity, i)))) return true;
+  const at = pageKey(home ?? page.url);
+  if (at === undefined || at !== pageKey(page.url)) return false;
+  if (sole) return home === undefined ? found.own.length === 0 : found.own.every((u) => variantKey(u) === at);
+  return !nested && gtinKey(identity.gtin) !== undefined && skuKey(identity.sku) === undefined && mpnKey(identity.mpn) === undefined && found.own.some((u) => pageKey(u) === at);
+}
+
 function findIdentity(page: PageData, reads: Read[], nested: boolean, identity: Identity, home: string | undefined, at?: Read): Read | undefined {
+  const found = matching(page, reads, nested, identity, home, at);
+  const otherShop = home !== undefined && hostOf(home) !== hostOf(page.url);
+  return found && (otherShop || mayLack(page, reads, nested, identity, home, found)) ? found : undefined;
+}
+
+function matching(page: PageData, reads: Read[], nested: boolean, identity: Identity, home: string | undefined, at?: Read): Read | undefined {
   const gtin = gtinKey(identity.gtin);
   const atHome = home === undefined ? undefined : hostOf(home) !== undefined && hostOf(home) === hostOf(page.url);
   const of = (test: (a: Identity, b: Identity) => boolean, from: Read[]) => from.filter((r) => test(identity, r.offer.identity));
@@ -181,7 +244,7 @@ function findIdentity(page: PageData, reads: Read[], nested: boolean, identity: 
 
   if (gtin !== undefined) {
     const matched = of(sameGtin, reads);
-    if (matched.length > 0) return settle(matched);
+    if (matched.length > 0) return settle(matched.filter((r) => !otherSku(r))); // one GTIN may be on several, sloppily: not another sku of the same shop
     const labelled = gtinKey(labelledCode(page.whole) ?? undefined);
     if (labelled !== undefined && labelled !== gtin) return undefined; // the page's text names another product's code
   }
