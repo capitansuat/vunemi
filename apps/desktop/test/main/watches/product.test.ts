@@ -76,6 +76,11 @@ describe("offers: structured data", () => {
     expect(offers(page([good, JSON.stringify(Array(60000).fill({}))]))).toEqual([]);
   });
 
+  it("still reads a large but ordinary page", () => {
+    const g = { "@type": "ProductGroup", name: "Chair", brand: "Norrhem", hasVariant: Array.from({ length: 1000 }, (_, i) => ({ "@type": "Product", name: `Chair ${i}`, sku: `CH-${i}`, offers: [offer(10 + i)] })) };
+    expect(offers(page([g, { "@type": "FAQPage", mainEntity: Array(200).fill({ "@type": "Question", name: "Q" }) }]))).toHaveLength(1000);
+  });
+
   it("stays quick on hostile input", () => {
     const refs = Array(5000).fill({ "@id": "#x" });
     const start = Date.now();
@@ -84,6 +89,21 @@ describe("offers: structured data", () => {
     labelledCode("ean ".repeat(100000) + "\n" + "barcode number ".repeat(30000) + "ean: " + "1 ".repeat(100000) + "\n".repeat(100000));
     sameProduct({ name: "i-1.".repeat(50000) }, { name: "x", mpn: "-".repeat(100000) });
     expect(Date.now() - start).toBeLessThan(2500);
+    const quick = (name: string, graph: unknown[]) => { const t = Date.now(); const p = page([{ "@graph": graph }]); offers(p); mainOffer(p, { name: "x", gtin: A }); expect(Date.now() - t, name).toBeLessThan(300); };
+    const shared = (offerMore: object) => [{ ...offer(5), "@id": "#o", ...offerMore }, ...Array.from({ length: 15000 }, (_, i) => ({ "@type": "Product", sku: `s${i}`, offers: { "@id": "#o" } }))];
+    quick("availability", shared({ availability: Array(200000).fill("x") }));
+    quick("short availability", shared({ availability: Array(40).fill("x"), priceSpecification: Array(40).fill({ price: "1.299,00" }), price: null }));
+    quick("brand", [{ "@type": "Brand", "@id": "#b", name: Array(200000).fill("x") }, ...Array(15000).fill({ "@type": "Product", name: "P", brand: { "@id": "#b" } })]);
+    quick("short brand", [{ "@type": "Brand", "@id": "#b", name: Array(40).fill("x".repeat(1000)) }, ...Array(15000).fill({ "@type": "Product", name: "P", brand: { "@id": "#b" } })]);
+    quick("specifications", [{ "@type": "Product", name: "P", offers: { "@type": "Offer", priceSpecification: Array(20000).fill({ price: 5 }) } }]);
+    quick("shared specifications", [{ "@type": "Thing", "@id": "#s", price: " ".repeat(1_000_000) }, ...Array(10000).fill({ "@type": "Product", name: "P", offers: { "@type": "Offer", priceSpecification: { "@id": "#s" } } })]);
+    quick("codes", [{ "@type": "Product", "@id": "#i", name: "x".repeat(499), gtin: Array(40).fill("12345"), gtin13: Array(40).fill("12345") }, ...Array(10000).fill({ "@type": "Product", name: "P", offers: { "@type": "Offer", itemOffered: { "@id": "#i" } } })]);
+    quick("types", Array(10).fill({ "@type": Array(50000).fill("x") }));
+    const many = page([], { micro: Array.from({ length: 50000 }, (_, i) => ({ price: `${i}.299,00`, currency: "TL" })) });
+    const t = Date.now();
+    expect(offers(many)).toEqual([]);
+    expect(Date.now() - t).toBeLessThan(300);
+    quick("shop prices", Array.from({ length: 20000 }, () => ({ "@type": "Product", offers: { price: "1.299,00", priceCurrency: "TL" } })));
   });
 });
 
@@ -112,7 +132,10 @@ describe("offers: prices", () => {
 
   it("gives no price for AggregateOffer, except its one inner offer", () => {
     expect(priceOf({ "@type": "AggregateOffer", lowPrice: "99.00", highPrice: "199.00", price: "99.00", priceCurrency: "GBP", offerCount: 5 })).toBeNull();
-    expect(priceOf({ "@type": "AggregateOffer", lowPrice: "99.00", priceCurrency: "GBP", offers: [offer(120)] })).toBe(120);
+    expect(priceOf({ "@type": "AggregateOffer", lowPrice: "99.00", priceCurrency: "GBP", offers: [offer(120)] })).toBeNull();
+    const around = (more: object) => priceOf({ "@type": "AggregateOffer", priceCurrency: "GBP", offers: [offer(120)], ...more });
+    for (const more of [{}, { offerCount: 1 }, { offerCount: "1" }, { lowPrice: "120.00" }, { lowPrice: 120, highPrice: "120.00", offerCount: 1 }, { priceCurrency: undefined, lowPrice: 120 }]) expect(around(more), JSON.stringify(more)).toBe(120);
+    for (const more of [{ offerCount: 3 }, { offerCount: "many" }, { lowPrice: 99 }, { highPrice: 199 }, { lowPrice: "ask" }]) expect(around(more), JSON.stringify(more)).toBeNull();
     expect(priceOf({ "@type": "AggregateOffer", lowPrice: "99.00", priceCurrency: "GBP", offers: [offer(120), offer(120)] })).toBeNull();
     expect(priceOf({ lowPrice: "99.00", priceCurrency: "GBP" })).toBeNull();
   });
@@ -128,20 +151,34 @@ describe("offers: prices", () => {
     expect(of(spec(299), spec(24.9, { priceComponentType: "https://schema.org/Installment" }))).toBe(299);
     expect(of(spec(24.9, { billingDuration: "P1M" }))).toBeNull();
     expect(of(spec(299), spec(349))).toBeNull();
-    expect(of(spec(349, { priceType: "https://schema.org/ListPrice" }))).toBeNull();
+    const unit = (price: unknown, more: object = {}) => spec(price, { "@type": "UnitPriceSpecification", ...more });
+    expect(of(unit("80.00", { valueAddedTaxIncluded: false }))).toBe(80);
+    for (const t of ["ListPrice", "StrikethroughPrice", "SRP", "MSRP", "MinimumAdvertisedPrice"]) {
+      expect(of(spec(349, { priceType: `https://schema.org/${t}` })), t).toBeNull();
+      expect(of(unit(80), unit(349, { priceType: `https://schema.org/${t}` })), t).toBe(80);
+    }
+    expect(of(unit(80, { priceType: "SalePrice" }), unit(100, { priceType: "https://schema.org/StrikethroughPrice" }))).toBe(80);
+    expect(of(unit(80), unit(70))).toBeNull();
+    for (const more of [{ unitCode: "KGM" }, { referenceQuantity: 1 }, { billingIncrement: 1 }, { billingDuration: 1 }, { eligibleQuantity: { minValue: 10 } }]) {
+      expect(of(unit(80, more)), JSON.stringify(more)).toBeNull();
+      expect(of(spec(80, more)), JSON.stringify(more)).toBeNull();
+    }
+    expect(of(spec(299), spec(279, { eligibleQuantity: { minValue: 10 } }))).toBe(299);
     expect(of(spec(4.99, { "@type": "DeliveryChargeSpecification" }))).toBeNull();
   });
 
-  it("several sellers: no price unless all agree or exactly one is in stock and new", () => {
+  it("several sellers: no price unless all agree, in stock or out only if all are", () => {
     const N = { itemCondition: "https://schema.org/NewCondition" };
     const U = { itemCondition: "https://schema.org/UsedCondition" };
     const out = { availability: "https://schema.org/OutOfStock" };
     const all = (...o: object[]) => only(page([{ "@type": "Product", name: "Desk Lamp", offers: o }]));
     expect(all(offer(300), offer(300))).toMatchObject({ price: 300, stock: "in" });
+    expect(all(offer(300), offer(300, out))).toMatchObject({ price: 300, stock: "unknown" });
     expect(all(offer(300), offer(280))).toMatchObject({ price: null, currency: "GBP", stock: "in" });
-    expect(all(offer(300, N), offer(200, U), offer(250, { ...N, ...out }))).toMatchObject({ price: 300, stock: "in", condition: "new" });
-    expect(only(page([{ "@type": "Product", name: "Desk Lamp", ...N, offers: [offer(300), offer(200, U)] }]))).toMatchObject({ price: 300, condition: "new" });
-    expect(all(offer(300, N), offer(280, N))).toMatchObject({ price: null, condition: "new" });
+    expect(all(offer(300, N), offer(280)).price).toBeNull();
+    expect(all(offer(300, N), offer(280, { ...N, availability: undefined }))).toMatchObject({ price: null, stock: "unknown" });
+    expect(all(offer(300, { ...out, priceCurrency: "USD" }), offer(250, { priceCurrency: "EUR" })).price).toBeNull();
+    expect(all(offer(300, N), offer(200, U), offer(250, { ...N, ...out })).price).toBeNull();
     expect(all(offer(300, { priceCurrency: "EUR" }), offer(300))).toMatchObject({ price: null, currency: null });
     expect(all(offer(300, N), offer(300, U))).toMatchObject({ price: 300, condition: "used" });
     expect(all(offer(300, out), offer(300, out)).stock).toBe("out");
@@ -172,6 +209,25 @@ describe("offers: stock, condition, codes", () => {
     const q = page([product("Desk Lamp", 0, { gtin13: A, offers: [offer(10, { sku: "L-BLK", availability: "OutOfStock" }), offer(12, { sku: "L-WHT" })] })]);
     expect(mainOffer(q, { name: "Desk Lamp", gtin: A })).toBeNull();
     expect(isOffer(mainOffer(q, { name: "Desk Lamp", sku: "L-BLK" }, "https://shop.example/x")).price).toBe(10);
+  });
+
+  it("offers told apart by name, address or what they offer are variants, not sellers", () => {
+    const N = { itemCondition: "https://schema.org/NewCondition" };
+    const out = { availability: "https://schema.org/OutOfStock" };
+    for (const [one, two] of [
+      [{ url: "https://shop.example/p/tee?variant=1" }, { url: "https://shop.example/p/tee?variant=2" }], [{ url: "?variant=1" }, {}], [{ name: "Small" }, { name: "Large" }],
+      [{ itemOffered: { "@type": "Product", name: "Tee S" } }, { itemOffered: { "@type": "Product", name: "Tee L" } }], [{ name: "One-time purchase" }, { name: "Subscribe & save" }], [{ sku: "T-S" }, { sku: "T-L" }],
+    ]) {
+      const at = (a: number, b: number) => page([{ "@type": "Product", name: "Tee", gtin13: A, offers: [offer(a, { ...N, ...out, ...one }), offer(b, { ...N, ...two })] }], { url: "https://shop.example/p/tee?variant=1" });
+      for (const p of [at(10, 20), at(10, 10)]) {
+        expect(variantsOf(mainOffer(p)), JSON.stringify(one)).toHaveLength(2);
+        expect(mainOffer(p, { name: "Tee", gtin: A }), JSON.stringify(one)).toBeNull();
+        expect(mainOffer(p, { name: "Tee" }, "https://shop.example/p/tee"), JSON.stringify(one)).toBeNull();
+      }
+    }
+    // Their own names tell them apart.
+    const p = page([{ "@type": "Product", name: "Tee", offers: [offer(10, { name: "Small" }), offer(20, { name: "Large" })] }]);
+    expect(isOffer(mainOffer(p, { name: "Tee Large" })).price).toBe(20);
   });
 
   it("drops placeholder codes and keeps checksum-valid GTINs only", () => {
@@ -213,6 +269,10 @@ describe("offers: microdata and meta tags, when JSON-LD has none", () => {
     const bare = { "@type": "Product", name: "Desk Lamp", gtin13: A };
     expect(only(page([bare], { meta: { price: "10.00", currency: "GBP" } }))).toMatchObject({ identity: { name: "Desk Lamp", gtin: A, currency: "GBP" }, price: 10, source: "meta" });
     expect(only(page([bare], { micro: [{ price: "10.00", currency: "GBP", gtin: B }] })).price).toBeNull();
+    const meta = { price: "9.00", currency: "GBP" };
+    for (const g of [{ "@type": "ProductGroup", name: "Chair", hasVariant: [] }, { "@type": "ProductGroup", name: "Chair" }, { "@type": "Product", name: "Chair", hasVariant: [] }, { "@type": "ProductGroup", name: "Chair", hasVariant: [{ "@type": "Product", name: "Chair red" }] }]) {
+      expect(only(page([g], { meta })).price, JSON.stringify(g)).toBeNull();
+    }
     expect(only(page([{ ...bare, offers: { "@type": "AggregateOffer", lowPrice: 10 } }], { meta: { price: "10.00", currency: "GBP" } })).price).toBeNull();
   });
 });
@@ -248,7 +308,11 @@ describe("mainOffer: variants and carousels", () => {
     const short = { "@type": "ProductGroup", name: "Socks", hasVariant: ["12", "34"].map((sku) => ({ "@type": "Product", sku, name: `Socks ${sku}`, offers: offer(Number(sku)) })) };
     expect(variantsOf(at("https://shop.example/12-pack-123", short))).toHaveLength(2);
     expect(isOffer(at("https://shop.example/socks/12", short)).price).toBe(12);
-    expect(isOffer(at("https://shop.example/socks?v=34", short)).price).toBe(34);
+    expect(isOffer(at("https://shop.example/socks/34/", short)).price).toBe(34);
+    for (const url of ["/socks?page=12", "/socks?qty=34", "/socks?sku=12", "/c/12/socks"]) expect(variantsOf(at(`https://shop.example${url}`, short)), url).toHaveLength(2);
+    const lamps = { "@type": "ProductGroup", name: "Lamp", hasVariant: ["FL2001", "DL-100", "DL-100-B"].map((sku, i) => ({ "@type": "Product", sku, name: `Lamp ${sku}`, offers: offer(10 + i) })) };
+    for (const url of ["/desk-lamp?from=FL2001", "/lamp-dl-100-black", "/desk-lamp?ref=x&utm_id=FL2001"]) expect(variantsOf(at(`https://shop.example${url}`, lamps)), url).toHaveLength(3);
+    for (const [url, price] of [["/lamp-dl-100", 11], ["/lamp-dl-100.html", 11], ["/lamp-dl-100-b", 12], ["/lamp-dl100b-x", 12], ["/lamp?pid=fl2001", 10], ["/lamp?product_id=DL-100-B", 12], ["/fl2001-brass-lamp", 10]] as const) expect(isOffer(at(`https://shop.example${url}`, lamps)).price, url).toBe(price);
     const words = { "@type": "ProductGroup", name: "Table", hasVariant: ["Walnut", "Birchwood"].map((sku) => ({ "@type": "Product", sku, name: `Table ${sku}`, offers: offer(5) })) };
     expect(variantsOf(at("https://shop.example/birchwood-table", words))).toHaveLength(2);
     expect(variantsOf(at("https://shop.example/%E0%A4%A", short))).toHaveLength(2); // an address that cannot be decoded
@@ -281,6 +345,11 @@ describe("mainOffer: variants and carousels", () => {
     expect(variantsOf(mainOffer(page([product("Desk Lamp", 99), product("Floor Lamp", 9)])))).toHaveLength(2);
     expect(isOffer(mainOffer(page([product("Desk Lamp", 99), product("Desk lamp", 99, { sku: "S1" })]))).price).toBe(99);
     expect(isOffer(mainOffer(page([product("Desk Lamp", 99, { sku: "S1" }), product("Desk Lamp", 89, { sku: "S1" })]))).price).toBeNull();
+    // The same name at another address is another product, unless a code says otherwise.
+    for (const [a, b] of [[{ url: "/red" }, { url: "/blue" }], [{ "@id": "#red" }, { "@id": "#blue" }]]) {
+      expect(variantsOf(mainOffer(page([product("Desk Lamp", 99, a), product("Desk Lamp", 99, b)])))).toHaveLength(2);
+      expect(isOffer(mainOffer(page([product("Desk Lamp", 99, { ...a, gtin13: A }), product("Desk Lamp", 99, { ...b, gtin13: A })]))).price).toBe(99);
+    }
     // A page that names its main product while the address names another: no guess.
     const other = product("Floor Lamp", 9, { sku: "FL-2001" });
     expect(variantsOf(mainOffer(page([{ "@type": "WebPage", mainEntity: product("Desk Lamp", 99, { sku: "DL-1001" }) }, other], { url: "https://shop.example/fl-2001" })))).toHaveLength(2);
@@ -317,6 +386,12 @@ describe("mainOffer with an identity", () => {
     expect(mainOffer(p, { name: "Desk Lamp", brand: "Lumo", mpn: "DL-100" })).toBeNull();
   });
 
+  it("a name lent by the group or the product is not compared", () => {
+    const g = { "@type": "ProductGroup", name: "Chair", hasVariant: [{ "@type": "Product", offers: offer(10) }] };
+    expect(mainOffer(page([g]), { name: "Chair" })).toBeNull();
+    expect(mainOffer(page([{ "@type": "Product", name: "Chair", mpn: "VC-1", brand: "N", offers: [offer(10, { mpn: "VC-1" }), offer(20, { mpn: "VC-2" })] }]), { name: "Chair" })).toBeNull();
+  });
+
   it("variants that share a manufacturer number are told apart by sku or name, else by nothing", () => {
     const v = (name: string, sku: string, price: number) => ({ "@type": "Product", name, sku, mpn: "VC-1", offers: offer(price) });
     const p = page([{ "@type": "ProductGroup", name: "Chair", brand: "Norrhem", hasVariant: [v("Chair red", "R1", 10), v("Chair blue", "B1", 20)] }]);
@@ -324,6 +399,16 @@ describe("mainOffer with an identity", () => {
     expect(mainOffer(p, id)).toBeNull();
     expect(isOffer(mainOffer(p, { ...id, sku: "B1" }, "https://shop.example/")).price).toBe(20);
     expect(isOffer(mainOffer(p, { ...id, name: "Chair Red" })).price).toBe(10);
+    // The watched colour has gone and another one, with the same number, is left.
+    const red = { ...id, name: "Chair red", sku: "R1" };
+    const blue = v("Chair blue", "B1", 20);
+    for (const ld of [{ ...blue, brand: "Norrhem" }, { "@type": "ProductGroup", name: "Chair", brand: "Norrhem", hasVariant: [blue] }]) {
+      expect(mainOffer(page([ld]), red, "https://shop.example/chair")).toBeNull();
+      expect(mainOffer(page([ld]), red)).toBeNull();
+    }
+    const lone = { "@type": "ProductGroup", name: "Chair", brand: "Norrhem", hasVariant: [{ ...blue, sku: undefined }] };
+    expect(mainOffer(page([lone]), { ...id, name: "Chair red", gtin: A })).toBeNull();
+    expect(isOffer(mainOffer(page([lone]), { ...id, name: "Chair blue" })).price).toBe(20);
     // The same sloppy GTIN on every variant.
     const g = page([{ "@type": "ProductGroup", name: "Chair", hasVariant: [["R1", 10], ["B1", 20]].map(([sku, n]) => ({ "@type": "Product", gtin13: A, sku, offers: offer(n) })) }]);
     expect(mainOffer(g, { name: "Chair", gtin: A })).toBeNull();
@@ -358,27 +443,33 @@ describe("sameProduct", () => {
 
   it("code: equal GTINs, or equal brand and manufacturer number", () => {
     expect(sameProduct(id("a", { gtin: A }), id("b", { gtin: `0${A}` }))).toBe("code");
+    expect(sameProduct(id("a", { gtin: A, brand: "Lumo" }), id("b", { gtin: A, brand: "Norrhem" }))).toBe("code");
     expect(sameProduct(id("a", { brand: "Norrhem", mpn: "002.638.50" }), id("b", { brand: "NORRHEM", mpn: "00263850" }))).toBe("code");
     expect(sameProduct(id("a", { brand: "Lumo", mpn: "DL-1/B c" }), id("b", { brand: "lumo", mpn: "dl1bc" }))).toBe("code");
-    expect(sameProduct(id("a", { brand: "Lumo", mpn: "X100+" }), id("b", { brand: "Lumo", mpn: "X100" }))).toBe("no");
   });
 
-  it("two different GTINs are always no", () => {
+  it("no: two different GTINs, or two brands of which neither holds the other", () => {
     expect(sameProduct(id("Lamp", { gtin: A, brand: "Lumo", mpn: "DL100" }), id("Lamp", { gtin: B, brand: "Lumo", mpn: "DL100" }))).toBe("no");
+    expect(sameProduct(id("Lamp", { brand: "Lumo", mpn: "DL100" }), id("Lamp", { brand: "Norrhem", mpn: "DL100" }))).toBe("no");
   });
 
-  it("an untidy number or no brand never makes a code match", () => {
-    for (const mpn of ["12", "0000", "N/A", "Does not apply", "-.-"]) expect(sameProduct(id("a", { brand: "Lumo", mpn }), id("b", { brand: "Lumo", mpn })), mpn).toBe("no");
-    expect(sameProduct(id("Lamp", { brand: "Lumo", mpn: "DL100" }), id("Lamp", { brand: "Norrhem", mpn: "DL100" }))).not.toBe("code");
+  it("name: no code decides, whatever the names are", () => {
+    expect(sameProduct(id("Lamp", { brand: "Lumo", mpn: "DL100" }), id("Lamp", { brand: "Lumo GmbH", mpn: "DL100" }))).toBe("name");
+    expect(sameProduct(id("a", { brand: "Lumo", mpn: "X100+" }), id("b", { brand: "Lumo", mpn: "X100" }))).toBe("name");
+    for (const mpn of ["12", "0000", "N/A", "Does not apply", "-.-"]) expect(sameProduct(id("a", { brand: "Lumo", mpn }), id("b", { brand: "Lumo", mpn })), mpn).toBe("name");
     expect(sameProduct(id("Lamp", { mpn: "DL100" }), id("Lamp", { mpn: "DL100" }))).toBe("name");
-    expect(sameProduct(id("Lamp", { brand: "N/A", mpn: "DL100" }), id("Lamp", { brand: "N/A", mpn: "DL100" }))).toBe("name");
-    expect(sameProduct(id("a", { gtin: "0000000000000" }), id("b", { gtin: "0000000000000" }))).toBe("no");
+    expect(sameProduct(id("Lamp", { brand: "N/A", mpn: "DL100" }), id("Lamp", { brand: "None", mpn: "DL100" }))).toBe("name");
+    expect(sameProduct(id("a", { gtin: "0000000000000" }), id("b", { gtin: "0000000000000" }))).toBe("name");
+    expect(sameProduct(id("One name"), id("Another"))).toBe("name");
   });
+});
 
-  it("name: equal after folding, not nearly equal", () => {
-    expect(sameProduct(id("IŞIK Lambası – Kırmızı"), id("ışık lambasi kirmizi"))).toBe("name");
-    expect(sameProduct(id("İstanbul Çanta"), id("istanbul canta"))).toBe("name");
-    expect(sameProduct(id("Lumo® Lamp"), id("LUMO LAMP"))).toBe("name");
-    for (const [a, b] of [["Lamp", "Lamp 2"], ["Bottle 1.5 L", "Bottle 15 L"], ["Phone S24+", "Phone S24"], ["Pack 1 2m", "Pack 12m"], ["", ""], ["!!", "??"], ["バス", "ハス"]] as const) expect(sameProduct(id(a), id(b)), a).toBe("no");
+describe("names", () => {
+  const same = (a: string, b: string) => mainOffer(page([product(a, 10)]), { name: b }) !== null;
+  it("are equal after folding, not nearly equal", () => {
+    expect(same("IŞIK Lambası – Kırmızı", "ışık lambasi kirmizi")).toBe(true);
+    expect(same("İstanbul Çanta", "istanbul canta")).toBe(true);
+    expect(same("Lumo® Lamp", "LUMO LAMP")).toBe(true);
+    for (const [a, b] of [["Lamp", "Lamp 2"], ["Bottle 1.5 L", "Bottle 15 L"], ["Phone S24+", "Phone S24"], ["Pack 1 2m", "Pack 12m"], ["!!", "??"], ["バス", "ハス"], ["Watch ♂", "Watch ♀"], ["Card ★", "Card"]] as const) expect(same(a, b), a).toBe(false);
   });
 });

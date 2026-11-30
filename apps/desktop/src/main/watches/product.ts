@@ -16,7 +16,9 @@ export interface Offer { identity: Identity; price: number | null; currency: str
 const MAX_LD = 2_000_000; // characters of structured data
 const MAX_NODES = 50_000;
 const MAX_DEPTH = 40;
-const MAX_WORK = 50_000; // references followed
+const MAX_WORK = 20_000; // references followed and offers read
+const MAX_MICRO = 2_000;
+const MAX_VALUES = 50; // values of one property (names, codes, conditions)
 const MAX_NAME = 500;
 const MAX_CODE = 64;
 const MAX_TEXT = 2_000_000;
@@ -32,12 +34,12 @@ const isPlaceholder = (s: string) => PLACEHOLDERS.has(s.toLowerCase().replace(/[
 
 const lower = (s: string) => s.toLowerCase().replace(/ı/g, "i").normalize("NFKD").replace(/(?<=\p{Script=Latin}[̀-ͯ]{0,4})[̀-ͯ]/gu, "").normalize("NFC");
 
-// Case, accents, Turkish i/ı, spaces and punctuation aside. Marks that tell two products apart stay: "S24+" is not
-// "S24", and "1.5 L" is not "15 L".
+// Case, accents, Turkish i/ı, spaces and punctuation aside. What tells two products apart stays: "S24+" is not "S24",
+// "Watch ♂" is not "Watch ♀", and "1.5 L" is not "15 L".
 function foldName(name: unknown): string {
   if (typeof name !== "string" || name.length > MAX_NAME) return "";
-  const s = lower(name.replace(/[™®©℠]/g, " ")).replace(/×/g, "x").replace(/(?<=\d)[^\p{L}\p{N}+]+(?=\d)/gu, (m) => (m === "." || m === "," ? "." : m.trim() === "/" ? "/" : "_"));
-  const out = s.replace(/(?<!\d)[./_]|[./_](?!\d)|[^\p{L}\p{M}\p{N}+#%./_]/gu, "");
+  const s = lower(name.replace(/[™®©℠]/g, " ").replace(/[\ufe0e\ufe0f]/g, "")).replace(/×/g, "x").replace(/(?<=\d)[^\p{L}\p{N}\p{S}]+(?=\d)/gu, (m) => (m === "." || m === "," ? "." : m.trim() === "/" ? "/" : "_"));
+  const out = s.replace(/(?<!\d)[./_]|[./_](?!\d)|[^\p{L}\p{M}\p{N}\p{S}#%./_]/gu, "");
   return /[\p{L}\p{N}]/u.test(out) ? out : "";
 }
 
@@ -62,7 +64,7 @@ export function validGtin(code: string): boolean {
   return (10 - (sum % 10)) % 10 === Number(code[code.length - 1]);
 }
 
-// Two codes of one kind that differ: not the same thing, whatever else is equal.
+// Two codes of one kind that differ: on a page, not the watch's product, whatever else is equal.
 function conflict(a: Identity, b: Identity): boolean {
   const differ = (x: string | undefined, y: string | undefined) => x !== undefined && y !== undefined && x !== y;
   return differ(gtinKey(a.gtin), gtinKey(b.gtin)) || differ(brandKey(a.brand), brandKey(b.brand)) || differ(mpnKey(a.mpn), mpnKey(b.mpn));
@@ -73,12 +75,16 @@ const sameMpn = (a: Identity, b: Identity) =>
 const sameSku = (a: Identity, b: Identity) => skuKey(a.sku) !== undefined && skuKey(a.sku) === skuKey(b.sku);
 const sameName = (a: Identity, b: Identity) => foldName(a.name) !== "" && foldName(a.name) === foldName(b.name);
 
-/** "code" is proof; "name" only suggests. Two GTINs, two brands or two manufacturer numbers are "no". */
+/**
+ * "code" is proof. "no": two GTINs, or two brands of which neither name holds the other. "name": no code decides, and the
+ * names, which need not be equal, are for the model.
+ */
 export function sameProduct(a: Identity, b: Identity): "code" | "name" | "no" {
   if (sameGtin(a, b)) return "code";
-  if (conflict(a, b)) return "no";
-  if (sameMpn(a, b)) return "code";
-  return sameName(a, b) ? "name" : "no";
+  if (gtinKey(a.gtin) !== undefined && gtinKey(b.gtin) !== undefined) return "no";
+  const [x, y] = [brandKey(a.brand), brandKey(b.brand)];
+  if (x !== undefined && y !== undefined && !x.includes(y) && !y.includes(x)) return "no";
+  return sameMpn(a, b) ? "code" : "name";
 }
 
 // ---- A code in the page's text ----
@@ -132,7 +138,17 @@ export function labelledCode(text: string): string | null {
 
 type Node = Record<string, unknown>;
 const isNode = (x: unknown): x is Node => typeof x === "object" && x !== null && !Array.isArray(x);
-const list = (x: unknown): unknown[] => (x === undefined || x === null ? [] : Array.isArray(x) ? x.flat(3) : [x]);
+class TooMuch extends Error {}
+
+/** A property's values; a page with an absurd number of them is too much. */
+function list(x: unknown, max = MAX_VALUES): unknown[] {
+  if (x === undefined || x === null) return [];
+  if (!Array.isArray(x)) return [x];
+  if (x.length > max) throw new TooMuch();
+  const flat = x.some(Array.isArray) ? x.flatMap((y) => (Array.isArray(y) ? list(y, max) : [y])) : x;
+  if (flat.length > max) throw new TooMuch();
+  return flat;
+}
 const one = (x: unknown): unknown => { const all = [...new Set(list(x))]; return all.length === 1 ? all[0] : undefined; };
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -163,14 +179,13 @@ const isProduct = (n: Node) => typesOf(n).some((t) => PRODUCT.has(t));
 const isOffer = (n: Node) => typesOf(n).some((t) => t === "offer" || t === "aggregateoffer");
 const isReference = (n: Node) => Object.keys(n).every((k) => k === "@id" || k === "@type" || k === "@context") && "@id" in n;
 
-class TooMuch extends Error {}
-
 /** One page's structured data: its top-level nodes, every node by @id, every product. */
 class Graph {
   readonly roots: Node[] = [];
   readonly products: Node[] = [];
   private readonly byId = new Map<string, Node[]>();
   private work = MAX_WORK;
+  private readonly kept = new Map<string, Map<Node, unknown>>();
 
   constructor(private readonly url: string, blocks: unknown) {
     let left = MAX_LD;
@@ -197,10 +212,31 @@ class Graph {
     }
   }
 
-  private idOf(n: Node): string | undefined {
+  idOf(n: Node): string | undefined {
     const id = n["@id"];
     if (typeof id !== "string" || id === "" || id.length > MAX_URL) return undefined;
     try { return new URL(id, this.url).href; } catch { return id; }
+  }
+
+  /** An address as the page states it, in full. */
+  address(x: unknown): string | undefined {
+    if (typeof x !== "string" || x.trim() === "" || x.length > MAX_URL) return undefined;
+    try { return new URL(x.trim(), this.url).href.replace(/\/$/, ""); } catch { return x; }
+  }
+
+  /** What is read from a node is read once, however many name it. */
+  keep<T>(kind: string, n: Node, read: () => T): T {
+    let of = this.kept.get(kind);
+    if (!of) this.kept.set(kind, (of = new Map()));
+    if (!of.has(n)) of.set(n, read());
+    return of.get(n) as T;
+  }
+
+  /** A list that may be long (offers, variants): it counts as work. */
+  many(x: unknown): unknown[] {
+    const all = list(x, MAX_WORK);
+    this.spend(all.length);
+    return all;
   }
 
   /** The node itself, or the only one of its kind that a reference names. */
@@ -230,13 +266,13 @@ type Stock = Offer["stock"];
 type Condition = Offer["condition"];
 interface Terms { price: number | null; currency: string | null; stock: Stock; condition?: Condition }
 interface Codes { gtin?: string; clash: boolean; sku?: string; mpn?: string }
-/** One seller's terms, with what codes the offer itself states. */
-interface Seller extends Terms { codes: Codes; name?: string }
+/** One offer's terms, with the codes, name and address it states itself. */
+interface Seller extends Terms { codes: Codes; name?: string; url?: string }
 interface Read {
   offer: Offer;
   /** It states a GTIN that is mistyped, or two: it may never match a watch that has one, except by equality. */
   clash: boolean;
-  /** Its name is its own, so it may be compared. */
+  /** Its name is its own, not lent by its group or product, so it may be compared. */
   named: boolean;
   /** No offer at all was stated. */
   bare: boolean;
@@ -244,6 +280,11 @@ interface Read {
   primary: boolean;
   /** One of several of a kind: never put together with another without a code in common. */
   variant: boolean;
+  /** The group itself, whose price is "from". */
+  group: boolean;
+  /** Its own address and @id, where stated. */
+  url?: string;
+  id?: string;
 }
 
 // "299", "1299.00", "299.0000"; three decimals are left to parsePrice ("1.299").
@@ -261,7 +302,7 @@ function amountOf(x: unknown, currency: string | undefined): { price: number; cu
   const v = one(x);
   let amount: number;
   if (typeof v === "number") amount = v;
-  else if (typeof v !== "string") return null;
+  else if (typeof v !== "string" || v.length > 200) return null;
   else if (currency && PLAIN.test(v.trim())) amount = Number(v);
   else {
     const p = parsePrice(v, { currency });
@@ -300,45 +341,61 @@ function gtinOf(values: unknown[]): { gtin?: string; clash: boolean } {
   if (valid.size > 1) return { clash: true };
   return { gtin: [...valid.values()][0], clash };
 }
-function codesOf(n: Node): Codes {
-  const mpn = codeText(n["mpn"]);
-  return { ...gtinOf(GTIN_KEYS.flatMap((k) => list(n[k]))), sku: codeText(n["sku"]), mpn: mpnKey(mpn) ? mpn : undefined };
+function codesOf(g: Graph, n: Node): Codes {
+  return g.keep("codes", n, () => {
+    const mpn = codeText(n["mpn"]);
+    return { ...gtinOf(GTIN_KEYS.flatMap((k) => list(n[k]))), sku: codeText(n["sku"]), mpn: mpnKey(mpn) ? mpn : undefined };
+  });
+}
+const nameOf = (g: Graph, n: Node) => g.keep("name", n, () => text(n["name"], MAX_NAME));
+
+// A price per unit or instalment, for a quantity or for members, or an old price: beside the price, not the price.
+const ASIDE_KEYS = ["referenceQuantity", "unitCode", "unitText", "billingDuration", "billingIncrement", "numberOfPayments", "eligibleQuantity", "validForMemberTier"];
+function specKind(s: Node): "plain" | "aside" | "unclear" {
+  const component = word(one(s["priceComponentType"]));
+  const types = list(s["priceType"]).map(word);
+  if (ASIDE_KEYS.some((k) => s[k] !== undefined && s[k] !== null) || /install?ment|subscription|downpayment/.test(component)) return "aside";
+  if (types.some((t) => /list|strikethrough|srp|minimum/.test(t))) return "aside";
+  // WooCommerce writes its normal price as a UnitPriceSpecification without a unit.
+  const plain = typesOf(s).every((t) => t === "pricespecification" || t === "unitpricespecification") && s["priceComponentType"] === undefined && types.every((t) => t === "saleprice");
+  return plain ? "plain" : "unclear";
 }
 
 function specPrice(g: Graph, o: Node, currency: string | undefined): ReturnType<typeof amountOf> {
-  const specs = list(o["priceSpecification"]).map((s) => g.resolve(s, () => true)).filter((s) => {
-    if (!s) return true; // an unresolved one may be a second price
-    const unit = typesOf(s).includes("unitpricespecification") || ["referenceQuantity", "unitCode", "unitText"].some((k) => s[k] !== undefined);
-    const instalment = ["billingDuration", "billingIncrement", "numberOfPayments"].some((k) => s[k] !== undefined) || /install?ment|subscription|downpayment/.test(word(s["priceComponentType"]));
-    return !unit && !instalment;
-  });
-  const s = specs[0];
-  if (specs.length !== 1 || !s || typesOf(s).some((t) => t !== "pricespecification") || s["priceType"] !== undefined || s["priceComponentType"] !== undefined) return null;
-  return amountOf(s["price"], currencyOf(s["priceCurrency"]) ?? currency);
+  const specs = g.many(o["priceSpecification"]).map((s) => g.resolve(s, () => true)); // an unresolved one may be a second price
+  const left = specs.filter((s) => !s || g.keep("spec", s, () => specKind(s)) !== "aside");
+  const s = left[0];
+  return left.length === 1 && s && specKind(s) === "plain" ? amountOf(s["price"], currencyOf(s["priceCurrency"]) ?? currency) : null;
 }
 
 const UNKNOWN: Seller = { price: null, currency: null, stock: "unknown", codes: { clash: false } };
 
 function readSeller(g: Graph, x: unknown, depth = 0): Seller {
   const o = g.resolve(x, isOffer);
-  g.spend(1);
-  if (!o || depth > 3) return UNKNOWN;
+  g.spend(3); // the dearest step
+  return !o || depth > 3 ? UNKNOWN : g.keep(`seller${depth}`, o, () => readOffer(g, o, depth));
+}
+
+function readOffer(g: Graph, o: Node, depth: number): Seller {
   const currency = currencyOf(o["priceCurrency"]);
   const item = g.resolve(o["itemOffered"], isProduct);
-  const own = codesOf(o);
-  const its = item ? codesOf(item) : undefined;
+  const own = codesOf(g, o);
+  const its = item ? codesOf(g, item) : undefined;
   const seller: Seller = {
     price: null, currency: currency ?? null, stock: stockOf(o["availability"]), condition: conditionOf(o["itemCondition"]),
     codes: { gtin: own.gtin ?? its?.gtin, clash: own.clash || (its?.clash ?? false), sku: own.sku ?? its?.sku, mpn: own.mpn ?? its?.mpn },
-    name: text(item?.["name"], MAX_NAME) ?? text(o["name"], MAX_NAME),
+    name: (item && nameOf(g, item)) ?? nameOf(g, o), url: g.address(o["url"]) ?? (item && g.address(item["url"])),
   };
   const types = typesOf(o);
   if (types.includes("aggregateoffer") || o["lowPrice"] !== undefined) {
-    // A range is not a price; one offer inside it is.
-    const inner = list(o["offers"]);
-    if (inner.length === 1) return readSeller(g, inner[0], depth + 1);
-    if (seller.stock === "unknown") seller.stock = combine(inner.map((i) => readSeller(g, i, depth + 1)), false).stock;
-    return seller;
+    // A range is not a price; the one offer inside it is, where the range says no other.
+    const inner = g.many(o["offers"]).map((i) => readSeller(g, i, depth + 1));
+    const single = inner.length === 1 ? inner[0] : undefined;
+    if (!single) return seller.stock === "unknown" ? { ...seller, stock: combine(inner).stock } : seller;
+    const count = o["offerCount"];
+    const alone = count === undefined || count === null || text(count, 20) === "1";
+    const agrees = [o["lowPrice"], o["highPrice"]].every((p) => p === undefined || p === null || p === "" || amountOf(p, currency ?? single.currency ?? undefined)?.price === single.price);
+    return alone && agrees ? single : { ...seller, price: null };
   }
   if (types.some((t) => t !== "offer") || /lease/.test(word(o["businessFunction"]))) return seller; // a lease, a demand: not a price to buy at
   const stated = o["price"];
@@ -346,20 +403,17 @@ function readSeller(g: Graph, x: unknown, depth = 0): Seller {
   return amount ? { ...seller, ...amount } : seller;
 }
 
-/** Several terms for one thing. `sellers`: they are sellers of it, so the only one in stock and new is the price. */
-function combine(all: Terms[], sellers: boolean): Terms {
+/** Several terms for one thing: a price only where all agree, in or out of stock only where all are. */
+function combine(all: Terms[]): Terms {
   const first = all[0];
   if (!first) return { price: null, currency: null, stock: "unknown" };
   if (all.length === 1) return first;
-  const same = all.every((t) => t.price === first.price && t.currency === first.currency);
-  const best = all.filter((t) => t.stock === "in" && t.condition === "new");
-  if (!same && sellers && best.length === 1) return best[0] as Terms;
-  const conditions = new Set(all.map((t) => t.condition));
+  const every = (test: (t: Terms) => boolean) => all.every(test);
   return {
-    price: same ? first.price : null,
-    currency: all.every((t) => t.currency === first.currency) ? first.currency : null,
-    stock: all.some((t) => t.stock === "in") ? "in" : all.every((t) => t.stock === "out") ? "out" : "unknown",
-    condition: conditions.size === 1 ? first.condition : conditions.has("used") ? "used" : "unstated",
+    price: every((t) => t.price === first.price && t.currency === first.currency) ? first.price : null,
+    currency: every((t) => t.currency === first.currency) ? first.currency : null,
+    stock: every((t) => t.stock === first.stock) ? first.stock : "unknown",
+    condition: every((t) => t.condition === first.condition) ? first.condition : all.some((t) => t.condition === "used") ? "used" : "unstated",
   };
 }
 
@@ -377,48 +431,55 @@ function identityOf(name: string, codes: Codes, brand: string | undefined, curre
 interface Place { primary: boolean; variant: boolean; name?: string; brand?: string }
 
 function brandOf(g: Graph, n: Node): string | undefined {
-  const b = one(n["brand"]);
-  const brand = isNode(b) ? text(g.resolve(b, () => true)?.["name"], MAX_NAME) : text(b, MAX_NAME);
-  return brandKey(brand) ? brand : undefined;
+  return g.keep("brand", n, () => {
+    const b = one(n["brand"]);
+    const node = isNode(b) ? g.resolve(b, () => true) : undefined;
+    const brand = node ? nameOf(g, node) : text(b, MAX_NAME);
+    return brandKey(brand) ? brand : undefined;
+  });
 }
 
-/** A product's offers as one, unless they have codes of their own: those are variants. */
+/** A product's offers as one, unless they differ in a code, name or address of their own: those are variants. */
 function readProduct(g: Graph, n: Node, place: Place): Read[] {
   g.spend(1);
-  const own = codesOf(n);
-  const stated = text(n["name"], MAX_NAME) ?? place.name;
-  const name = stated ?? "";
+  const own = codesOf(g, n);
+  const ownName = nameOf(g, n);
+  const name = ownName ?? place.name ?? "";
   const brand = brandOf(g, n) ?? place.brand;
   const condition = conditionOf(n["itemCondition"]);
-  const offers = list(n["offers"]);
+  const url = g.address(n["url"]);
+  const offers = g.many(n["offers"]);
+  const other = (x: string | undefined, mine: string | undefined) => (x === mine ? undefined : x);
   const groups = new Map<string, Seller[]>();
   for (const o of offers.length > 0 ? offers : [undefined]) {
     const read = o === undefined ? UNKNOWN : readSeller(g, o);
     const s = { ...read, condition: read.condition ?? condition };
-    const c = s.codes;
-    const key = c.gtin ? (gtinKey(c.gtin) === gtinKey(own.gtin) ? "" : `g${gtinKey(c.gtin)}`) : c.sku ? (skuKey(c.sku) === skuKey(own.sku) ? "" : `s${skuKey(c.sku)}`) : c.mpn && mpnKey(c.mpn) !== mpnKey(own.mpn) ? `m${mpnKey(c.mpn)}` : "";
+    const key = JSON.stringify([
+      other(gtinKey(s.codes.gtin), gtinKey(own.gtin)), other(skuKey(s.codes.sku), skuKey(own.sku)), other(mpnKey(s.codes.mpn), mpnKey(own.mpn)),
+      other(s.name && (foldName(s.name) || s.name), foldName(ownName)), other(s.url, url),
+    ]);
     const same = groups.get(key);
     if (same) same.push(s); else groups.set(key, [s]);
   }
   const several = groups.size > 1;
-  const group = typesOf(n).includes("productgroup");
-  return [...groups].map(([key, sellers]): Read => {
+  const group = typesOf(n).includes("productgroup") || n["hasVariant"] !== undefined;
+  return [...groups.values()].map((sellers): Read => {
     const first = sellers[0] as Seller;
-    const terms = combine(sellers, true);
-    // Codes of its own may be another thing's than the product's, so the product's are lent only where that is settled.
-    const lend = key === "" || (!several && !key.startsWith("g"));
-    const shared = (k: "sku" | "mpn") => (new Set(sellers.map((s) => s.codes[k])).size === 1 ? first.codes[k] : undefined);
-    const codes: Codes = {
-      gtin: first.codes.gtin ?? (lend ? own.gtin : undefined), clash: sellers.some((s) => s.codes.clash) || (first.codes.gtin === undefined && own.clash),
-      sku: key === "" ? own.sku ?? shared("sku") : shared("sku") ?? (lend ? own.sku : undefined), mpn: key === "" ? own.mpn ?? shared("mpn") : shared("mpn") ?? (lend ? own.mpn : undefined),
-    };
+    const c = first.codes; // one group: its codes are equal, or the product's own
+    const terms = combine(sellers);
+    const stated = (k: "gtin" | "sku" | "mpn") => sellers.find((s) => s.codes[k])?.codes[k];
+    // The product's codes may be another of its variants', so they are lent to one only where its sku is the product's.
+    const lend = several ? skuKey(c.sku) !== undefined && skuKey(c.sku) === skuKey(own.sku) : other(gtinKey(stated("gtin")), gtinKey(own.gtin)) === undefined;
+    const code = (k: "gtin" | "sku" | "mpn") => stated(k) ?? (lend ? own[k] : undefined);
+    const gtin = code("gtin");
     const label = several && first.name !== undefined ? (foldName(first.name).includes(foldName(name)) ? first.name : `${name} ${first.name}`.slice(0, MAX_NAME)) : name;
     return {
       offer: {
-        identity: identityOf(label, codes, brand, terms.currency), price: group ? null : terms.price, currency: terms.currency, // a group's own price is "from"
+        identity: identityOf(label, { gtin, clash: false, sku: code("sku"), mpn: code("mpn") }, brand, terms.currency), price: group ? null : terms.price, currency: terms.currency,
         stock: terms.stock, condition: terms.condition ?? "unstated", source: "ld",
       },
-      clash: codes.clash, named: stated !== undefined, bare: offers.length === 0, primary: place.primary, variant: place.variant || several,
+      clash: sellers.some((s) => s.codes.clash) || (gtin === undefined && own.clash), named: several ? first.name !== undefined : ownName !== undefined,
+      bare: offers.length === 0, primary: place.primary, variant: place.variant || several, group, url: several ? first.url ?? url : url ?? first.url, id: g.idOf(n),
     };
   });
 }
@@ -430,15 +491,15 @@ function readGraph(g: Graph): { main: Read[]; nested: Read[] } {
   const add = (n: Node, place: Place, into: Read[], depth = 0): void => {
     if (taken.has(n)) return;
     taken.add(n);
-    const variants = list(n["hasVariant"]).map((v) => g.resolve(v, isProduct));
+    const variants = g.many(n["hasVariant"]).map((v) => g.resolve(v, isProduct));
     if (variants.length === 0 || depth > 2) { into.push(...readProduct(g, n, place)); return; }
-    const inherited: Place = { ...place, variant: true, name: text(n["name"], MAX_NAME) ?? place.name, brand: brandOf(g, n) ?? place.brand };
+    const inherited: Place = { ...place, variant: true, name: nameOf(g, n) ?? place.name, brand: brandOf(g, n) ?? place.brand };
     // One that cannot be found is still a variant: without it, the only one left would look like the product.
     for (const v of variants) add(v ?? {}, inherited, into, depth + 1);
   };
   for (const r of g.roots) {
     if (isProduct(r)) continue;
-    for (const m of list(r["mainEntity"])) { const n = g.resolve(m, isProduct); if (n && isProduct(n)) add(n, { primary: true, variant: false }, main); }
+    for (const m of g.many(r["mainEntity"])) { const n = g.resolve(m, isProduct); if (n && isProduct(n)) add(n, { primary: true, variant: false }, main); }
   }
   // Groups before single products, so a variant also listed by itself keeps what its group says.
   const roots = g.roots.filter((r) => isProduct(r) && !isReference(r));
@@ -455,7 +516,9 @@ function once(reads: Read[]): Read[] {
   reads.forEach((r, i) => {
     const { name, gtin, brand, mpn, sku } = r.offer.identity;
     const loose = r.variant && !gtinKey(gtin) && !skuKey(sku);
-    const key = loose ? `#${i}` : JSON.stringify([foldName(name) || name, gtinKey(gtin), brandKey(brand), mpnKey(mpn), skuKey(sku), r.clash]);
+    const key = loose ? `#${i}` : JSON.stringify([
+      foldName(name) || name, gtinKey(gtin), brandKey(brand), mpnKey(mpn), skuKey(sku), r.clash, gtinKey(gtin) ? "" : r.url, gtinKey(gtin) || skuKey(sku) ? "" : r.id,
+    ]);
     const same = by.get(key);
     if (same) same.push(r); else by.set(key, [r]);
   });
@@ -466,7 +529,7 @@ function merge(all: Read[]): Read {
   const stated = all.some((r) => !r.bare) ? all.filter((r) => !r.bare) : all; // one without an offer adds nothing
   const first = stated[0] as Read;
   if (all.length === 1) return first;
-  const terms = combine(stated.map((r) => r.offer), false);
+  const terms = combine(stated.map((r) => r.offer));
   const identity = all.reduceRight<Identity>((id, r) => ({ ...id, ...r.offer.identity, name: r.offer.identity.name || id.name }), { name: "" });
   if (terms.currency) identity.currency = terms.currency; else delete identity.currency;
   return { ...first, offer: { ...first.offer, ...terms, condition: terms.condition ?? "unstated", identity }, primary: all.some((r) => r.primary), clash: all.some((r) => r.clash) };
@@ -478,11 +541,11 @@ function readTags(page: PageData): Read[] {
   const read = (terms: Terms, codes: Codes, source: "micro" | "meta", several: boolean): Read => ({
     offer: { identity: identityOf(name ?? "", codes, undefined, terms.currency), price: terms.price, currency: terms.currency, stock: terms.stock, condition: "unstated", source },
     // With several, the page's title is the name of none of them.
-    clash: codes.clash, named: name !== undefined && !several, bare: false, primary: false, variant: several,
+    clash: codes.clash, named: name !== undefined && !several, bare: false, primary: false, variant: several, group: false,
   });
   const groups = new Map<string, { terms: Terms[]; codes: Codes }>();
   let priced = false;
-  for (const m of (Array.isArray(page.micro) ? page.micro : []).slice(0, MAX_NODES)) {
+  for (const m of list(page.micro, MAX_MICRO)) {
     if (!isNode(m) || (m.price === undefined && m.availability === undefined)) continue;
     if (m.price !== undefined) priced = true;
     const currency = currencyOf(m.currency);
@@ -497,18 +560,21 @@ function readTags(page: PageData): Read[] {
     const currency = currencyOf(meta.currency);
     return [read({ price: null, currency: currency ?? null, stock: "unknown", ...amountOf(meta.price, currency) }, { clash: false }, "meta", false)];
   }
-  return [...groups.values()].map((x) => read(combine(x.terms, false), x.codes, "micro", groups.size > 1));
+  return [...groups.values()].map((x) => read(combine(x.terms), x.codes, "micro", groups.size > 1));
 }
 
 function readPage(page: PageData): { reads: Read[]; nested: boolean } {
-  let main: Read[];
-  let nested: Read[];
-  try { ({ main, nested } = readGraph(new Graph(typeof page.url === "string" ? page.url : "", page.ld))); } catch (e) {
+  try { return readAll(page); } catch (e) {
     if (e instanceof TooMuch) return { reads: [], nested: false };
     throw e;
   }
+}
+
+function readAll(page: PageData): { reads: Read[]; nested: boolean } {
+  const { main, nested } = readGraph(new Graph(typeof page.url === "string" ? page.url : "", page.ld));
   const only = main.length === 1 ? main[0] : undefined;
-  if (main.length > 0 && !only?.bare) return { reads: main, nested: false };
+  // A group's or a variant's price in the tags would be "from", or another variant's.
+  if (main.length > 0 && (!only?.bare || only.group || only.variant)) return { reads: main, nested: false };
   const tags = readTags(page);
   if (only) {
     // The page's one product, stated without any offer, with the page's one price.
@@ -536,40 +602,58 @@ function oneThing(reads: Read[]): boolean {
   if (![gtins, skus, ids.map((i) => mpnKey(i.mpn)), ids.map((i) => brandKey(i.brand)), ids.map((i) => foldName(i.name) || undefined)].every(atMostOne)) return false;
   if (reads.length === 1) return true;
   const shared = (xs: (string | undefined)[]) => xs.every((x) => x !== undefined);
+  // The same name at two addresses, or as two nodes, is two things unless a code says otherwise.
+  if (!shared(gtins) && !atMostOne(reads.map((r) => r.url))) return false;
+  if (!shared(gtins) && !shared(skus) && !atMostOne(reads.map((r) => r.id))) return false;
   return shared(gtins) || shared(skus) || (reads.every((r) => !r.variant && r.named));
 }
 
-function tokensOf(url: unknown): { whole: Set<string>; parts: string[] } {
-  const whole = new Set<string>();
-  const parts: string[] = [];
-  if (typeof url !== "string" || url.length > MAX_URL) return { whole, parts };
+// Query parameters that name the product itself; "from", "ref", "page" and "qty" do not.
+const CODE_KEYS = new Set("sku skuid skucode pid productid prodid product productcode itemid item itemcode article articleid artikel gtin gtin13 ean ean13 upc barcode mpn variant variantid id code".split(" "));
+
+interface Address { segments: string[]; values: string[]; last: string }
+function addressOf(url: unknown): Address {
+  const at: Address = { segments: [], values: [], last: "" };
+  if (typeof url !== "string" || url.length > MAX_URL) return at;
   try {
     const u = new URL(url);
     const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
-    for (const raw of [...u.pathname.split("/").map(decode), ...[...u.searchParams.values()]]) {
-      const s = raw.trim().toLowerCase();
-      if (s === "") continue;
-      parts.push(s);
-      whole.add(s).add(s.replace(/\.(?:html?|aspx?|php)$/, ""));
-    }
+    const clean = (s: string) => s.trim().toLowerCase().replace(/\.(?:html?|aspx?|php)$/, "");
+    at.segments = u.pathname.split("/").map((s) => clean(decode(s))).filter(Boolean);
+    at.last = at.segments.at(-1) ?? "";
+    at.values = [...u.searchParams].filter(([k]) => CODE_KEYS.has(k.toLowerCase().replace(/[_-]/g, ""))).map(([, v]) => clean(v)).filter(Boolean);
   } catch { /* not an address */ }
-  return { whole, parts };
+  return at;
 }
 
-// A code of five characters or more with a digit, between non-letters and non-digits; a shorter one only as a whole segment or value.
-function inAddress(code: string | undefined, at: { whole: Set<string>; parts: string[] }): boolean {
-  const c = code?.toLowerCase();
-  if (!c) return false;
-  if (at.whole.has(c)) return true;
-  if (c.length < 5 || !/\d/.test(c)) return false;
-  const squashed = foldCode(c);
+const WORD = /[\p{L}\p{N}]/u;
+/**
+ * Whether the address holds this code: a short one, or one without a digit, only as the whole last segment; a longer one
+ * also between non-letters and non-digits. `longer`: another code starts with this one, so text after it may be the rest of that.
+ */
+function inAddress(code: string, at: Address, longer: boolean): boolean {
+  if (at.last === code) return true;
+  if (code.length < 5) return false;
+  if (at.values.includes(code)) return true;
+  if (!/\d/.test(code)) return false;
   const inside = (part: string, x: string) => {
     for (let i = part.indexOf(x); i >= 0; i = part.indexOf(x, i + 1)) {
-      if (!/[\p{L}\p{N}]/u.test(part[i - 1] ?? " ") && !/[\p{L}\p{N}]/u.test(part[i + x.length] ?? " ")) return true;
+      const end = i + x.length;
+      if (!WORD.test(part[i - 1] ?? " ") && !WORD.test(part[end] ?? " ") && !(longer && WORD.test(part.slice(end)))) return true;
     }
     return false;
   };
-  return at.parts.some((p) => inside(p, c) || (squashed.length >= 5 && squashed !== c && inside(p, squashed)));
+  const squashed = foldCode(code);
+  return [...at.segments, ...at.values].some((p) => inside(p, code) || (squashed.length >= 5 && squashed !== code && inside(p, squashed)));
+}
+
+/** Those of them whose GTIN, sku or manufacturer number is in the address. */
+function inUrl(reads: Read[], url: unknown): Read[] {
+  const at = addressOf(url);
+  const codesOfRead = ({ offer: { identity: i } }: Read) => [i.gtin, i.sku, i.mpn].filter((c) => c !== undefined).map((c) => c.toLowerCase());
+  const keys = [...new Set(reads.flatMap(codesOfRead).map(foldCode))].sort();
+  const longer = new Set(keys.filter((k, i) => keys[i + 1]?.startsWith(k))); // sorted, a code comes right before those it starts
+  return reads.filter((r) => codesOfRead(r).some((c) => inAddress(c, at, longer.has(foldCode(c)))));
 }
 
 const hostOf = (url: unknown) => { try { return new URL(String(url)).hostname.replace(/^www\./, ""); } catch { return undefined; } };
@@ -585,8 +669,7 @@ export function mainOffer(page: PageData, identity?: Identity, home?: string): O
   if (reads.length === 0) return null;
   if (identity) return findIdentity(page, reads, nested, identity, home)?.offer ?? null;
   if (!nested && oneThing(reads)) return merge(reads).offer;
-  const at = tokensOf(page.url);
-  const addressed = reads.filter((r) => [r.offer.identity.gtin, r.offer.identity.sku, r.offer.identity.mpn].some((c) => inAddress(c, at)));
+  const addressed = inUrl(reads, page.url);
   const primary = reads.filter((r) => r.primary);
   // The address must not name something other than what the page says it is about.
   if (primary.length === 0 || addressed.every((r) => r.primary)) {
@@ -602,9 +685,11 @@ function findIdentity(page: PageData, reads: Read[], nested: boolean, identity: 
   const atHome = home === undefined ? undefined : hostOf(home) !== undefined && hostOf(home) === hostOf(page.url);
   const of = (test: (a: Identity, b: Identity) => boolean, from: Read[]) => from.filter((r) => test(identity, r.offer.identity));
   const bySku = (from: Read[]) => (atHome ? of(sameSku, from) : []);
+  const byName = (from: Read[]) => of(sameName, from).filter((r) => r.named);
+  const otherSku = (r: Read) => atHome !== false && skuKey(identity.sku) !== undefined && skuKey(r.offer.identity.sku) !== undefined && !sameSku(identity, r.offer.identity);
   // Those that match, when they are one thing; else the one of them the sku or the name tells apart.
   const settle = (matched: Read[]): Read | undefined => {
-    for (const some of [matched, bySku(matched), of(sameName, matched)]) if (some.length > 0 && oneThing(some)) return merge(some);
+    for (const some of [matched, bySku(matched), byName(matched)]) if (some.length > 0 && oneThing(some)) return merge(some);
     return undefined;
   };
 
@@ -616,12 +701,12 @@ function findIdentity(page: PageData, reads: Read[], nested: boolean, identity: 
   }
   // From here on nothing that states another code of the same kind.
   const rest = reads.filter((r) => !conflict(identity, r.offer.identity) && !(gtin !== undefined && r.clash));
-  const byMpn = of(sameMpn, rest);
+  // One manufacturer number may cover several colours: not another sku of the same shop, and a variant also needs its sku or name.
+  const mpn = of(sameMpn, rest).filter((r) => !otherSku(r));
+  const byMpn = [...new Set([...mpn.filter((r) => !r.variant), ...bySku(mpn), ...byName(mpn)])];
   if (byMpn.length > 0) return settle(byMpn);
   const sku = bySku(rest);
   if (sku.length > 0) return settle(sku);
-  if (nested) return undefined;
-  const otherSku = (r: Read) => atHome !== false && skuKey(identity.sku) !== undefined && skuKey(r.offer.identity.sku) !== undefined && !sameSku(identity, r.offer.identity);
-  const named = of(sameName, rest).filter((r) => r.named && !otherSku(r));
+  const named = nested ? [] : byName(rest).filter((r) => !otherSku(r));
   return named.length > 0 && oneThing(named) ? merge(named) : undefined;
 }
