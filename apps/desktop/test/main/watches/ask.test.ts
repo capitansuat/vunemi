@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatModel, ChatRequest, StreamChunk } from "@vunemi/agent-core";
 import { askList, askPrice, askSame, askSentence, cropAround } from "../../../src/main/watches/ask.js";
+import { readPrice } from "../../../src/main/watches/price.js";
 import type { Identity } from "../../../src/main/watches/types.js";
 
 const usage = { promptTokens: null, completionTokens: null, ttftMs: null, tokensPerSec: null };
@@ -106,6 +107,14 @@ describe("askPrice", () => {
   it("saves the place of the one after the product's name, of several", async () => {
     const text = `Sale\n£349.00\nMore\n${"z".repeat(100)}\nLumo Desk Lamp\n£349.00\nAdd\n${"z".repeat(700)}\nFloor Lamp\n£349.00\nView`;
     expect(await ask(text, price("£349.00", 349))).toMatchObject({ place: expect.stringMatching(/Lumo Desk Lamp\n#!?\nAdd$/) });
+  });
+
+  it("saves a place that code reads the same price at, and none where the name is only part of a line", async () => {
+    const r = await ask(PAGE, price("£349.00", 349));
+    const page = { url: "https://shop.example/p/lamp", title: "Lumo Desk Lamp", status: 200, markdown: PAGE, whole: PAGE, ld: [], micro: [], meta: {}, links: [], hasPassword: false };
+    expect(readPrice(page, { home: page.url, identity: lamp, place: r?.kind === "price" ? r.place : undefined })).toMatchObject({ reading: { price: 349, currency: "GBP" } });
+    const bare = await ask("Read what people say of the Lumo Desk Lamp they bought\n£349.00\nAdd", price("£349.00", 349));
+    expect(bare).toEqual({ kind: "price", reading: { price: 349, currency: "GBP", stock: "in" } });
   });
 
   it("refuses another currency than the watch's", async () => {

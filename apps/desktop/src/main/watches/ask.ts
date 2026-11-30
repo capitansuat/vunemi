@@ -249,7 +249,7 @@ function onThePage(a: Quoted, q: { identity: Identity; last?: Last | undefined; 
   }
   if (!best) return null;
   // Where it stands is all that tells several apart: the one after the product's name.
-  const place = placeOf(q.text, best.offset);
+  const place = placeOf(q.text, best.offset, q.identity);
   return { kind: "price", reading: { price: cents(a.price) / 100, currency, stock: a.stock === "in" ? "in" : "unknown" }, ...(place && { place }) };
 }
 
