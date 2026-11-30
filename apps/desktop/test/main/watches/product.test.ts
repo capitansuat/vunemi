@@ -464,6 +464,67 @@ describe("mainOffer: another variant than the address's", () => {
   });
 });
 
+describe("mainOffer: a variant known by its address alone", () => {
+  const T = "https://shop.example/tee";
+  const flat = (...v: [number, string][]) => ({ "@type": "Product", name: "Tee", url: T, offers: v.map(([n, url]) => offer(n, { url })) });
+  const bunch = (...v: [number, string][]) => ({ "@type": "ProductGroup", name: "Tee", url: T, hasVariant: v.map(([n, url]) => ({ "@type": "Product", offers: offer(n, { url }) })) });
+  const own = (...v: [number, string][]) => ({ "@type": "ProductGroup", name: "Tee", hasVariant: v.map(([n, url]) => ({ "@type": "Product", url, offers: offer(n) })) });
+
+  it.each([["/tee/red", "/tee/blue"], ["?variant=1", "/tee-2"], ["?color=red", "?variant=2"], ["", "?variant=2"], ["?variant=1", "?Variant=2"], ["#red", "#blue"], ["?variant=1", "?variant=2"], ["/red", "/blue#x"]])("%s, then only %s", (a, b) => {
+    const [red, blue] = [a, b].map((x) => (x.startsWith("/") ? `https://shop.example${x}` : `${T}${x}`)) as [string, string];
+    for (const [kind, of] of Object.entries({ flat, bunch, own })) {
+      const both = page([of([10, red], [20, blue])], { url: red });
+      const found = mainOffer(both);
+      // A fragment picks none: the user does.
+      const first = found && "variants" in found ? (found.variants.find((o) => o.url === red) as Offer) : (found as Offer);
+      expect(first, kind).toMatchObject({ price: 10, url: red, identity: { name: "Tee", at: red } });
+      expect("variants" in (found ?? {}), kind).toBe(a.startsWith("#"));
+      for (const url of [red, T, blue]) {
+        for (const home of [red, undefined]) {
+          const note = `${kind} ${url} ${home}`;
+          expect(mainOffer(page([of([20, blue])], { url }), first.identity, home), note).toBeNull();
+          expect(mainOffer(page([of([20, blue], [30, `${T}?z=3`])], { url }), first.identity, home), note).toBeNull();
+          expect(isOffer(mainOffer(page([of([11, red])], { url }), first.identity, home)).price, note).toBe(11);
+          expect(isOffer(mainOffer(page([of([20, blue], [12, red])], { url }), first.identity, home)).price, note).toBe(12);
+        }
+      }
+      expect(mainOffer(page([of([20, blue])], { url: "https://elsewhere.example/tee" }), first.identity, red), kind).toBeNull();
+    }
+  });
+
+  it("still not against a code, and not when two state the address", () => {
+    const id = { name: "Tee", at: `${T}?variant=1` };
+    const at = (...more: object[]) => page([{ "@type": "ProductGroup", name: "Tee", hasVariant: more.map((m, i) => ({ "@type": "Product", offers: offer(10 + i, { url: `${T}?variant=1` }), ...m })) }], { url: T });
+    expect(isOffer(mainOffer(at({}), id, T)).price).toBe(10);
+    expect(mainOffer(at({ gtin13: B }), { ...id, gtin: A }, T)).toBeNull();
+    expect(mainOffer(at({ sku: "S2" }), { ...id, sku: "S1" }, T)).toBeNull();
+    expect(mainOffer(at({}, {}), id, T)).toBeNull();
+    expect(mainOffer(at({ name: "Mug" }), id, T)).toBeNull();
+  });
+
+  it("is not set where a code, sku or name of its own tells it, or it is the only one", () => {
+    const kinds = (more: (i: number) => object) => page([{ "@type": "ProductGroup", name: "Tee", hasVariant: [1, 2].map((i) => ({ "@type": "Product", offers: offer(i, { url: `?variant=${i}` }), ...more(i) })) }], { url: `${T}?variant=1` });
+    for (const more of [(i: number) => ({ gtin13: GTINS[i] }), (i: number) => ({ sku: `S${i}` }), (i: number) => ({ name: `Tee ${i}` })]) expect(isOffer(mainOffer(kinds(more))).identity.at).toBeUndefined();
+    // What another one lacks, or shares, tells nothing once only that one is left.
+    for (const more of [(i: number) => (i === 1 ? { gtin13: A } : {}), () => ({ mpn: "M-1", brand: "N" }), (i: number) => ({ name: i === 1 ? "Tee" : "Tee 2" })]) expect(isOffer(mainOffer(kinds(more))).identity.at).toBe(`${T}?variant=1`);
+    expect(isOffer(mainOffer(page([flat([10, `${T}?variant=1`])], { url: T }))).identity.at).toBeUndefined();
+  });
+
+  it("another language, or a theme that states one variant for all, is not another variant", () => {
+    for (const key of ["lang", "locale", "currency", "country", "page"]) {
+      const p = page([flat([99, `${T}?${key}=tr`])], { url: `${T}?${key}=en` });
+      expect(isOffer(mainOffer(p)).price, key).toBe(99);
+      expect(isOffer(mainOffer(p, { name: "Tee" }, p.url)).price, key).toBe(99);
+    }
+    const theme = { ...flat([99, `${T}?variant=44`]), sku: "S1" };
+    const p = page([theme], { url: `${T}?variant=45` });
+    expect(isOffer(mainOffer(p, { name: "Tee", sku: "S1" }, p.url)).price).toBe(99);
+    expect(mainOffer(p, { name: "Tee", sku: "S1" })).toBeNull(); // whose sku it is was not said
+    expect(mainOffer(p, { name: "Tee" }, p.url)).toBeNull();
+    for (const key of ["variant", "Variant", "color", "attribute_pa_size", "sku"]) expect(mainOffer(page([flat([99, `${T}?${key}=1`])], { url: `${T}?${key}=2` })), key).toBeNull();
+  });
+});
+
 describe("mainOffer: one product stated twice", () => {
   const P = "https://shop.example/p/lamp";
   const lamp = (more: object = {}, offerMore: object = {}) => product("Lamp", 0, { offers: offer(99, offerMore), ...more });
@@ -493,6 +554,33 @@ describe("mainOffer: one product stated twice", () => {
     for (const other of [review({ sku: "L2" }), review({ name: "Other" }), review({ url: "https://shop.example/p/other-lamp" }), review({ gtin13: B })]) {
       expect(variantsOf(mainOffer(page([lamp({ sku: "L1", gtin13: A }), other], { url: P }))), JSON.stringify(other)).toHaveLength(2);
     }
+  });
+
+  it("the page's own product is not handed to one of the same name elsewhere", () => {
+    const bare = (more: object = {}) => ({ "@type": "Product", name: "Lamp", gtin13: A, ...more });
+    const mini = product("Lamp", 79, { url: `${P}-mini` });
+    const groupOf = { "@type": "ProductGroup", name: "Lamps", hasVariant: [{ "@type": "Product", name: "Lamp", sku: "a1", offers: offer(10) }, { "@type": "Product", name: "Lamp 2", sku: "a2", offers: offer(20) }] };
+    const pages: [string, unknown[]][] = [
+      ["elsewhere", [bare({ url: P }), mini]], ["no url", [bare(), mini]], ["mini's offer says it", [bare(), product("Lamp", 79, { offers: offer(79, { url: `${P}-mini` }) })]],
+      ["a group's variant", [bare(), groupOf]], ["a group's variant, at the page's address", [bare({ url: P }), groupOf]], ["another variant", [bare({ url: `${P}?variant=1` }), product("Lamp", 79, { url: `${P}?variant=2` })]],
+      ["only the last part", [bare({ url: P }), product("Lamp", 79, { url: "https://shop.example/mini/lamp" })]],
+    ];
+    for (const [name, ld] of pages) {
+      for (const all of [ld, [...ld].reverse()]) {
+        const found = [mainOffer(page(all, { url: P })), mainOffer(page(all, { url: P }), { name: "Lamp", gtin: A }, P)];
+        for (const f of found) if (f && !("variants" in f)) expect(f.identity.gtin === A ? f.price : null, name).toBeNull();
+        expect(offers(page(all, { url: P })).some((o) => o.identity.gtin === A && o.price !== null), name).toBe(false);
+        expect(found[1], name).toMatchObject({ price: null });
+      }
+    }
+    // Without a GTIN the last part of the path is enough (a collection, a language); with one, the same address is.
+    expect(isOffer(mainOffer(page([review({ url: "https://shop.example/en/p/lamp" }), lamp({ url: P })], { url: P }))).price).toBe(99);
+    expect(isOffer(mainOffer(page([bare({ url: P }), lamp({ url: P })], { url: P }), { name: "Lamp", gtin: A }, P)).price).toBe(99);
+    expect(isOffer(mainOffer(page([bare(), lamp()], { url: P }), { name: "Lamp", gtin: A }, P)).price).toBe(99);
+    // A review block does not stand beside variants either, unless it states a code they lack.
+    const tees = { "@type": "Product", name: "Lamp", url: P, offers: [offer(1, { url: `${P}?variant=1` }), offer(2, { url: `${P}?variant=2` })] };
+    expect(offers(page([tees, review()], { url: P }))).toHaveLength(2);
+    expect(offers(page([tees, review({ sku: "R-9" })], { url: P }))).toHaveLength(3);
   });
 
   it("two prices for one sku are no price, also where the address names one of them", () => {

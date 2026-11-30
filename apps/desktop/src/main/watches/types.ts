@@ -2,8 +2,11 @@
 
 import type { Schedule } from "../automations.js";
 
-/** What the watched product is, as far as a page said so; the codes settle sameness, the name only suggests it. */
-export interface Identity { name: string; gtin?: string; brand?: string; mpn?: string; sku?: string; currency?: string }
+/**
+ * What the watched product is, as far as a page said so; the codes settle sameness, the name only suggests it.
+ * `at`: the variant's own address, where nothing else tells it from its siblings; then only what states it is the product.
+ */
+export interface Identity { name: string; gtin?: string; brand?: string; mpn?: string; sku?: string; currency?: string; at?: string }
 
 export type PriceCondition = { when: "below" | "above"; target: number } | { when: "change" | "drop" | "back" };
 export type PageCondition = { when: "any" } | { when: "words"; words: string[] } | { when: "sentence"; sentence: string };
