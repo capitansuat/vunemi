@@ -1,6 +1,6 @@
 import type { AXNode } from "@vunemi/perception";
 import { describe, expect, it } from "vitest";
-import { detectChallenge } from "../src/challenge.js";
+import { detectChallenge, detectChallengeText } from "../src/challenge.js";
 
 const node = (name: string, role = "StaticText"): AXNode => ({
   nodeId: name,
@@ -67,5 +67,31 @@ describe("detectChallenge", () => {
     // A page still loading is not a bot check, and must not stop the agent.
     expect(detectChallenge("https://a.example/", [node("Ürünler", "RootWebArea")])).toBeNull();
     expect(detectChallenge("https://a.example/", [])).toBeNull();
+  });
+});
+
+describe("detectChallengeText", () => {
+  const long = "An ordinary sentence of an ordinary page. ".repeat(40);
+
+  it("knows the same addresses, whatever the page says", () => {
+    expect(detectChallengeText("https://www.google.com/sorry/index?continue=x", "", long)).toMatch(/Google/);
+    expect(detectChallengeText("https://shop.example/cdn-cgi/challenge-platform/h/b/orchestrate", "", long)).toMatch(/Cloudflare/);
+    expect(detectChallengeText("https://shop.example/sorry/", "Shop", long)).toBeNull();
+  });
+
+  it("knows what a wall says, on a page with little else", () => {
+    expect(detectChallengeText("https://a.example/", "A", "Verify you are human by completing the action below.")).toBe("human verification");
+    expect(detectChallengeText("https://a.example/", "A", "I\u2019m not a robot")).toBe("CAPTCHA");
+    expect(detectChallengeText("https://a.example/", "A", `I'm not a robot. ${long}`)).toBeNull();
+  });
+
+  it("trusts a wall's title only on a page with nearly nothing else, addresses not counted", () => {
+    for (const title of ["Access Denied", "Just a moment...", "Bir dakika lütfen...", "Attention Required! | Cloudflare"]) {
+      expect(detectChallengeText("https://a.example/", title, "Reference 18.0000")).toBe("bot protection");
+      expect(detectChallengeText("https://a.example/", title, long.slice(0, 399))).toBe("bot protection");
+      expect(detectChallengeText("https://a.example/", title, long.slice(0, 420))).toBeNull();
+      expect(detectChallengeText("https://a.example/", title, `No access to https://a.example/?${"x".repeat(600)}`)).toBe("bot protection");
+    }
+    expect(detectChallengeText("https://a.example/", "Ürünler", "")).toBeNull();
   });
 });

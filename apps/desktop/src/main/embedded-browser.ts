@@ -16,14 +16,14 @@
  */
 
 import { app, session, WebContentsView, type BrowserWindow, type LoadURLOptions, type PostBody, type Session, type WebContents } from "electron";
-import { lookup } from "node:dns/promises";
 import { randomUUID } from "node:crypto";
 import { existsSync, renameSync } from "node:fs";
 import { basename, join } from "node:path";
-import { requestGuard, trustableHost, trustWouldOpen, type BrowserBackend, type CdpSession, type PointerEvent, type TabInfo, type TrustedSites } from "@vunemi/browser";
+import { trustableHost, trustWouldOpen, type BrowserBackend, type CdpSession, type PointerEvent, type TabInfo, type TrustedSites } from "@vunemi/browser";
 import { CURSOR_WORLD_ID, cursorScript } from "./agent-cursor.js";
 import { consentDecline, consentReturn } from "./flights/search.js";
 import { DECLINE_TRIVAGO_COOKIES, trivagoPage } from "./travel.js";
+import { secureWebSession } from "./web-session.js";
 import type { EmbeddedState, PaneBounds } from "../shared/ipc.js";
 
 const PARTITION = "persist:vunemi-browser";
@@ -524,26 +524,7 @@ export class EmbeddedBrowser {
   private secureSession(ses: Session): void {
     if (this.ses === ses) return;
     this.ses = ses;
-    // Look like the Chrome this is, not "Electron"/"vunemi", which some sites
-    // block or serve a degraded page to.
-    ses.setUserAgent(app.userAgentFallback.replace(/\s(Electron|vunemi|@vunemi\/desktop)\/\S+/gi, ""));
-    ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-    ses.setPermissionCheckHandler(() => false);
-    // Every request, not only the address the agent opened: a page redirects,
-    // opens a window, frames or fetches 127.0.0.1 or the user's router itself.
-    // A page's own requests are judged by the page it is on, so a public page
-    // can't reach into a trusted intranet site behind the user's back.
-    const guard = requestGuard(async (host) => (await lookup(host, { all: true })).map((a) => a.address), undefined, this.trusted);
-    ses.webRequest.onBeforeRequest((details, callback) => {
-      const page = details.resourceType === "mainFrame" ? undefined : details.webContents?.getURL() || details.referrer;
-      guard(details.url, page).then(
-        (refused) => {
-          if (refused && details.resourceType === "mainFrame") this.refused(details.webContentsId, details.url, refused);
-          callback({ cancel: refused !== null });
-        },
-        () => callback({ cancel: true }),
-      );
-    });
+    secureWebSession(ses, { trusted: this.trusted, refused: (details, reason) => this.refused(details.webContentsId, details.url, reason) });
     ses.on("will-download", (e, item) => {
       if (this.downloads >= MAX_DOWNLOADS) return e.preventDefault();
       const total = item.getTotalBytes();

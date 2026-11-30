@@ -58,3 +58,17 @@ export function detectChallenge(url: string, nodes: readonly AXNode[]): string |
   if (named <= EMPTY_ENOUGH && TITLE_SIGNS.test(title)) return "bot protection";
   return null;
 }
+
+/** Text a wall may hold (characters); more than that is a page that happens to use the words. */
+const WALL_TEXT = 1_500;
+/** Under this much text, a wall's title is enough. */
+const WALL_TITLE = 400;
+
+/** The same signs in a page's address, title and visible text, for a page read without its accessibility tree. */
+export function detectChallengeText(url: string, title: string, text: string): string | null {
+  for (const [re, what] of URL_SIGNS) if (re.test(url)) return what;
+  // A wall repeats the address it refused, however long that is.
+  const own = text.replace(/https?:\/\/\S+/gi, "").replace(/\u2019/g, "'").replace(/\s+/g, " ").trim();
+  if (own.length < WALL_TEXT) for (const [re, what] of TEXT_SIGNS) if (re.test(own)) return what;
+  return own.length < WALL_TITLE && TITLE_SIGNS.test(title) ? "bot protection" : null;
+}
