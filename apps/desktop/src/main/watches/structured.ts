@@ -141,10 +141,11 @@ class Graph {
   spend(n: number): void { if ((this.work -= n) < 0) throw new TooMuch(); }
 }
 
-function parseBlock(block: string): unknown {
+/** A block of JSON-LD, also wrapped in a comment or HTML-escaped; undefined where it is broken. `each`: as JSON.parse's reviver. */
+export function parseBlock(block: string, each?: (key: string, x: unknown) => unknown): unknown {
   const bare = block.replace(/^\s*(?:\/\/\s*)?(?:<!--|<!\[CDATA\[)/, "").replace(/(?:\/\/\s*)?(?:-->|\]\]>)\s*$/, "");
   for (const s of [bare, unescape(bare)]) {
-    try { return JSON.parse(s); } catch { /* broken: as if it were not there */ }
+    try { return JSON.parse(s, each); } catch { /* broken: as if it were not there */ }
   }
   return undefined;
 }
@@ -227,7 +228,7 @@ export interface Read {
 // "299", "1299.00", "299.0000"; three decimals are left to parsePrice ("1.299").
 const PLAIN = /^(?:0|[1-9]\d{0,8})(?:\.(?:\d{1,2}|\d{2}0{2,8}))?$/;
 
-function currencyOf(x: unknown): string | undefined {
+export function currencyOf(x: unknown): string | undefined {
   const s = text(x, 8);
   if (s === undefined) return undefined;
   const p = parsePrice(`1 ${s}`); // "TL", "£"
@@ -288,7 +289,7 @@ const nameOf = (g: Graph, n: Node) => g.keep("name", n, () => text(n["name"], MA
 
 // A price per unit or instalment, for a quantity or for members, or an old price: beside the price, not the price.
 const ASIDE_KEYS = ["referenceQuantity", "unitCode", "unitText", "billingDuration", "billingIncrement", "numberOfPayments", "eligibleQuantity", "validForMemberTier"];
-function specKind(s: Node): "plain" | "aside" | "unclear" {
+export function specKind(s: Node): "plain" | "aside" | "unclear" {
   const component = word(one(s["priceComponentType"]));
   const types = list(s["priceType"]).map(word);
   if (ASIDE_KEYS.some((k) => s[k] !== undefined && s[k] !== null) || /install?ment|subscription|downpayment/.test(component)) return "aside";
