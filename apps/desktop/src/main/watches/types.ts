@@ -1,6 +1,7 @@
 /** What a watch is and what is kept about it. The text and numbers here come from pages, so none of it is trusted as an instruction. */
 
 import type { Schedule } from "../automations.js";
+import type { Offer } from "./structured.js";
 
 /**
  * What the watched product is, as far as a page said so; the codes settle sameness, the name only suggests it.
@@ -25,6 +26,9 @@ export interface PriceReading { price: number | null; currency: string; stock: "
 /** Another seller's page for the same product, waiting for the user's answer. */
 export interface Candidate { url: string; name: string; price: number; currency: string; why: "used" | "unstated" | "name" | "cheap" | "codes" | "recent"; differs?: string }
 
+/** What a look at other sellers came to. */
+export type Found = { switch: Offer & { url: string } } | { candidate: Candidate } | { report: Offer & { url: string } } | { none: true };
+
 export interface WatchEvent { at: number; kind: "report" | "switch" | "candidate" | "unreadable" | "undo"; text: string; was?: string; now?: string; url: string }
 
 export interface Watch {
@@ -32,7 +36,16 @@ export interface Watch {
   identity?: Identity; place?: string; last?: PriceReading; lastReported?: PriceReading; met?: boolean;
   /** The last price accepted, kept through readings without one. */
   known?: { price: number; currency: string };
+  /** `lines`: a text's lines that count; of a list, the titles last seen, for asking whether it is still the same one. */
   seen?: string[]; lines?: string[]; noise?: string[]; failures: number; unreadable?: string; toldUnreadable?: boolean; doubtful?: string;
+  /** Why it waits though it is on: its connection was switched off. In the user's words, kept up to date by the tick. */
+  paused?: string;
+  /** What the model said of the text of `rung2Hash`, for that text read again: the price (or out, or gone), or that the list is the same. */
+  rung2Read?: PriceReading; rung2Same?: boolean;
+  /** Prices told as not checked, "349 GBP": each once. */
+  toldDoubts?: string[];
+  /** How often a list's new items could not be judged by the model. */
+  sentenceTries?: number;
   outStreak: number; rung2At?: number; rung2Hash?: string; rung3At?: number; switchedAt?: number; sentenceCalls?: { day: string; n: number };
   sources: { url: string; seller: string; identity: Identity; last?: PriceReading; checkedAt?: number }[]; refused: string[]; candidate?: Candidate; events: WatchEvent[];
 }

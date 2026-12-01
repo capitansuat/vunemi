@@ -1,0 +1,190 @@
+/**
+ * The watches at work: the tick starts at most one check, one at a time, and
+ * a check says only what the condition asks for.
+ *
+ * A slot is written down before its check, as with scheduled tasks, so nothing
+ * is checked twice for it; a check that comes to nothing (the network away,
+ * Vunemi locked meanwhile) gives it back. What a check finds is written to the
+ * stored watch only while that is still the same, and told only once written.
+ * Nothing here has a timer of its own: the tick drives it.
+ */
+
+import { t } from "@vunemi/i18n";
+import { CATCH_UP_MS, latestSlot, type Schedule } from "../automations.js";
+import { Check, report, rung2Due, RUNG2_MS, sentenceLeft, type CheckOptions, type WatchDeps } from "./check.js";
+import { checkList, checkMailWatch, checkText } from "./check-page.js";
+import { checkPrice } from "./check-price.js";
+import { firstReading, type FirstReading } from "./first.js";
+import { unreadText } from "./say.js";
+import type { Watch, WatchSpec } from "./types.js";
+
+export type { WatchDeps } from "./check.js";
+export type { FirstReading } from "./first.js";
+
+/** After waking, the network needs a moment. */
+const AFTER_WAKE_MS = 60_000;
+/** How long a watch whose check came to nothing is left alone. */
+const REST_MS = 5 * 60_000;
+
+export class WatchService {
+  private running: { check?: Check; done: Promise<void> } | null = null;
+  /** First readings waiting for the check that runs; they come before the next one. */
+  private waiting = 0;
+  private wokeAt: number | undefined;
+  /** In memory only: a restart may look once more. */
+  private readonly resting = new Map<string, number>();
+  private readonly lookedAt = new Map<string, number>();
+
+  constructor(private readonly d: WatchDeps) {}
+
+  get busy(): boolean { return this.running !== null; }
+
+  /** Called every half minute: ends a check that may no longer run, and starts at most one that is due. */
+  tick(): void {
+    try {
+      const { check } = this.running ?? {};
+      if (check && !check.watch()) check.abort();
+      const watches = this.d.store.list().filter((w) => w.enabled && w.schedule.kind !== "once");
+      const open = watches.filter((w) => this.open(w));
+      if (this.running || this.waiting > 0 || this.d.locked() || !this.d.online() || this.settling()) return;
+      const due = this.due(open);
+      if (due) void this.start(due.w, { slot: due.slot });
+      else {
+        const doubtful = this.doubtful(open);
+        if (doubtful) void this.start(doubtful, { look: true });
+      }
+    } catch (error) {
+      report(error);
+    }
+  }
+
+  /** The computer woke: what was running slept through it, and the network may not be back. */
+  woke(): void {
+    this.wokeAt = this.d.now();
+    this.stop();
+  }
+
+  /** Ends the running check, which then counts for nothing: on quit, or where everything is forgotten. */
+  stop(): void { this.running?.check?.abort(); }
+
+  /** "Run now": out of schedule, and no slot is spent. False where it can't be done now. */
+  async checkNow(id: string): Promise<boolean> {
+    const w = this.d.store.get(id);
+    if (!w || this.running || this.waiting > 0 || this.d.locked() || !this.d.online() || this.d.allowed(w.spec.kind) !== null) return false;
+    await this.start(w, {});
+    return true;
+  }
+
+  /** Reads what is to be watched, before the user is asked; with a schedule, whether a watch can have it. */
+  async first(spec: WatchSpec, signal: AbortSignal, schedule?: Schedule): Promise<FirstReading> {
+    const refused = this.d.allowed(spec.kind) ?? (schedule?.kind === "once" ? t("watches.refuse.once") : null);
+    if (refused !== null) return { ok: false, reason: refused };
+    const aborted = new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+    this.waiting++;
+    try {
+      while (this.running && !signal.aborted) await Promise.race([this.running.done, aborted]);
+    } finally {
+      this.waiting--;
+    }
+    if (signal.aborted) return { ok: false, reason: unreadText("load") };
+    let ended = (): void => {};
+    this.running = { done: new Promise((resolve) => { ended = resolve; }) };
+    try {
+      return await firstReading(this.d, spec, signal);
+    } catch (error) {
+      report(error);
+      return { ok: false, reason: unreadText("failed") };
+    } finally {
+      this.running = null;
+      ended();
+    }
+  }
+
+  private settling(): boolean {
+    const since = this.wokeAt === undefined ? -1 : this.d.now() - this.wokeAt;
+    return since >= 0 && since < AFTER_WAKE_MS;
+  }
+
+  /** Whether it may be read now; why not is kept for its row. */
+  private open(w: Watch): boolean {
+    const why = this.d.allowed(w.spec.kind);
+    if ((w.paused ?? null) !== why) this.d.store.change(w.id, (s) => { if (why === null) delete s.paused; else s.paused = why; });
+    return why === null;
+  }
+
+  /** The watch that has been due longest. A slot noticed too late is spent without a check. */
+  private due(open: Watch[]): { w: Watch; slot: number } | null {
+    const now = this.d.now();
+    let longest: { w: Watch; slot: number } | null = null;
+    for (const w of open) {
+      const slot = latestSlot(w.schedule, w.lastSlot ?? w.createdAt, now);
+      if (slot === null) continue;
+      if (now - slot > CATCH_UP_MS) this.d.store.change(w.id, (s) => { s.lastSlot = slot; });
+      else if ((this.resting.get(w.id) ?? 0) <= now && (!longest || slot < longest.slot)) longest = { w, slot };
+    }
+    return longest;
+  }
+
+  /** A watch whose doubt the model could settle now; its page is read again for that at most once in six hours. */
+  private doubtful(open: Watch[]): Watch | null {
+    if (!open.some((w) => w.doubtful) || !this.d.idle() || this.d.lowBattery()) return null;
+    const now = this.d.now();
+    return open.find((w) => {
+      if (!w.doubtful || now - (this.lookedAt.get(w.id) ?? -Infinity) < RUNG2_MS) return false;
+      return w.doubtful === "sentence" ? sentenceLeft(w, now) : rung2Due(w, now);
+    }) ?? null;
+  }
+
+  /** Never rejects. */
+  private start(w: Watch, how: { slot?: number; look?: boolean }): Promise<void> {
+    const options: CheckOptions = { look: how.look === true, settling: () => this.settling() };
+    const check = new Check(this.d, w, options);
+    const { slot } = how;
+    if (slot !== undefined) this.d.store.change(w.id, (s) => { s.lastSlot = slot; });
+    let ended = (): void => {};
+    const done = new Promise<void>((resolve) => { ended = resolve; });
+    this.running = { check, done };
+    const run = async (): Promise<void> => {
+      try {
+        await (how.look ? this.look(check) : this.check(check));
+      } catch (error) {
+        report(error);
+        try { check.fail("failed"); } catch (again) { report(again); }
+      }
+      try { if (slot !== undefined && !check.wrote) this.giveBack(w, slot); } catch (error) { report(error); }
+      this.running = null;
+      ended();
+    };
+    void run();
+    return done;
+  }
+
+  private async check(check: Check): Promise<void> {
+    const w = check.watch();
+    if (!w) return;
+    if (w.spec.kind === "mail") return checkMailWatch(check);
+    const r = await this.d.reader.read(w.spec.url, check.signal);
+    if (!check.watch()) return;
+    if (w.spec.kind === "price") return checkPrice(check, r);
+    if ("unread" in r) return check.unread(r.unread);
+    return w.spec.kind === "list" ? checkList(check, r.page) : checkText(check, r.page);
+  }
+
+  /** Reads a doubtful watch again, if there is a model to ask. */
+  private async look(check: Check): Promise<void> {
+    if ((await check.model()) === null) return;
+    this.lookedAt.set(check.id, this.d.now());
+    return this.check(check);
+  }
+
+  /** A check that came to nothing is not one; the watch is due again, a little later. */
+  private giveBack(w: Watch, slot: number): void {
+    this.resting.set(w.id, this.d.now() + REST_MS);
+    const now = this.d.store.get(w.id);
+    if (!now?.enabled || now.lastSlot !== slot) return;
+    this.d.store.change(w.id, (s) => {
+      if (w.lastSlot === undefined) delete s.lastSlot;
+      else s.lastSlot = w.lastSlot;
+    });
+  }
+}

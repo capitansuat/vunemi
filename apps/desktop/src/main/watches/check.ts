@@ -1,0 +1,164 @@
+// One check of one watch: what it may write, when it counts for nothing, and the one event it may tell.
+
+import { createHash } from "node:crypto";
+import type { ChatModel } from "@vunemi/agent-core";
+import { t } from "@vunemi/i18n";
+import type { MailAccount } from "@vunemi/mail";
+import type { PageReader } from "./reader.js";
+import { addressOf, unreadText } from "./say.js";
+import type { WatchStore } from "./store.js";
+import type { Found, Watch, WatchEvent, WatchSpec } from "./types.js";
+
+export interface WatchDeps {
+  store: WatchStore;
+  reader: Pick<PageReader, "read">;
+  mail(id: string): MailAccount | undefined;
+  /** The model scheduled tasks use; null when none is chosen. Getting it must start nothing: only asking it does. */
+  model(): Promise<ChatModel | null>;
+  /** No task, queue, recording or summary. */
+  idle(): boolean;
+  /** On battery, below 20%. */
+  lowBattery(): boolean;
+  locked(): boolean;
+  online(): boolean;
+  /** Why this kind can't be read now (its connection is off), in the user's words; null when it can. */
+  allowed(kind: WatchSpec["kind"]): string | null;
+  notify(w: Watch, e: WatchEvent): void;
+  log(w: Watch, e: WatchEvent): void;
+  now(): number;
+  sellers?: (w: Watch, signal: AbortSignal) => Promise<Found>;
+  /** Waits this long, or until the signal; for tests. */
+  wait?: (ms: number, signal: AbortSignal) => Promise<void>;
+}
+
+const HOUR = 3_600_000;
+/** The model looks at one watch's page at most once in this time. */
+export const RUNG2_MS = 6 * HOUR;
+const FAILURES = 3;
+const SENTENCES = 4; // calls a day
+
+export const hashOf = (text: string): string => createHash("sha256").update(text).digest("hex");
+
+function localDay(at: number): string {
+  const d = new Date(at);
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+/** Whether the day's calls for the watch's sentence leave one more. */
+export const sentenceLeft = (w: Watch, now: number): boolean => w.sentenceCalls?.day !== localDay(now) || w.sentenceCalls.n < SENTENCES;
+export const rung2Due = (w: Watch, now: number): boolean => w.rung2At === undefined || now - w.rung2At >= RUNG2_MS;
+
+export interface CheckOptions {
+  /** A second look at what is doubtful, out of schedule: a page that can't be read is not counted. */
+  look: boolean;
+  /** Whether the computer woke so recently that a page that can't be read says nothing. */
+  settling(): boolean;
+}
+
+export class Check {
+  readonly id: string;
+  private readonly stop = new AbortController();
+  private readonly spec: string;
+  private readonly wasOn: boolean;
+  private written = false;
+
+  constructor(readonly d: WatchDeps, w: Watch, private readonly options: CheckOptions) {
+    this.id = w.id;
+    this.spec = JSON.stringify(w.spec);
+    this.wasOn = w.enabled;
+  }
+
+  get signal(): AbortSignal { return this.stop.signal; }
+  abort(): void { this.stop.abort(); }
+  /** Whether it came to anything; one that did not counts as none. */
+  get wrote(): boolean { return this.written; }
+  get now(): number { return this.d.now(); }
+
+  /**
+   * The watch as it is stored now, while it is still what is being checked: there, not paused meanwhile, of the same
+   * source, and Vunemi may still read it. Null: whatever the check found is nobody's.
+   */
+  watch(): Watch | null {
+    if (this.signal.aborted || this.d.locked()) return null;
+    const w = this.d.store.get(this.id);
+    if (!w || (this.wasOn && !w.enabled) || JSON.stringify(w.spec) !== this.spec || this.d.allowed(w.spec.kind) !== null) return null;
+    return w;
+  }
+
+  /** Writes what the check found to the stored watch and tells the event, if it is still its watch. */
+  write(edit: (w: Watch) => void, event?: WatchEvent): boolean {
+    if (!this.watch()) return false;
+    const done = this.d.store.change(this.id, (w) => {
+      edit(w);
+      w.lastCheckAt = this.now;
+      if (event) w.events.push(event);
+    });
+    if (!done) return false;
+    this.written = true;
+    const w = event && this.d.store.get(this.id);
+    if (event && w) for (const tell of [this.d.notify, this.d.log]) {
+      try { tell.call(this.d, w, event); } catch (error) { report(error); }
+    }
+    return true;
+  }
+
+  /** A good reading, with what else it found. */
+  good(edit?: (w: Watch) => void, event?: WatchEvent): boolean {
+    return this.write((w) => {
+      w.failures = 0;
+      delete w.unreadable;
+      delete w.toldUnreadable;
+      delete w.doubtful;
+      edit?.(w);
+    }, event);
+  }
+
+  /** Read, but to be judged by the model, which has to wait. */
+  defer(why: string, edit?: (w: Watch) => void, event?: WatchEvent): boolean {
+    return this.write((w) => { w.doubtful = why; edit?.(w); }, event);
+  }
+
+  /** Whether what could not be read now counts for nothing: the network is away, or only coming back. */
+  blind(): boolean { return !this.d.online() || this.options.settling(); }
+
+  /** The source could not be read. */
+  unread(reason: string): void {
+    if (this.options.look || this.blind() || reason === "offline" || reason === "closed") return;
+    this.fail(reason);
+  }
+
+  /** One unreadable check; the third in a row is told, once until it reads again. */
+  fail(reason: string, edit?: (w: Watch) => void): void {
+    const w = this.watch();
+    if (!w) return;
+    const tell = w.failures + 1 >= FAILURES && !w.toldUnreadable;
+    this.write((s) => {
+      s.failures += 1;
+      s.unreadable = reason;
+      if (tell) s.toldUnreadable = true;
+      edit?.(s);
+    }, tell ? this.unreadable(w, reason) : undefined);
+  }
+
+  unreadable(w: Watch, reason: string): WatchEvent {
+    return { at: this.now, kind: "unreadable", text: t("watches.event.unreadable", { reason: unreadText(reason) }), url: addressOf(w) };
+  }
+
+  /** The model, or null where none is chosen. */
+  async model(): Promise<ChatModel | null> {
+    try { return await this.d.model(); } catch (error) { report(error); return null; }
+  }
+
+  /** Whether the model may be started now. */
+  free(): boolean { return this.d.idle() && !this.d.lowBattery(); }
+
+  /** Counts one call for the watch's sentence, before it is made. */
+  spendSentence(): boolean {
+    const day = localDay(this.now);
+    return this.write((w) => { w.sentenceCalls = { day, n: (w.sentenceCalls?.day === day ? w.sentenceCalls.n : 0) + 1 }; });
+  }
+}
+
+export function report(error: unknown): void {
+  console.error("[vunemi] watches:", error instanceof Error ? error.message : String(error));
+}
