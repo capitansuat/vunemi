@@ -263,7 +263,17 @@ describe("placeOf", () => {
     expect(at("# Lumo Desk Lamp\n£5\nBuy", "£5", { ...lamp, brand: "Lumo" })).toBe("Lumo Desk Lamp\n#!\nBuy");
     expect(at("Head\n| Desk Lamp | £5 |\nFoot", "£5")).toBe("Head\nDesk Lamp #!\nFoot");
     for (const name of ["Desk Lamp Pro", "Shade for Desk Lamp", "Desk Lamp, Pro", "Desk Lamp+", "Desk Lamps"]) expect(at(`Top\n${name}\n£5\nBuy`, "£5"), name).toBeNull();
-    expect(at("# Desk Lamp Pro\n£5\nBuy", "£5")).toBeNull();
+    expect(at("# Shop\n# Desk Lamp Pro\n£5\nBuy", "£5")).toBeNull();
+  });
+  it("from the page's first main heading, where it holds the name or its words are the name's", () => {
+    expect(at("# Lumo Desk Lamp, oak\n£5\nBuy", "£5", { name: "Lumo Desk Lamp" })).toBe("Lumo Desk Lamp, oak\n#!\nBuy");
+    expect(at("# Desk Lamp\n£5\nBuy", "£5", { name: "Lumo Desk Lamp 40W" })).toBe("Desk Lamp\n#!\nBuy");
+    expect(at("£5\n# Lumo Desk Lamp, oak\nBuy", "£5")).toBe("\n#!\nLumo Desk Lamp, oak");
+    expect(at("# Floor Lamp\n£5\nBuy", "£5")).toBeNull();
+    expect(at("## Lumo Desk Lamp, oak\n£5\nBuy", "£5")).toBeNull();
+    // The whole name, and a code, before a heading of some of its words.
+    expect(at("# Lumo\nHome\nLumo Desk Lamp\n£5\nBuy", "£5", { name: "Lumo Desk Lamp" })).toBe("Home\nLumo Desk Lamp\n#!\nBuy");
+    expect(at(`# Lumo\nHome\nEAN: ${A}\n£5\nBuy`, "£5", { name: "Lumo Desk Lamp", gtin: A })).toBe(`Home\nEAN: ${A}\n#!\nBuy`);
   });
   it("is none without a price there, or a name in reach", () => {
     for (const x of [0, 8, -1, 99, Number.NaN]) expect(placeOf("Desk Lamp\nOnly 3 left\nnow", x, lamp)).toBeNull();
@@ -390,8 +400,24 @@ describe("the saved place", () => {
     expect(reading(read(was.replace("549,00", "529,90").replace("23", "41"), { identity: id, last: last(549, "TRY"), place: p }, { title: "Masa Lambası" })).price).toBe(529.9);
   });
 
+  it("a heading that says more than the name, or less", () => {
+    const id = { name: "Lumo Desk Lamp", currency: "GBP" };
+    const was = "# Lumo Desk Lamp, oak\nFree delivery\n£549\nAdd to basket";
+    const p = saved(was, { name: id.name, gtin: undefined });
+    const title = "Lumo Desk Lamp | Shop";
+    expect(reading(read(was.replace("549", "529"), { identity: id, ...p }, { title })).price).toBe(529);
+    for (const h of ["# Lumo Desk Lamp, pine", "# Lumo Desk Lamp", "Lumo Desk Lamp, oak", "## Lumo Desk Lamp, oak"]) {
+      expect(read(was.replace("# Lumo Desk Lamp, oak", h).replace("549", "529"), { identity: id, ...p }, { title }), h).toEqual(none);
+    }
+    // Less than the name is any of the brand's: only under the product's own title.
+    const brand = "# Lumo\nFree delivery\n£549\nAdd to basket";
+    const q = saved(brand, { name: id.name, gtin: undefined });
+    expect(reading(read(brand.replace("549", "529"), { identity: id, ...q }, { title })).price).toBe(529);
+    expect(read(`${brand.replace("549", "529")}\nRelated: Lumo Desk Lamp`, { identity: id, ...q }, { title: "Lumo Floor Lamp | Shop" })).toEqual(none);
+  });
+
   it("what only looks like a count may not", () => {
-    for (const [a, b] of [["Pack of 10 notes", "Pack of 20 notes"], ["Galaxy Note 4", "Galaxy Note 5"], ["Size 8/10", "Size 4/10"], ["Rating 40 cm", "Rating 60 cm"], ["Rated 4 kg", "Rated 6 kg"]] as const) {
+    for (const [a, b] of [["Pack of 10 notes", "Pack of 20 notes"], ["Pack (2)", "Pack (4)"], ["Pack (2) with 9 reviews", "Pack (4) with 9 reviews"], ["Size 4/5", "Size 3/5"], ["Size 4/5, see 9 reviews", "Size 3/5, see 9 reviews"], ["4/5 3/5", "4/5 2/5"], ["Galaxy Note 4", "Galaxy Note 5"], ["Size 8/10", "Size 4/10"], ["Rating 40 cm", "Rating 60 cm"], ["Rated 4 kg", "Rated 6 kg"]] as const) {
       expect(read(`# Desk Lamp\n${b}\n£529\nBuy`, saved(`# Desk Lamp\n${a}\n£549\nBuy`)), a).toEqual(none);
     }
     expect(read("# Desk Lamp £529 (40)\nBuy", saved("# Desk Lamp £549 (20)\nBuy"))).toEqual(none); // on the name's own line
@@ -407,6 +433,9 @@ describe("the saved place", () => {
     const was = "# Desk Lamp\n4.5 (1,203 reviews)\n4.5/5\n(88)\nRated 4.5 out of 5\n£549\nAdd to basket";
     const now = "# Desk Lamp\n4.5 (1,204 reviews)\n4.6/5\n(91)\nRated 4.6 out of 5\n£529\nAdd to basket";
     expect(reading(read(now, saved(was))).price).toBe(529);
+    for (const [a, b] of [["Reviews (12)", "Reviews (13)"], ["4.5 stars (1,203)", "4.6 stars (1,204)"], ["★★★★ (12)", "★★★★ (13)"], ["(12) reviews", "(13) reviews"], ["Rated 4/5", "Rated 5/5"], ["★ 4.5/5", "★ 4.6/5"], ["4.5/5 stars", "4.6/5 stars"]] as const) {
+      expect(reading(read(`# Desk Lamp\n${b}\n£529\nBuy`, saved(`# Desk Lamp\n${a}\n£549\nBuy`))).price, a).toBe(529);
+    }
     expect(reading(read("# Desk Lamp\nReviews: 12\n£529\nBuy", saved("# Desk Lamp\nReviews: 9\n£549\nBuy"))).price).toBe(529);
     expect(read("# Desk Lamp\nReviewed 4 reviews 60 cm\n£529\nBuy", saved("# Desk Lamp\nReviewed 4 reviews 40 cm\n£549\nBuy"))).toEqual(none);
   });
@@ -500,16 +529,44 @@ describe("ordinary shops", () => {
     expect(name("Shirt 100% cotton")).toBe("Shirt 100% cotton");
   });
 
-  it("the page's first main heading, where the title holds its words", () => {
+  it("a name is the cleaned title, never only the heading", () => {
     const name = (title: string, markdown: string) => identity(readPrice(page([], { title, markdown, meta: tag("549") }), { home })).name;
-    expect(name("Buy Desk Lamp Online", "# Desk Lamp\n£549")).toBe("Desk Lamp");
-    expect(name("Lamp, Desk | Shop", "Home\n## Offers\n# **Desk Lamp**\n# Lamp")).toBe("Desk Lamp");
-    expect(name("Desk Lamp | Shop", "# Welcome to the sale")).toBe("Desk Lamp");
-    expect(name("Desk Lamp | Shop", "# Shop\n# Desk Lamp")).toBe("Desk Lamp");
-    expect(name("Desk Lamp | Shop", "# Shop")).toBe("Desk Lamp");
-    expect(name("Desk Lamp | Shop", "# Desk Lamp Pro")).toBe("Desk Lamp");
-    expect(name("Desk Lamp | Brightly Home", "# Brightly Home\n£549")).toBe("Desk Lamp Brightly Home"); // a shop's name on all its pages is no product's
-    expect(name("Shop | Desk Lamp", "# Desk Lamp")).toBe("Desk Lamp");
+    expect(name("Lumo Desk Lamp", "# Lumo\n£549")).toBe("Lumo Desk Lamp");
+    expect(name("Desk Lamp | Lamps | Shop", "# Lamps")).toBe("Desk Lamp Lamps");
+    expect(name("Desk Lamp - Pack of 2", "# Desk Lamp")).toBe("Desk Lamp Pack of 2");
+    expect(name("Desk Lamp (12 reviews) | Shop", "")).toBe("Desk Lamp");
+    expect(name("Desk Lamp (4.5 stars, 1,203 ratings)", "")).toBe("Desk Lamp");
+    for (const kept of ["Desk Lamp (2)", "Desk Lamp (Pack of 2)", "Desk Lamp (2 notes)"]) expect(name(kept, "")).toBe(kept);
+  });
+
+  it.each([
+    ["a brand as the heading", "Lumo Desk Lamp", "# Lumo", "Lumo Floor Lamp", "# Lumo"],
+    ["a category as the heading", "Desk Lamp | Lamps | Shop", "# Lamps", "Floor Lamp | Lamps", "# Lamps"],
+    ["another model", "Desk Lamp Pro 40W", "# Desk Lamp", "Desk Lamp Max 60W", "# Desk Lamp"],
+    ["another pack", "Desk Lamp - Pack of 2", "# Desk Lamp", "Desk Lamp - Pack of 4", "# Desk Lamp"],
+    ["a logo as the heading", "Lumo Store | Desk Lamp", "# Lumo Store", "Lumo Store | Floor Lamp", "# Lumo Store"],
+  ])("a tag of another product is not read: %s", (_what, title, h1, then, h1Then) => {
+    const md = (h: string) => `${h}\nFree delivery\n£549\nAdd to basket\nMore\nAnd more`;
+    const first = readPrice(page([], { title, markdown: md(h1), meta: tag("549") }), { home });
+    const w = { home, identity: identity(first), last: reading(first), place: placeOf(md(h1), md(h1).indexOf("£549"), identity(first)) ?? undefined };
+    expect(reading(readPrice(page([], { title, markdown: md(h1).replace("549", "529"), meta: tag("529") }), w)).price).toBe(529);
+    for (const price of ["499", "649"]) for (const url of [home, "https://shop.example/p/other"]) {
+      const markdown = `${md(h1Then).replace("549", price)}\nRelated: ${identity(first).name}`;
+      expect(readPrice(page([], { url, title: then, markdown, meta: tag(price) }), w), `${price} ${url}`).toEqual({ doubt: "identity" });
+      // Nor by its place, when the tag is gone.
+      expect(readPrice(page([], { url, title: then, markdown }), w), `${price} ${url}`).toEqual({ doubt: "none" });
+    }
+  });
+
+  it("a title that is only the shop's is of any product: not at another address", () => {
+    const w = { home, identity: { name: "Lumo Store", currency: "GBP" }, last: last(549) };
+    expect(reading(readPrice(page([], { title: "Lumo Store", meta: tag("539") }), w)).price).toBe(539);
+    for (const more of [{ meta: tag("499") }, { micro: [tag("499")] }]) expect(readPrice(page([], { url: "https://shop.example/p/floor", title: "Lumo Store", ...more }), w)).toEqual({ doubt: "identity" });
+    expect(readPrice(page([], { title: "Lumo Store", meta: tag("539") }), { ...w, home: undefined })).toEqual({ doubt: "identity" });
+    // Its code says so anywhere.
+    const coded = { ...w, identity: { ...w.identity, gtin: A } };
+    expect(reading(readPrice(page([], { url: "https://shop.example/p/floor", title: "Lumo Store", micro: [{ ...tag("539"), gtin: A }] }), coded)).price).toBe(539);
+    expect(reading(readPrice(page([], { url: "https://shop.example/p/floor", title: "Lumo Store", meta: tag("539"), whole: `EAN: ${A}` }), coded)).price).toBe(539);
   });
 
   it("only a tag left, with the name intact", () => {
@@ -517,7 +574,8 @@ describe("ordinary shops", () => {
     const whole = "# Desk Lamp\n£539\nAdd to basket";
     const on = (title: string, text = whole, more: Partial<PageData> = {}, over: object = {}) => readPrice(page([], { meta: tag("539"), whole: text, title, ...more }), { ...w, ...over });
     for (const title of ["Desk Lamp | Shop", "DESK LAMP", "Desk Lamp £539 -20% off", "Desk Lamp – Shop"]) expect(reading(on(title)).price, title).toBe(539);
-    expect(reading(on("Buy Desk Lamp Online", whole, { markdown: `# Desk Lamp\n${"Oak\n".repeat(5)}£539` }, { place: undefined })).price).toBe(539);
+    expect(reading(on("Desk Lamp (13 reviews) | Shop", whole)).price).toBe(539);
+    expect(on("Desk Lamp | Shop", whole, { url: "https://shop.example/p/lamp-2" })).toEqual({ doubt: "identity" });
     expect(reading(on("Great lamps", `${whole}\nEAN: ${A}`)).price).toBe(539);
     // Its name is only somewhere on the page, or part of another: at its own address too.
     const related = `${whole}\nRelated: Desk Lamp`;

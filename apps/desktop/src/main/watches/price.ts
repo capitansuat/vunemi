@@ -5,7 +5,7 @@ import { foldName, gtinKey, labelledCode, mpnKey, sameGtin, sameName, sameSku, s
 import { findPrices, parsePrice, type Price } from "./money.js";
 import { mainOffer, offers } from "./product.js";
 import { mainText } from "./reading.js";
-import { currencyOf, parseBlock, readPage, specKind, type Offer, type PageData } from "./structured.js";
+import { currencyOf, pageKey, parseBlock, readPage, specKind, type Offer, type PageData } from "./structured.js";
 import type { Identity, PriceReading, Watch } from "./types.js";
 
 export type Doubt = "none" | "identity" | "currency" | "move" | "two";
@@ -35,7 +35,8 @@ export function readPrice(original: PageData, w: Pick<Watch, "identity" | "place
   const all = offers(page);
   const { reads, nested } = readPage(page);
   const main = mainOffer(page, w.identity, w.home);
-  const offer = main && !("variants" in main) ? main : onlyTag(page, all, w);
+  const stand = main && !("variants" in main) ? main : null;
+  const offer = onlyTags(page, all) && w.identity ? tagOffer(page, all, stand, w.identity, w.home) : stand;
   if (!offer) {
     if (all.length > 0 && (!nested || !w.identity)) return { doubt: "identity" };
     const id = w.identity;
@@ -96,17 +97,27 @@ function keep(stored: Identity | undefined, offer: Offer, page: PageData, single
   return id;
 }
 
-/** The page's one tag, where it is all that is stated: the title it is named after changes with the price, but not the name in it. */
-function onlyTag(page: PageData, all: Offer[], w: { identity?: Identity }): Offer | null {
-  const [tag, ...others] = all;
-  const id = w.identity;
-  if (!tag || others.length > 0 || tag.source === "ld" || !id || id.at !== undefined || id.told !== undefined) return null;
+/** Whether the tags are all the page states of its product. */
+function onlyTags(page: PageData, all: Offer[]): boolean {
+  if (all.length === 0 || all.some((o) => o.source === "ld")) return false;
   const without = readPage({ ...page, micro: [], meta: {} });
-  if (without.reads.length > 0 && !without.nested) return null; // JSON-LD names the product
+  return without.reads.length === 0 || without.nested;
+}
+
+/**
+ * The watched product's tag, where the tags are all there is: by an equal GTIN; by name only at the watch's own address,
+ * and there by the name in the title, which itself changes with the price. `main`: what the title and codes as they are gave.
+ */
+function tagOffer(page: PageData, all: Offer[], main: Offer | null, id: Identity, home: string | undefined): Offer | null {
+  const single = all.length === 1 && id.at === undefined && id.told === undefined ? (all[0] as Offer) : null;
+  const tag = main ?? single;
+  if (!tag) return null;
   const [mine, its, labelled] = [id.gtin, tag.identity.gtin, labelledCode(page.whole)].map(gtinKey);
   const codes = [its, labelled].filter((c) => c !== undefined);
-  if (mine !== undefined && codes.length > 0) return codes.every((c) => c === mine) ? tag : null;
-  return sameName({ name: nameOf(page) }, id) ? tag : null;
+  if (mine !== undefined && codes.length > 0) return main ?? (codes.every((c) => c === mine) ? tag : null);
+  const key = pageKey(home);
+  if (key === undefined || key !== pageKey(page.url)) return null;
+  return main ?? (sameName({ name: nameOf(page) }, id) ? tag : null);
 }
 
 // ---- What the page states ----
@@ -240,13 +251,24 @@ const REVIEWS = "reviews?|ratings?|votes?|stars?|bewertung(?:en)?|rezension(?:en
 const RATED = "rated|rating|bewertung|valoración|valutazione|avaliação|puan|рейтинг|оценка|評価|평점|별점|评分";
 const NUM = "\\p{Nd}+(?:[.,]\\p{Nd}+)*";
 const COUNTS: [RegExp, string][] = [
-  [new RegExp(`\\(\\s*${NUM}\\s*[kK]?\\+?\\s*\\)`, "gu"), "()"],
-  [new RegExp(`(?<![\\p{Nd}.,/])(?:[0-5](?:[.,]\\p{Nd}{1,2})?\\s*/\\s*5|\\p{Nd}[.,]\\p{Nd}\\s*/\\s*10)(?![\\p{Nd}/]|[.,]\\p{Nd})`, "gu"), "/"],
   [new RegExp(`(?<![\\p{L}\\p{Nd}.,])\\p{Nd}[.,]\\p{Nd}\\s+(?:out of|von|sur|de|su|из)\\s+5(?![\\p{Nd}.,])`, "giu"), "/"],
-  [new RegExp(`(?<![\\p{L}\\p{Nd}.,])${NUM}\\s?[kK]?\\+?\\s?(?=(?:${REVIEWS})(?!\\p{L}))`, "giu"), ""],
-  [new RegExp(`((?<!\\p{L})(?:${REVIEWS})\\s*[:：]\\s*)${NUM}`, "giu"), "$1"],
-  [new RegExp(`((?<!\\p{L})(?:${RATED})\\s*[:：]?\\s*)\\p{Nd}(?:[.,]\\p{Nd}{1,2})?(?=\\s*(?:$|[,;.()/·]|by\\s|von\\s|sur\\s|de\\s|su\\s|из\\s))`, "giu"), "$1"],
+  [new RegExp(`(?<![\\p{L}\\p{Nd}.,/])${NUM}\\s?[kK]?\\+?\\s?(?=(?:${REVIEWS})(?!\\p{L}))`, "giu"), ""],
+  [new RegExp(`((?<!\\p{L})(?:${REVIEWS})\\s*[:：]\\s*)${NUM}(?!\\s*/|[\\p{Nd}.,])`, "giu"), "$1"],
+  [new RegExp(`((?<!\\p{L})(?:${RATED})\\s*[:：]?\\s*)\\p{Nd}(?:[.,]\\p{Nd}{1,2})?(?=\\s*(?:$|[,;.()·]|by\\s|von\\s|sur\\s|de\\s|su\\s|из\\s))`, "giu"), "$1"],
 ];
+const IN_PARENS = new RegExp(`\\(\\s*${NUM}\\s*[kK]?\\+?\\s*\\)`, "gu");
+const OF_FIVE = new RegExp("(?<![\\p{Nd}.,/])(?:[0-5](?:[.,]\\p{Nd}{1,2})?\\s*/\\s*5|\\p{Nd}[.,]\\p{Nd}\\s*/\\s*10)(?![\\p{Nd}/]|[.,]\\p{Nd})", "gu");
+const ENDS_RATED = new RegExp(`(?<!\\p{L})(?:${REVIEWS}|${RATED})[^\\p{L}]*$`, "iu");
+const BEGINS_RATED = new RegExp(`^[^\\p{L}]*(?:${REVIEWS}|${RATED})(?!\\p{L})`, "iu");
+/** "(1,203)" and "4.5/5" are a count and a rating where a rating word is the next word before or after, or the line has no words; a pack or a size else. */
+function withoutCounts(s: string): string {
+  const rated = (re: RegExp, to: string, alone: (rest: string) => boolean) => (x: string) =>
+    x.replace(re, (m: string, at: number) => { const [a, b] = [x.slice(0, at), x.slice(at + m.length)]; return alone(a + b) || ENDS_RATED.test(a) || BEGINS_RATED.test(b) ? to : m; });
+  let out = rated(IN_PARENS, "()", (rest) => !/\p{L}/u.test(rest))(s);
+  out = rated(OF_FIVE, "/", (rest) => !/[\p{L}\p{Nd}]/u.test(rest))(out);
+  for (const [re, to] of COUNTS) out = out.replace(re, to);
+  return out;
+}
 
 /** A line as a place keeps it: prices as `#` (`marked`: the watched one, `#!`), no marks, no addresses; its counts and ratings without digits, but for the name's own line. */
 function kept(line: string, own: boolean, spans: { start: number; end: number }[], marked?: number): string {
@@ -260,31 +282,39 @@ function kept(line: string, own: boolean, spans: { start: number; end: number }[
   });
   out += spans.length > 0 ? plain(from, text.length).replace(/^!/, "！") : text;
   out = noMarks(out).replace(/#/g, "＃");
-  if (!own) for (const [re, to] of COUNTS) out = tidy(out).replace(re, to);
+  if (!own) out = withoutCounts(tidy(out));
   return tidy(out).replace(/\u0001/g, "#!").replace(/\u0002/g, "#");
 }
 
-/** Whether a line is the product's own name, as a whole or as a cell beside its price; `code`: its code under a label. */
-function ownLine(id: Identity): { name: (line: string) => boolean; code: (line: string) => boolean } {
+/**
+ * Whether a line is the product's. `name`: its own name, as a whole or as a cell beside its price; or the text's first
+ * main heading, where that holds the name. `code`: its code under a label. `part`: that heading, where its words are all the name's.
+ */
+function ownLine(id: Identity, text: string): Record<"name" | "code" | "part", (line: string) => boolean> {
   const names = new Set([id.name, ...(id.brand ? [`${id.brand} ${id.name}`] : [])].map((n) => words(n).text).filter((n) => n !== ""));
   const named = namedIn({ name: "", gtin: id.gtin });
   const codes = [id.mpn, id.sku].filter((c): c is string => c !== undefined && (mpnKey(c) ?? "").length >= (/\p{L}/u.test(c) ? 4 : 6) && skuKey(c) !== undefined).map(words);
-  return {
-    name: (line) => {
-      const text = noAddresses(line);
-      const spans = spansOf(text);
-      let from = 0;
-      const cells: string[] = [];
-      for (const s of spans) { cells.push(text.slice(from, s.start)); from = s.end; }
-      cells.push(text.slice(from));
-      return cells.flatMap((c) => c.split("|")).some((c) => { const cell = trimEnds(noMarks(c)); return names.has(words(spans.length > 0 ? withoutLabel(cell) : cell).text); });
-    },
-    code: (line) => {
-      const text = noMarks(noAddresses(line));
-      if (named(text)) return true;
-      return text.split(/\s+/).filter(Boolean).length <= 4 && codes.some((c) => holds(words(text), c));
-    },
+  const heading = /^[ \t]*#\s[^\n]*/m.exec(text)?.[0];
+  const title = noMarks(noAddresses(heading ?? ""));
+  const holdsName = holds(words(title), words(id.name));
+  const its = new Set(wordList(id.name));
+  const inName = wordList(title).length > 0 && wordList(title).every((w) => its.has(w));
+  const isName = (line: string) => {
+    if (holdsName && line === heading) return true;
+    const bare = noAddresses(line);
+    const spans = spansOf(bare);
+    let from = 0;
+    const cells: string[] = [];
+    for (const s of spans) { cells.push(bare.slice(from, s.start)); from = s.end; }
+    cells.push(bare.slice(from));
+    return cells.flatMap((c) => c.split("|")).some((c) => { const cell = trimEnds(noMarks(c)); return names.has(words(spans.length > 0 ? withoutLabel(cell) : cell).text); });
   };
+  const isCode = (line: string) => {
+    const bare = noMarks(noAddresses(line));
+    if (named(bare)) return true;
+    return bare.split(/\s+/).filter(Boolean).length <= 4 && codes.some((c) => holds(words(bare), c));
+  };
+  return { name: isName, code: isCode, part: (line) => inName && line === heading };
 }
 
 /**
@@ -309,13 +339,14 @@ export function placeOf(text: string, offset: number, identity: Identity): strin
   if (start > reach) above.shift(); // cut in two
   const before = above.filter(full).slice(-MAX_LINES);
   const after = text.slice(end, end + reach).split("\n").filter(full).slice(0, MAX_LINES);
-  const own = ownLine(identity);
-  const line = (l: string) => kept(l, own.name(l), spansOf(noAddresses(l)));
-  const price = kept(raw, own.name(raw), spans, marked);
+  const own = ownLine(identity, text);
+  const named = (l: string) => own.name(l) || own.part(l);
+  const line = (l: string) => kept(l, named(l), spansOf(noAddresses(l)));
+  const price = kept(raw, named(raw), spans, marked);
   const fits = (lines: string[]) => { const place = lines.join("\n"); return place.length <= MAX_PLACE ? place : null; };
 
   const last = after[0] === undefined ? "" : line(after[0]);
-  for (const is of [own.name, own.code]) {
+  for (const is of [own.name, own.code, own.part]) {
     if (is(raw)) return fits([before.length > 0 ? line(before.at(-1) as string) : "", price, last]);
     const from = before.findLastIndex(is);
     if (from >= 0) {
@@ -325,7 +356,7 @@ export function placeOf(text: string, offset: number, identity: Identity): strin
       if (place !== null) return place;
     }
   }
-  for (const is of [own.name, own.code]) {
+  for (const is of [own.name, own.code, own.part]) {
     const at = after.findIndex(is);
     const place = at < 0 ? null : fits([before.length > 0 ? line(before.at(-1) as string) : "", price, ...after.slice(0, at + 1).map(line)]);
     if (place !== null) return place;
@@ -342,22 +373,27 @@ function priceAt(page: PageData, place: string | undefined, id: Identity, curren
   const toEnd = block.at(-1) === "";
   const wanted = block.slice(fromTop ? 1 : 0, toEnd ? -1 : undefined);
   const price = at - (fromTop ? 1 : 0);
-  const own = ownLine(id);
-  const lines = mainText(page).split("\n").filter((l) => tidy(l) !== "");
+  const text = mainText(page);
+  const own = ownLine(id, text);
+  const named = (l: string) => own.name(l) || own.part(l);
+  const lines = text.split("\n").filter((l) => tidy(l) !== "");
   const seen: string[] = [];
-  const line = (i: number) => (seen[i] ??= kept(lines[i] as string, own.name(lines[i] as string), spansOf(noAddresses(lines[i] as string), currency)));
+  const line = (i: number) => (seen[i] ??= kept(lines[i] as string, named(lines[i] as string), spansOf(noAddresses(lines[i] as string), currency)));
 
+  const titled = sameName({ name: nameOf(page) }, id);
   let found: Price | undefined;
   const tops = fromTop ? Math.min(1, lines.length) : lines.length - wanted.length + 1;
   for (let i = 0; i < tops; i++) {
     if (i + wanted.length > lines.length || (toEnd && i + wanted.length !== lines.length)) continue;
     if (!wanted.every((l, j) => j === price || line(i + j) === l)) continue;
     const of = lines.slice(i, i + wanted.length);
+    // A heading of some of the name's words ("Lumo") is any of its products': only where the title names this one.
+    if (!of.some((l) => own.name(l) || own.code(l)) && !(of.some(own.part) && titled)) continue;
     // A block that begins with the name was saved at the page's heading, and is only there.
-    if (!of.some((l) => own.name(l) || own.code(l)) || (!fromTop && price > 0 && own.name(of[0] as string) && !isHeading(of[0] as string) && !of.slice(1).some((l) => own.name(l)))) continue;
+    if (!fromTop && price > 0 && own.name(of[0] as string) && !isHeading(of[0] as string) && !of.slice(1).some(own.name)) continue;
     const raw = of[price] as string;
     const spans = spansOf(noAddresses(raw), currency);
-    const here = spans.filter((_s, k) => kept(raw, own.name(raw), spans, k) === wanted[price]);
+    const here = spans.filter((_s, k) => kept(raw, named(raw), spans, k) === wanted[price]);
     if (here.length === 0) continue;
     for (const { price: p } of here) {
       if (p === "doubt") return "none";
@@ -370,13 +406,13 @@ function priceAt(page: PageData, place: string | undefined, id: Identity, curren
 
 // ---- Whether words are of the product ----
 
+const wordList = (s: string) => s.replace(/[™®©℠]/g, " ").split(/[^\p{L}\p{M}\p{N}\p{S}#%.,/]+/u).map(foldName).filter((w) => w !== "");
 /** Folded words run together, with the places where a word begins or ends: "WH-1000" is "WH 1000", and not part of "WH-10000". */
 interface Words { text: string; edges: Set<number> }
 function words(s: string): Words {
   const edges = new Set([0]);
   let text = "";
-  for (const w of s.replace(/[™®©℠]/g, " ").split(/[^\p{L}\p{M}\p{N}\p{S}#%.,/]+/u)) {
-    const f = foldName(w);
+  for (const f of wordList(s)) {
     if (/\d$/.test(text) && /^\d/.test(f)) text += "_"; // "1 299" is not "1299"
     edges.add(text.length);
     text += f;
@@ -428,6 +464,7 @@ const PERCENT = "(?:%\\s?\\d+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?\\s?%)";
 const OFF = new RegExp(
   `(?:save|sale|spare|sparen)\\s+(?:up to\\s+)?${PERCENT}|[-–−]\\s?${PERCENT}(?:\\s*(?:off|rabatt|indirim))?|${PERCENT}\\s*(?:off|rabatt|reduziert|de réduction|de descuento|di sconto|de desconto|indirim(?:li)?|скидк[аиу]|オフ|할인|折扣)(?!\\p{L})`, "giu",
 );
+const REVIEWED = new RegExp(`^\\((?=.*\\p{Nd})(?=.*(?:${REVIEWS})(?!\\p{L}))(?:[^\\p{L}]|(?<!\\p{L})(?:${REVIEWS}|${RATED})(?!\\p{L}))+\\)$`, "iu"); // "(12 reviews)"
 const SEGMENTS = /\s+[|–—·•»-]\s+|\s*\|\s*/;
 const trimEnds = (s: string) => tidy(s.replace(/\(\s*\)/g, " ")).replace(/^[\s,:;–-]+|[\s,:;–-]+$/g, "");
 /** "Desk Lamp now" → "Desk Lamp": the label went with its price. */
@@ -441,7 +478,7 @@ function withoutLabel(s: string): string {
   return left;
 }
 
-/** The product's name as the page shows it: its main heading, where the title has those words; else the title without a price, its stock, a discount, and the shop's name at an end. */
+/** The product's name in the page's title: without a price, its stock, a discount, a count of reviews, and the shop's name at an end. */
 function nameOf(page: PageData): string {
   const host = hostOf(page.url) ?? "";
   const labels = host.split(".");
@@ -449,18 +486,7 @@ function nameOf(page: PageData): string {
   const isShop = (p: string | undefined) => shop.includes(foldName(p));
   const likeShop = (p: string | undefined) => shop.some((l) => { const f = foldName(p); return f.length >= 4 && l.length >= 4 && (l.includes(f) || f.includes(l)); });
 
-  const each = (s: string) => s.split(/[^\p{L}\p{M}\p{N}\p{S}#%.,/]+/u).map(foldName).filter((x) => x !== "");
-  const title = new Set(each(page.title));
-  const segments = page.title.slice(0, 1000).split(SEGMENTS);
-  for (const line of page.markdown.slice(0, 50_000).split("\n")) {
-    if (!isHeading(line)) continue;
-    const heading = tidy(noMarks(noAddresses(line)));
-    if (isShop(heading) || (segments.length > 1 && foldName(segments.at(-1)) === foldName(heading) && !isShop(segments[0]))) continue; // "Desk Lamp | A Shop"
-    if (foldName(heading) !== "" && each(heading).every((x) => title.has(x))) return heading;
-    break;
-  }
-
-  let parts = page.title.slice(0, 1000).replace(/^\s*\(\d+\)/, "").replace(OFF, " ").split(SEGMENTS).map((part) => {
+  let parts = page.title.slice(0, 1000).replace(/^\s*\(\d+\)/, "").replace(OFF, " ").replace(/\([^()]{1,60}\)/g, (m) => (REVIEWED.test(m) ? " " : m)).split(SEGMENTS).map((part) => {
     let left = part;
     const spans = spansOf(part);
     for (const s of [...spans].reverse()) left = `${left.slice(0, s.start)} ${left.slice(s.end)}`;
