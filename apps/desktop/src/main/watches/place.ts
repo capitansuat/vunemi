@@ -22,13 +22,15 @@ export const spansOf = (line: string, currency?: string) => (/\p{Nd}/u.test(line
 
 /** A line without its links' addresses, as long as it was: a price in an address is none of the text. */
 export const noAddresses = (line: string) => line.replace(/[\u0001\u0002]/g, " ").replace(/\]\([^()\s]{0,4000}(?:\([^()\s]{0,400}\)[^()\s]{0,4000})?(?:\s"[^"]{0,400}")?\)/g, (m) => "]".repeat(m.length));
+/** Whether a place in a line is struck out ("~~£499~~"): an old price, whatever it says. */
+export const isStruck = (line: string, at: number) => line.slice(0, at).split("~~").length % 2 === 0;
 /** Without Markdown's marks. */
-export const noMarks = (s: string) => s.replace(/^\s*(?:>\s*)*(?:#{1,6}\s+|[-*+]\s+)?/, "").replace(/!\[/g, "[").replace(/[*_`\\]/g, "").replace(/[[\]|]/g, " ");
+export const noMarks = (s: string) => s.replace(/^\s*(?:>\s*)*(?:#{1,6}\s+|[-*+]\s+)?/, "").replace(/!\[/g, "[").replace(/~~|[*_`\\]/g, "").replace(/[[\]|]/g, " ");
 export const isHeading = (line: string) => /^\s*#\s/.test(line);
 
 // Words of which the number beside them says how many liked it, and how much: that moves every day.
-const REVIEWS = "reviews?|ratings?|votes?|stars?|bewertung(?:en)?|rezension(?:en)?|sternen?|avis|étoiles?|opini(?:ón|ones)|reseñas?|valoraci(?:ón|ones)|estrellas?|recension[ei]|valutazion[ei]|stell[ae]|avaliaç(?:ão|ões)|estrelas?|yorum|değerlendirme|puan|yıldız|отзыв(?:а|ов)?|оцен(?:ка|ки|ок)|зв[её]зд[аы]?|(?:件の)?(?:レビュー|評価)|件のカスタマーレビュー|개의 ?리뷰|리뷰|평점|별점|条?评[价论]|评分";
-const RATED = "rated|rating|bewertung|valoración|valutazione|avaliação|puan|рейтинг|оценка|評価|평점|별점|评分";
+export const REVIEWS = "reviews?|ratings?|votes?|stars?|bewertung(?:en)?|rezension(?:en)?|sternen?|avis|étoiles?|opini(?:ón|ones)|reseñas?|valoraci(?:ón|ones)|estrellas?|recension[ei]|valutazion[ei]|stell[ae]|avaliaç(?:ão|ões)|estrelas?|yorum|değerlendirme|puan|yıldız|отзыв(?:а|ов)?|оцен(?:ка|ки|ок)|зв[её]зд[аы]?|(?:件の)?(?:レビュー|評価)|件のカスタマーレビュー|개의 ?리뷰|리뷰|평점|별점|条?评[价论]|评分";
+export const RATED = "rated|rating|bewertung|valoración|valutazione|avaliação|puan|рейтинг|оценка|評価|평점|별점|评分";
 const NUM = "\\p{Nd}+(?:[.,]\\p{Nd}+)*";
 const COUNTS: [RegExp, string][] = [
   [new RegExp(`(?<![\\p{L}\\p{Nd}.,])\\p{Nd}[.,]\\p{Nd}\\s+(?:out of|von|sur|de|su|из)\\s+5(?![\\p{Nd}.,])`, "giu"), "/"],
@@ -184,8 +186,8 @@ export function priceAt(page: PageData, place: string | undefined, id: Identity,
     const spans = spansOf(noAddresses(raw), currency);
     const here = spans.filter((_s, k) => kept(raw, named(raw), spans, k) === wanted[price]);
     if (here.length === 0) continue;
-    for (const { price: p } of here) {
-      if (p === "doubt") return "none";
+    for (const { start, price: p } of here) {
+      if (p === "doubt" || isStruck(raw, start)) return "none";
       if (found && differ(found, p)) return "two";
       found = p;
     }

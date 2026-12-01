@@ -24,6 +24,7 @@ const PAGES: Record<string, string> = {
       <h1>Accountant</h1>
       <p><strong>Company:</strong> Acme Ltd</p>
       <p><strong>Salary:</strong> 40,000 a year</p>
+      <p><del>Apply by 1 May</del> <s>2 May</s> Apply by 3 May</p>
       <h2>Requirements</h2>
       <ul><li>Three years in practice</li><li>A chartered qualification</li></ul>
       <p><a href="https://jobs.example/apply/1">Apply for this job</a></p>
@@ -74,6 +75,7 @@ describe.skipIf(!live)("page_read's main content, in live Chrome", () => {
     expect(shown).toContain("# Accountant");
     expect(shown).toContain("**Company:** Acme Ltd");
     expect(shown).toContain("**Salary:** 40,000 a year");
+    expect(shown).toContain("~~Apply by 1 May~~ ~~2 May~~ Apply by 3 May");
     expect(shown).toContain("- Three years in practice");
     expect(shown).toContain("[Apply for this job](https://jobs.example/apply/1)");
     expect(shown).toContain("[Read: main]");

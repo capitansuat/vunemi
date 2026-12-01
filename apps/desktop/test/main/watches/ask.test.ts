@@ -81,8 +81,8 @@ describe("askPrice", () => {
     expect(amount(await ask(far(5, `EAN: ${GTIN}`), price("£349.00", 349)))).toBe(349);
     expect(amount(await ask(far(5, "Model LX-4400"), price("£349.00", 349), { identity: { ...lamp, mpn: "LX4400" } }))).toBe(349);
     expect(amount(await ask(far(5, "# Lumo Desk Lamp in black"), price("£349.00", 349)))).toBe(349);
-    expect(amount(await ask(far(5, "# Desk Lamp"), price("£349.00", 349)))).toBe(349);
-    for (const other of ["# Lumo", "Lumo Desk Lampshade", "Lumo Desk Lamp+", "Lumo Desk Lamp 2", "Lumo Desk Lamp Mini", "Read of the Lumo Desk Lamp here", "EAN: 2000000000022", "Model LX-44001"])
+    expect(amount(await ask(far(5, "# Desk Lamp"), price("£349.00", 349), { identity: { ...lamp, brand: "Lumo" } }))).toBe(349);
+    for (const other of ["# Lumo", "# Lumo Desk", "# Desk Lamp", "Lumo Desk Lampshade", "Lumo Desk Lamp+", "Lumo Desk Lamp 2", "Lumo Desk Lamp Mini", "Read of the Lumo Desk Lamp here", "EAN: 2000000000022", "Model LX-44001"])
       expect(await ask(far(5, other), price("£349.00", 349), { identity: { ...lamp, mpn: "LX4400" } }), other).toBeNull();
     expect(await ask(far(5, "Bottle 15 L"), price("£349.00", 349), { identity: { name: "Bottle 1.5 L" } })).toBeNull();
   });
@@ -127,6 +127,11 @@ describe("askPrice", () => {
     const stock = async (text: string) => { const r = await ask(text, price("£349.00", 349)); return r?.kind === "price" ? r.reading.stock : r; };
     expect(await stock("Lumo Desk Lamp\n£349.00\nIn stock")).toBe("in");
     expect(await stock("Lumo Desk Lamp\n£349.00\nIn den Warenkorb")).toBe("in");
+    for (const below of ["In stock", "Only 2 in stock", "3 in stock"]) expect(await stock(`Lumo Desk Lamp\n${below}\n£349.00`), below).toBe("in");
+    expect(await stock("Lumo Desk Lamp | £349.00 | In stock")).toBe("in");
+    for (const line of ["In stock soon", "0 in stock", "Not currently in stock", "In stock: no", "Expected in stock 3 May", "Check if in stock", "Add to cart when back", "See stores where in stock"]) for (const text of [`Lumo Desk Lamp\n${line}\n£349.00`, `Lumo Desk Lamp\n£349.00\n${line}`]) expect(await stock(text), text).toBe("unknown");
+    expect(await stock("Lumo Desk Lamp\n£349.00\nAdd to basket\nCurrently out of stock")).toBe("unknown");
+    expect(await stock("Lumo Desk Lamp\n£349.00\nAdd to basket\nOne\nTwo\nThree\nSold out")).toBe("unknown");
     for (const line of ["Read more", "Sold out", "Email me when back in stock", "Not in stock", "Stokta yok", "Non disponibile", "Нет в наличии"]) expect(await stock(`Lumo Desk Lamp\n£349.00\n${line}`), line).toBe("unknown");
     expect(await stock("Lumo Desk Lamp\nSold out\n£349.00")).not.toBe("in");
   });
@@ -264,6 +269,22 @@ describe("a price that is not the product's, or not what it costs now", () => {
     ["Lumo Desk Lamp\n1.299 €", "1.299 €", 1299, "EUR"], ["Lumo Desk Lamp\n349€00", "349€00", 349, "EUR"],
   ]);
 
+  // After round 2: "# Lumo Desk Lamp" above each.
+  refuse([
+    ...["Black Friday deal\n£349.00", "Black Friday £349.00", "Your price: £349.00", "Club price £349.00", "£349.00 with code SAVE", "4.5 (12 reviews)\n£349.00", "£349.00 free delivery", "£349.00 delivery included"].map((rest): [string, string, number] => [`# Lumo Desk Lamp\n£499.00\n${rest}\nAdd to basket`, "£499.00", 499]),
+    ["# Lumo Desk Lamp\nMini\n£99.00\nStandard\n£349.00", "£99.00", 99], ["# Lumo Desk Lamp\n128 GB\n£699.00\n256 GB\n£799.00", "£699.00", 699], ["# Lumo Desk Lamp\nKindle Edition\n£7.99\nPaperback\n£12.99\nHardcover\n£18.99", "£7.99", 7.99],
+    ["# Lumo Desk Lamp\n- 40 cm\n- £99.00\n- 60 cm\n- £349.00", "£99.00", 99], ["# Lumo Desk Lamp\n£290.83\nex VAT\n£349.00\ninc VAT", "£290.83", 290.83], ["# Lumo Desk Lamp\n290,83 €\nnetto\n349,00 €\nbrutto", "290,83 €", 290.83, "EUR"],
+    ...["Condition: Used", "Pre-owned", "Pre-Owned · Elmford", "Current bid", "Starting bid", "Cashback", "Minimum order", "Get up to", "US shipping", "Next day delivery", "Gift wrap available", "Pay monthly from just", "Zustand: Gebraucht", "Mindestbestellwert", "Aktuelles Gebot", "Occasion", "Enchère actuelle", "Segunda mano", "Puja actual", "Usato garantito", "Offerta minima d'asta", "Seminovo", "Lance atual", "İkinci el ürün", "Minimum sipariş", "Б/у товар", "中古品", "중고 상품", "二手商品"].map((l): [string, string, number] => [`# Lumo Desk Lamp\n${l}\n£20.00`, "£20.00", 20]),
+    ["# Lumo Desk Lamp\nStarting bid\n£20.00\nBuy it now\n£349.00", "£20.00", 20], ["# Lumo Desk Lamp\n£\n349\nNext day delivery\n£4.95", "£4.95", 4.95],
+    ...["for 12 months", "x 12 months, total £349.00", "per tablet", "ex VAT", "excl. VAT", "netto", "HT", "IVA no incluido", "IVA esclusa", "KDV hariç", "без НДС", "税抜", "부가세 별도", "不含税", "when you trade in", "sem juros"].map((l): [string, string, number] => [`# Lumo Desk Lamp\n£29.00\n${l}`, "£29.00", 29]),
+    ["# Lumo Desk Lamp\n| Used | £120.00 |", "£120.00", 120], ["# Lumo Desk Lamp\n| Delivery | £4.95 |", "£4.95", 4.95], ["# Lumo Desk Lamp\n| Monthly | £29.00 |", "£29.00", 29], ["# Lumo Desk Lamp\n| Was | £499.00 |\n| Now | £349.00 |", "£499.00", 499],
+    ["# Lumo Desk Lamp\nCall for price\n\n[Floor Lamp\n£12.00](https://s.example/f)", "£12.00", 12], ["# Lumo Desk Lamp\n\nLumo\n\n- [### Floor Lamp\n\n  £12.00](https://s.example/f)", "£12.00", 12], ["# Lumo Desk Lamp\n\nLumo\n\nComplete the look\n\n- [### Floor Lamp\n\n  £12.00](https://s.example/f)", "£12.00", 12],
+    ["# Lumo Desk Lamp\n[Floor Lamp\n£12.00](https://s.example/f)", "£12.00", 12], ["# Lumo Desk Lamp\n\nDescription of it.\n\n[Floor Lamp\n\n£12.00](https://s.example/f) [Table Lamp\n\n£15.00](https://s.example/t)", "£12.00", 12], ["# Lumo Desk Lamp\nFloor\n£12.00](https://s.example/f)", "£12.00", 12],
+    ["# Lumo Desk Lamp\nEmail me when available\nComplete the look\nFloor Lamp\n£12.00", "£12.00", 12], ["# Lumo Desk Lamp\nPrice on request\nFloor Lamp\n£12.00", "£12.00", 12], ["# Lumo Desk Lamp\n349.00\nAdd to basket\nFloor Lamp\n£12.00", "£12.00", 12],
+    ["# Lumo Desk Lamp\n**Floor Lamp**\n£12.00", "£12.00", 12], ["# Lumo Desk Lamp\n- Floor Lamp\n- £12.00", "£12.00", 12], ["# Lumo Desk Lamp\n- Floor Lamp\n  £12.00", "£12.00", 12], ["# Lumo Desk\nFloor Lamp\n£12.00", "£12.00", 12],
+    ["# Lumo Desk Lamp\n~~£499.00~~ £349.00", "£499.00", 499], ["# Lumo Desk Lamp\n~~£499.00~~", "£499.00", 499], ["# Lumo Desk Lamp\n~~£12.00~~ £349.00", "£349.00", 349],
+  ]);
+
   const lines: Record<string, string[]> = {
     GBP: ["Used", "Open box", "Refurbished", "Retail", "Retail value", "Regular", "Reg.", "List", "Before", "Before:", "Value", "Members", "Subscribe", "Bundle", "Warranty", "12 payments of", "Lowest in 30 days", "Other sellers", "Spread the cost of", "Was", "RRP", "Save", "From"].map((w) => `${w} £349.00`)
       .concat(["£349.00 pm", "£349.00 mo.", "£349.00 each month", "£349.00 /mo", "£349.00 x 12", "orders over £349.00", "£349.00 off", "Price to 3 Dec £349.00"]),
@@ -291,7 +312,7 @@ describe("an ordinary page's price", () => {
       "Was £499.00\n£349.00", "Was\n£499.00\nNow\n£349.00", "Was\n(incl. VAT)\n£499.00\nNow\n£349.00", "RRP £499.00\nYou save £150.00\n£349.00", "£349.00\nWas £499.00", "£349.00\n£349.00",
       "20% off\n£349.00", "Colour: Off White\n£349.00", "Ships from Elmford\n£349.00", "by Lumo from Elmford\n£349.00",
       "£349.00\nSave 20%", "£349.00\nSave", "£349.00\nPay monthly with Klarna", "£349.00\nFinance available", "£349.00\n24 months warranty", "£349.00\nGarantie 24 Monate", "£349.00\nTaksit seçenekleri", "£349.00\nDelivery from Monday", "£349.00\nDiscount code at checkout", "£349.00\nWas ist das?", "£349.00\nRate it", "£349.00\n了不起 好评",
-      "£349.00\nAdd\nShade\nWas £349.00", "£349.00\nAdd\nFrom £349.00", "£349.00\nor spread the cost of £349.00 over 12 months", "£349.00\nFloor Lamp £12.00"].map((block): Case => [`Lumo Desk Lamp\n${block}\nAdd`, "£349.00", 349, "GBP"]),
+      "£349.00\nAdd\nShade\nWas £349.00", "£349.00\nAdd\nFrom £349.00", "£349.00\nor spread the cost of £349.00 over 12 months"].map((block): Case => [`Lumo Desk Lamp\n${block}\nAdd`, "£349.00", 349, "GBP"]),
     ["Lumo Desk Lamp\n£9\nAdd", "£9", 9, "GBP"], ["Lumo Desk Lamp\n9€\nAdd", "9€", 9, "EUR"],
     ["# Lumo Desk Lamp\n\n## £349.00", "£349.00", 349, "GBP"], ["[Lumo Desk Lamp](https://s.example/a) £349.00", "£349.00", 349, "GBP"], ["Lumo Desk Lamp £349.00", "Lumo Desk Lamp £349.00", 349, "GBP"],
     ["£349.00\nLumo Desk Lamp\nAdd", "£349.00", 349, "GBP"],
@@ -307,6 +328,34 @@ describe("an ordinary page's price", () => {
     ["Lumo Desk Lamp\n$349.00\n$349\n00", "$349.00", 349, "USD"],
   ] as Case[])("%j: %s", async (text, words, n, currency, name) => {
     expect(amount(await ask(text, price(words, n, { currency }), name ? { identity: { name, currency }, last: undefined } : by(currency)))).toBe(n);
+  });
+
+  it.each<Case>([
+    // Lines that are one link, between the name and the price.
+    ...["[4.5 (12)](https://s.example/r)", "[12 reviews](https://s.example/p#reviews)", "[Visit the Lumo Store](https://s.example/lumo)", "[Lumo](https://s.example/brand)", "[![Lamp](a.jpg)](https://s.example/a.jpg)", "[Lamp](https://s.example/a.webp?w=9)", "[Skip to the end](https://s.example/p#end)", "[4.5 (12)](https://s.example/r)\n\n[Write a review](https://s.example/w)", "## Price", "## Preis", "## Fiyat", "### Prix", "## 価格"].map((line): Case => [`# Lumo Desk Lamp\n\n${line}\n\n£349.00`, "£349.00", 349, "GBP"]),
+    ...["R$ 349,00 no Pix", "R$ 349,00 à vista no Pix com 5% de desconto", "R$ 349,00 à vista no Pix com 5% de desconto\nou R$ 367,00 em até 10x de R$ 36,70 sem juros", "R$ 499,00\nR$ 349,00\nno Pix"].map((block): Case => [`# Lumo Desk Lamp\n${block}`, "R$ 349,00", 349, "BRL"]),
+    ...["£499.00 Original price was: £499.00. £349.00 Current price is: £349.00.", "Original price was: £499.00. £349.00 Current price is: £349.00.", "~~£499.00~~ Original price was: £499.00.£349.00Current price is: £349.00.",
+      "~~£499.00~~ £349.00", "~~£499.00~~£349.00", "~~£499.00~~\n£349.00", "£349.00 ~~£499.00~~", "£349.00\n~~£499.00~~", "~~Was £499.00~~ **£349.00**",
+      "Online price £349.00", "Your price: £349.00", "Today: £349.00", "Buy new: £349.00", "One-time purchase: £349.00", "£349.00 & FREE Returns", "£349.00 or £29.00 per month", "£349.00 + £4.95 delivery", "£349.00 + free delivery", "£349.00\nDelivery: £4.95", "-30% £349.00\nRRP: £499.00", "£349.00\nList Price: £499.00\nFREE Returns", "£349.00\n£290.83 ex. VAT", "£349.00\nFree delivery over £50.00", "£349.00\nFree delivery on orders over £500.00", "| Price | £349.00 |", "| Was | £499.00 |\n| --- | --- |\n| Now | £349.00 |", "★★★★☆ 4.5 (12 reviews)\n£349.00", "Brand: [Lumo](https://s.example/brand)\n£349.00", "by [Lumo](https://s.example/b)\n£349.00", "Regular price\n£499.00\nSale price\n£349.00\nUnit price\n/\nper"].map((block): Case => [`# Lumo Desk Lamp\n${block}`, "£349.00", 349, "GBP"]),
+    ["# Lumo Desk Lamp\n$349.00 USD", "$349.00", 349, "USD"], ["# Lumo Desk Lamp\n$349.00 USD", "$349.00 USD", 349, "USD"], ["# Lumo Desk Lamp\nPrice: $349.00 & FREE Returns", "$349.00", 349, "USD"],
+    ...["Ihr Preis: 349,00 €", "349,00 € Impuestos incluidos", "UVP 499,00 € 349,00 €", "Prix réduit 349,00 € Prix normal 499,00 €", "PVP recomendado: 499,00 €\n349,00 €", "349,00 €\ndont 0,50 € d'éco-participation", "Ab Lager lieferbar\n349,00 €", "Preise inkl. MwSt. zzgl. Versandkosten\n349,00 €", "~~499,00 €~~ 349,00 €"].map((block): Case => [`# Lumo Desk Lamp\n${block}`, "349,00 €", 349, "EUR"]),
+    ["# Lumo Desk Lamp\nNormal Fiyat 1.499,00 TL İndirimli Fiyat 1.299,00 TL", "1.299,00 TL", 1299, "TRY"],
+    ["# Lumo Desk Lamp\nЦена 34 900 ₽ за шт.", "34 900 ₽", 34900, "RUB"],
+    ...["税込34,900円", "34,900円 (税抜 31,727円)", "34,900円(税込) 349ポイント", "販売価格 34,900円(税込) 349ポイント"].map((block): Case => [`# Lumo Desk Lamp\n${block}`, "34,900円", 34900, "JPY"]),
+    ["# Lumo Desk Lamp\n판매가 34,900원\n적립금 349원", "34,900원", 34900, "KRW"],
+  ])("also %j: %s", async (text, words, n, currency) => {
+    expect(amount(await ask(text, price(words, n, { currency }), by(currency)))).toBe(n);
+  });
+
+  it("saves a place of struck-out text that code reads again, and never as the price", async () => {
+    const text = (line: string) => ["# Lumo Desk Lamp", "Black", "Steel", line, "Add to basket", "More of it"].join("\n");
+    const read = (line: string, place: string | undefined) => readPrice({ url: "https://shop.example/p/lamp", title: "Lumo Desk Lamp", status: 200, markdown: text(line), whole: "", ld: [], micro: [], meta: {}, links: [], hasPassword: false }, { home: "https://shop.example/p/lamp", identity: lamp, place });
+    const r = await ask(text("~~£499.00~~ £349.00"), price("£349.00", 349));
+    const place = r?.kind === "price" ? r.place : undefined;
+    expect(read("~~£499.00~~ £339.00", place)).toMatchObject({ reading: { price: 339 } });
+    expect(await ask(text("~~£499.00~~"), price("£499.00", 499))).toBeNull();
+    const plain = await ask(text("£349.00"), price("£349.00", 349));
+    expect(read("~~£349.00~~", plain?.kind === "price" ? plain.place : undefined)).toHaveProperty("doubt");
   });
 
   it("is in words that were sent", async () => {

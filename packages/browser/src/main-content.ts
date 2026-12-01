@@ -8,7 +8,7 @@
 
 export type ContentNode =
   | { t: "h"; level: 1 | 2 | 3 | 4 | 5 | 6; kids: ContentNode[] }
-  | { t: "p" | "li" | "strong" | "em" | "td" | "th"; kids: ContentNode[] }
+  | { t: "p" | "li" | "strong" | "em" | "del" | "td" | "th"; kids: ContentNode[] }
   | { t: "ul" | "ol" | "tr" | "table"; kids: ContentNode[] }
   | { t: "a"; href: string; kids: ContentNode[] }
   | { t: "img"; alt: string }
@@ -54,6 +54,11 @@ function inlineOf(n: ContentNode): string {
       if (!inner) return "";
       const mark = n.t === "strong" ? "**" : "*";
       return ` ${mark}${inner}${mark} `;
+    }
+    case "del": {
+      // Struck out on the page: an old price, a withdrawn date. Marked line by line, so no mark is left open.
+      const inner = inline(n.kids);
+      return inner ? ` ${inner.split("\n").map((l) => (l ? `~~${l}~~` : l)).join("\n")} ` : "";
     }
     case "a": {
       const inner = inline(n.kids);
@@ -201,6 +206,7 @@ export const CONTENT_SCRIPT = `function content(doc) {
       else if (tag === "A") out.push({ t: "a", href: c.href || "", kids: walk(c) });
       else if (tag === "STRONG" || tag === "B") out.push({ t: "strong", kids: walk(c) });
       else if (tag === "EM" || tag === "I") out.push({ t: "em", kids: walk(c) });
+      else if (tag === "DEL" || tag === "S" || tag === "STRIKE") out.push({ t: "del", kids: walk(c) });
       else if (tag === "IMG") out.push({ t: "img", alt: c.getAttribute("alt") || "" });
       else if (tag === "BR") out.push({ t: "br" });
       else if (BLOCK.test(tag)) {

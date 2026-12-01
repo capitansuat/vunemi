@@ -286,3 +286,11 @@ describe("findPrices", () => {
     expect(Date.now() - started).toBeLessThan(1000);
   });
 });
+
+describe("struck-out text", () => {
+  it("is no part of a number, and a single ~ is still about", () => {
+    expect(findPrices("~~£499.00~~ £349.00").map((s) => s.price)).toEqual([{ amount: 499, currency: "GBP" }, { amount: 349, currency: "GBP" }]);
+    expect(findPrices("~~499,00 €~~ 349,00 €").map((s) => s.price)).toEqual([{ amount: 499, currency: "EUR" }, { amount: 349, currency: "EUR" }]);
+    expect(findPrices("~£349").map((s) => s.price)).toEqual(["doubt"]);
+  });
+});
