@@ -21,10 +21,10 @@ export const tidy = (s: string) => s.replace(/[\u200b-\u200d\ufeff]/g, "").repla
 export const spansOf = (line: string, currency?: string) => (/\p{Nd}/u.test(line) ? findPrices(line, { currency }) : []);
 
 /** A line without its links' addresses, as long as it was: a price in an address is none of the text. */
-const noAddresses = (line: string) => line.replace(/[\u0001\u0002]/g, " ").replace(/\]\([^()\s]{0,4000}(?:\([^()\s]{0,400}\)[^()\s]{0,4000})?(?:\s"[^"]{0,400}")?\)/g, (m) => "]".repeat(m.length));
+export const noAddresses = (line: string) => line.replace(/[\u0001\u0002]/g, " ").replace(/\]\([^()\s]{0,4000}(?:\([^()\s]{0,400}\)[^()\s]{0,4000})?(?:\s"[^"]{0,400}")?\)/g, (m) => "]".repeat(m.length));
 /** Without Markdown's marks. */
-const noMarks = (s: string) => s.replace(/^\s*(?:>\s*)*(?:#{1,6}\s+|[-*+]\s+)?/, "").replace(/!\[/g, "[").replace(/[*_`\\]/g, "").replace(/[[\]|]/g, " ");
-const isHeading = (line: string) => /^\s*#\s/.test(line);
+export const noMarks = (s: string) => s.replace(/^\s*(?:>\s*)*(?:#{1,6}\s+|[-*+]\s+)?/, "").replace(/!\[/g, "[").replace(/[*_`\\]/g, "").replace(/[[\]|]/g, " ");
+export const isHeading = (line: string) => /^\s*#\s/.test(line);
 
 // Words of which the number beside them says how many liked it, and how much: that moves every day.
 const REVIEWS = "reviews?|ratings?|votes?|stars?|bewertung(?:en)?|rezension(?:en)?|sternen?|avis|étoiles?|opini(?:ón|ones)|reseñas?|valoraci(?:ón|ones)|estrellas?|recension[ei]|valutazion[ei]|stell[ae]|avaliaç(?:ão|ões)|estrelas?|yorum|değerlendirme|puan|yıldız|отзыв(?:а|ов)?|оцен(?:ка|ки|ок)|зв[её]зд[аы]?|(?:件の)?(?:レビュー|評価)|件のカスタマーレビュー|개의 ?리뷰|리뷰|평점|별점|条?评[价论]|评分";
@@ -103,7 +103,11 @@ function ownLine(id: Identity, text: string): Record<"name" | "code" | "part", (
  * before the price to the name. "" first or last: the text begins or ends there; empty lines aside.
  * null where no number with a currency mark stands there, or the name (or code) is not in reach.
  */
-export function placeOf(text: string, offset: number, identity: Identity): string | null {
+export const placeOf = (text: string, offset: number, identity: Identity): string | null => blockOf(text, offset, identity)?.place ?? null;
+
+/** The place, and the line it hangs on: `up` full lines above the price's (below it where negative), the product's by `by`. */
+export interface Block { place: string; up: number; by: "name" | "code" | "part" }
+export function blockOf(text: string, offset: number, identity: Identity): Block | null {
   if (!(offset >= 0 && offset < text.length)) return null;
   const start = text.lastIndexOf("\n", offset - 1) + 1;
   const nextBreak = text.indexOf("\n", start);
@@ -126,20 +130,25 @@ export function placeOf(text: string, offset: number, identity: Identity): strin
   const fits = (lines: string[]) => { const place = lines.join("\n"); return place.length <= MAX_PLACE ? place : null; };
 
   const last = after[0] === undefined ? "" : line(after[0]);
-  for (const is of [own.name, own.code, own.part]) {
-    if (is(raw)) return fits([before.length > 0 ? line(before.at(-1) as string) : "", price, last]);
+  const kinds = ["name", "code", "part"] as const;
+  for (const by of kinds) {
+    const is = own[by];
+    if (is(raw)) {
+      const place = fits([before.length > 0 ? line(before.at(-1) as string) : "", price, last]);
+      return place === null ? null : { place, up: 0, by };
+    }
     const from = before.findLastIndex(is);
     if (from >= 0) {
       const name = before[from] as string;
       const top = isHeading(name) ? [] : [from > 0 ? line(before[from - 1] as string) : ""];
       const place = fits([...top, ...before.slice(from).map(line), price, last]);
-      if (place !== null) return place;
+      if (place !== null) return { place, up: before.length - from, by };
     }
   }
-  for (const is of [own.name, own.code, own.part]) {
-    const at = after.findIndex(is);
+  for (const by of kinds) {
+    const at = after.findIndex(own[by]);
     const place = at < 0 ? null : fits([before.length > 0 ? line(before.at(-1) as string) : "", price, ...after.slice(0, at + 1).map(line)]);
-    if (place !== null) return place;
+    if (place !== null) return { place, up: -1 - at, by };
   }
   return null;
 }
@@ -186,7 +195,7 @@ export function priceAt(page: PageData, place: string | undefined, id: Identity,
 
 // ---- Whether words are of the product ----
 
-const wordList = (s: string) => s.replace(/[™®©℠]/g, " ").split(/[^\p{L}\p{M}\p{N}\p{S}#%.,/]+/u).map(foldName).filter((w) => w !== "");
+export const wordList = (s: string) => s.replace(/[™®©℠]/g, " ").split(/[^\p{L}\p{M}\p{N}\p{S}#%.,/]+/u).map(foldName).filter((w) => w !== "");
 /** Folded words run together, with the places where a word begins or ends: "WH-1000" is "WH 1000", and not part of "WH-10000". */
 interface Words { text: string; edges: Set<number> }
 function words(s: string): Words {
