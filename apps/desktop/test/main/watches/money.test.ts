@@ -291,6 +291,8 @@ describe("struck-out text", () => {
   it("is no part of a number, and a single ~ is still about", () => {
     expect(findPrices("~~£499.00~~ £349.00").map((s) => s.price)).toEqual([{ amount: 499, currency: "GBP" }, { amount: 349, currency: "GBP" }]);
     expect(findPrices("~~499,00 €~~ 349,00 €").map((s) => s.price)).toEqual([{ amount: 499, currency: "EUR" }, { amount: 349, currency: "EUR" }]);
+    for (const s of ["¥349~~499", "~~£499.00", "£349~~\n~~£299"]) expect(findPrices(s, { currency: "JPY" }).map((x) => x.price), s).toEqual(findPrices(s.replace(/~~/g, "~"), { currency: "JPY" }).map((x) => x.price));
+    expect(findPrices("¥349~~499", { currency: "JPY" })[0]?.price).toBe("doubt");
     expect(findPrices("~£349").map((s) => s.price)).toEqual(["doubt"]);
   });
 });

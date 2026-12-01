@@ -254,7 +254,7 @@ export type PriceSpan = { start: number; end: number; price: Price | "doubt" };
 export function findPrices(text: string, opts: PriceOptions = {}): PriceSpan[] {
   if (typeof text !== "string") return [];
   const original = text.slice(0, MAX_SCAN);
-  const { body, marks } = cutMarks(fold(original).replace(/~~/g, "  ")); // struck out is for the caller to see; the marks are no part of a number
+  const { body, marks } = cutMarks(fold(original.replace(/~~([^\n~]*(?:~(?!~)[^\n~]*)*)~~/g, "  $1  "))); // struck out is for the caller to see; the marks are no part of a number
   const found = [...body.matchAll(/\d+(?:[.,'’ ]\d+)*(?:[.,][-–—]+(?!\d))?/g)].map((m) => ({ text: m[0], start: m.index ?? 0, end: (m.index ?? 0) + m[0].length }));
   // A mark goes to the number it touches; failing that, to the one number a space away. A mark that touches two
   // numbers, or is a space from two, is ambiguous: both numbers get it, and both are doubt.

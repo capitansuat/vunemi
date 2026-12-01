@@ -59,7 +59,7 @@ export const BEFORE_PRICE = within(...NOW, ...IN_STOCK_WORDS);
 export const AFTER_PRICE = within(...NOW, ...IN_STOCK_WORDS, ...FREE_SHIPPING, ...IN_PARTS, ...BESIDE);
 
 /** "20% off", "(-20 %)", "Save 20%". On folded text with its punctuation. */
-export const PERCENT_OFF = /(?:(?<!\p{L})(?:save|spare|sparen sie|du sparst|economisez|ahorra|risparmia|economize)\s+)?[-–−]?\s?(?:%\s?\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s?%)(?:\s*(?:off|rabatt|gunstiger|reduziert|de reduction|de remise|de descuento|dto|di sconto|de desconto|indirim(?:li)?|скидк[аи]|オフ|引き|할인|折扣)(?!\p{L}))?/gu;
+export const PERCENT_OFF = /(?:(?<!\p{L})(?:save|spare|sparen sie|du sparst|economisez|ahorra|risparmia|economize)\s+)?[-–−]?\s?(?:%\s?\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s?%)(?:\s*(?:off|saved|gespart|rabatt|gunstiger|reduziert|de reduction|de remise|de descuento|dto|di sconto|de desconto|indirim(?:li)?|скидк[аи]|オフ|引き|할인|折扣)(?!\p{L}))?/gu;
 
 // ---- What another number is ----
 
@@ -82,11 +82,12 @@ const SAVE = [
 const PARTS = [
   "(?:or |ou |oder |o |ya da |veya |или )?(?:in |en |em )?(?:up to |ate )?\\d+ ?(?:x|interest free payments|monthly payments|payments|instal?lments|raten|rate|cuotas|plazos|parcelas|fois|mensualites|taksit)(?: of| a| de| da| zu| von)?",
 ];
-const PER = "per (?:month|week|year|\\d+ ?(?:g|ml|kg|l)|kg|g|l|litre|liter|100)|each month|a (?:month|week|year)|monthly|pm|mo|(?:pro|je|im) (?:monat|woche|jahr|\\d+ ?(?:g|ml)|kg|liter|l)|monatlich|monatl|mtl|par mois|al mes|por mes|al mese|por \\d+ ?(?:g|ml)|ayda|aylik|в месяц|в мес";
+const MONTHS = "\\d+ ?(?:months?|monate|mois|meses|mesi|ay|месяц\\p{L}*|か月|ヶ月|개월|个月)";
+const PER = `(?:for|over|pendant|sur|fur|uber|por|durante|per) ${MONTHS}|per (?:month|week|year|\\d+ ?(?:g|ml|kg|l)|kg|g|l|litre|liter|100)|each month|a (?:month|week|year)|monthly|pm|mo|(?:pro|je|im) (?:monat|woche|jahr|\\d+ ?(?:g|ml)|kg|liter|l)|monatlich|monatl|mtl|par mois|al mes|por mes|al mese|por \\d+ ?(?:g|ml)|ayda|aylik|в месяц|в мес`;
 // Without its tax.
 const NET = "(?:ex|excl|excluding|exc|before|plus|without) (?:vat|tax|gst)|net|netto|zzgl (?:\\d+ )?(?:mwst|ust)|ohne mwst|exkl mwst|hors tax(?:e|es)|ht|sin iva|mas iva|iva (?:no incluido|excluido|esclusa|escluso)|senza iva|piu iva|sem (?:impostos|iva)|kdv haric|arti kdv|без ндс|税抜き?|税別|부가세 ?별도|不含税|未税";
 // Another cost, or the order a free delivery takes.
-const COST = "(?:standard |next day |home |express )?(?:delivery|shipping|postage)(?: fee| costs?| from)?|versand(?:kosten)?|lieferung|livraison|frais de port|envio|gastos de envio|spedizione|spese di spedizione|frete|kargo(?: ucreti)?|доставка|送料|配送料|배송비?|运费|deposit|pfand|eco ?part(?:icipation)?|dont|gift wrap|warranty|care plan|적립금?|ポイント";
+const COST = "(?:earn|get|collect) \\d+ (?:\\p{L}+ )?points(?: worth)?|(?:standard |next day |home |express )?(?:delivery|shipping|postage)(?: fee| costs?| from)?|versand(?:kosten)?|lieferung|livraison|frais de port|envio|gastos de envio|spedizione|spese di spedizione|frete|kargo(?: ucreti)?|доставка|送料|配送料|배송비?|运费|deposit|pfand|eco ?part(?:icipation)?|dont|gift wrap|warranty|care plan|적립금?|ポイント";
 const OVER = "(?:free )?(?:delivery|shipping|returns|orders?|spend|versand|versandkostenfrei|lieferung|livraison|envio|spedizione|frete|kargo|доставка)[\\p{L} ]{0,30} (?:over|above|from|ab|uber|des|a partir de|desde|oltre|acima de|от)";
 const END = (...lists: string[]) => new RegExp(`(?:${anyOf(...lists)})\\s*$`, "u");
 const START = (...lists: string[]) => new RegExp(`^\\s*(?:${anyOf(...lists)})`, "u");
@@ -113,8 +114,8 @@ const SUFFIX_LINE = new RegExp(`^(?:${anyOf(PER, "rrp|srp|msrp|uvp|pvpr|listenpr
 export const isRoleLine = (s: string): boolean => /[\p{L}\p{N}]/u.test(s) && s.replace(BEFORE_PRICE, " ").replace(ROLE_WORDS, " ").trim() === "" && s.search(ROLE_WORDS) >= 0;
 // Words of another condition, another sort of sale or another cost, wherever they stand on a short line beside the number.
 const NOT_IT = [
-  "used|pre ?owned|second ?hand|refurbished|renewed|open box|bid|bids|auction|cashback|minimum|min order|trade in|trade|deposit|delivery|shipping|postage|gift wrap|warranty|insurance|care plan|members?|club|subscribe|subscription|bundle|pay monthly|per month|monthly|instal?lments?|voucher|coupon|rent|hire|up to|you save|points",
-  "gebraucht|zustand gebraucht|generaluberholt|gebot|auktion|mindestbestellwert|mindestens|anzahlung|pfand|versand(?:kosten)?|lieferung|versicherung|mitglieder|monatlich|raten?|bis zu|miete",
+  "used|pre ?owned|second ?hand|refurbished|renewed|open box|bid|bids|auction|cashback|minimum|min order|trade in|trade|deposit|delivery|shipping|postage|gift wrap|warranty|insurance|care plan|members?|club|subscribe|subscription|bundle|pay monthly|per month|monthly|instal?lments?|voucher|coupon|subtotal|basket|sample|gift ?card|clubcard|rent|hire|up to|you save|points",
+  "gebraucht|zwischensumme|muster|gutschein|sous total|echantillon|carte cadeau|subtotale|campione|muestra|amostra|ara toplam|numune|подытог|小計|소계|小计|zustand gebraucht|generaluberholt|gebot|auktion|mindestbestellwert|mindestens|anzahlung|pfand|versand(?:kosten)?|lieferung|versicherung|mitglieder|monatlich|raten?|bis zu|miete",
   "d occasion|occasion|reconditionnee?|enchere|encheres|minimum de commande|reprise|acompte|livraison|frais de port|assurance|abonnes|par mois|jusqu a|location|segunda mano|reacondicionado|puja|subasta|pedido minimo|entrega|envio|seguro|socios|al mes|hasta|alquiler",
   "usato|ricondizionato|offerta minima|asta|ordine minimo|permuta|acconto|spedizione|assicurazione|al mese|fino a|noleggio|usado|seminovo|recondicionado|lance|leilao|pedido minimo|entrada|frete|seguro|por mes|ate|aluguel",
   "ikinci el|yenilenmis|teklif|acik artirma|minimum|asgari|takas|pesinat|kargo|sigorta|aylik|taksit|kiralik|б у|бу|восстановленный|ставка|аукцион|минимальн\\p{L}*|обмен|доставка|страховка|в месяц|аренда",
@@ -126,7 +127,7 @@ const NOT_IT_END = END("from|ab|da|desde|des|a partir de|от|с|up to|over|befo
 const HARMLESS = within(...FREE_SHIPPING, "home delivery in stock|(?:inkl|incl|inc) (?:mwst|vat|versand)");
 /** Whether a short line right above a number says it is something else. */
 export const isLabelOfOther = (s: string): boolean => { const left = s.replace(HARMLESS, " ").trim(); return NOT_IT_WORDS.test(left) || NOT_IT_END.test(left) || isRoleLine(left); };
-const BELOW = new RegExp(`^(?:for \\d+ (?:months|weeks|years)|\\d+ ?x|x ?\\d+|per \\p{L}+|sem juros|sin intereses|sans frais|${anyOf(PER, NET)})|${anyOf("used|pre ?owned|second ?hand|refurbished|open box|bids?|auction|cashback|trade|gebraucht|gebot|occasion|enchere|segunda mano|puja|usato|asta|usado|seminovo|lance|ikinci el|teklif|б у|ставка|中古|入札|중고|입찰|二手|出价")}`, "u");
+const BELOW = new RegExp(`^(?:${MONTHS}$|for \\d+ (?:weeks|years)|\\d+ ?x|x ?\\d+|per \\p{L}+|sem juros|sin intereses|sans frais|${anyOf(PER, NET)})|${anyOf("used|pre ?owned|second ?hand|refurbished|open box|bids?|auction|cashback|trade|gebraucht|gebot|occasion|enchere|segunda mano|puja|usato|asta|usado|seminovo|lance|ikinci el|teklif|б у|ставка|中古|入札|중고|입찰|二手|出价")}`, "u");
 /** Whether the line right below a number does. */
 export const isTailOfOther = (s: string): boolean => BELOW.test(s.trim());
 /** ... what the number above it is. */

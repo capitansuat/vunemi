@@ -237,7 +237,7 @@ class Look {
     if (!block || (block.by === "part" && !this.allButBrand((this.rows[r - block.up] as Row).text))) return null;
     const anchor = r - block.up;
     if (block.up < 0 ? !this.beforeName(r, k, anchor) : !this.clear(r, k, anchor, price)) return null;
-    return this.laterPrice(r, k, price) ? null : block;
+    return this.laterPrice(r, k, price, anchor) ? null : block;
   }
 
   private allButBrand(heading: string): boolean {
@@ -326,17 +326,18 @@ class Look {
   /** Whether a line is where something else begins, or says the product is sold out or has no price. */
   private begins(r: number): boolean {
     const text = (this.rows[r] as Row).text;
-    if (this.stops(r)) return true;
+    if (this.stops(r) || this.isBuyLine(r)) return true;
     if (/^\s*(?:[-*+]\s+)?\*\*[^*]+\*\*\s*$/.test(text) && this.ownWords(text)) return true;
     const l = folded(text);
     return roles.SOLD_OUT.test(l) || roles.NO_PRICE.test(l);
   }
-  /** Where other products begin, or the product ends. */
+  private isBuyLine = (r: number) => roles.isBuyLine(folded((this.rows[r] as Row).text));
+  /** Where other products begin. */
   private stops(r: number): boolean {
     const text = (this.rows[r] as Row).text;
     const l = folded(text);
     if (/(?:^|\[)\s*#{1,6}\s/.test(text.replace(/^\s*[-*+]\s+/, "")) && !(l !== "" && this.neutralLine(this.line(r)) && !text.includes("["))) return true;
-    return roles.OTHERS.test(l) || roles.isBuyLine(l) || this.isLinkLine(r);
+    return roles.OTHERS.test(l) || this.isLinkLine(r);
   }
   /** Nothing but links to other things: not within the page, to a picture, the brand, its shop or reviews. Pictures aside. */
   private isLinkLine(r: number): boolean {
@@ -354,11 +355,16 @@ class Look {
   }
 
   /** Whether a number soon after could be the price this one was struck out for, or is another variant's. */
-  private laterPrice(r: number, k: number, price: number): boolean {
-    const last = Math.min(r + AHEAD, this.rows.length - 1);
+  private laterPrice(r: number, k: number, price: number, anchor: number): boolean {
+    const end = (i: number) => Math.min(i + AHEAD, this.rows.length - 1);
+    let last = end(r);
     const old = this.oldAmounts(r, last);
+    // After a buy button it is another product's or an extra's, but for variants and sellers: each has a line of its own above, or a button.
+    const variant = r - 1 > anchor && this.spans(r - 1)?.length === 0 && this.ownWords((this.rows[r - 1] as Row).text);
+    let bought = false;
     for (let i = r; i <= last; i++) {
       if (i > r && this.stops(i)) return false;
+      if (i > r && !bought && this.isBuyLine(i)) { bought = true; last = end(i); }
       const spans = this.spans(i) ?? [];
       for (let j = i === r ? k + 1 : 0; j < spans.length; j++) {
         const s = spans[j] as PriceSpan;
@@ -366,6 +372,12 @@ class Look {
         if (this.equal(s, price)) continue;
         if (kind === "words" && s.price === "doubt") continue;
         if (kind === "neutral" && s.price !== "doubt" && s.price.amount > price && old.has(cents(s.price.amount))) continue;
+        if (bought) {
+          if (kind !== "neutral") continue;
+          if (variant) return true;
+          for (let b = i + 1; b <= end(i) && !this.stops(b); b++) if (this.isBuyLine(b)) return true;
+          continue;
+        }
         if (kind === "words" || kind === "neutral" || !this.fits(kind, i, j, price)) return true;
       }
     }
