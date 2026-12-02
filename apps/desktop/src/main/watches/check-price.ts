@@ -2,7 +2,7 @@
 
 import { t } from "@vunemi/i18n";
 import { askPrice } from "./ask.js";
-import { answerOf, type Check, hashOf, missedAnswer, report, rung2Due, sameDay, withAnswer } from "./check.js";
+import { answerOf, type Check, currencyOf, hashOf, missedAnswer, report, rung2Due, sameDay, withAnswer } from "./check.js";
 import { gtinKey, foldName } from "./codes.js";
 import { judgePrice } from "./conditions.js";
 import { findPrices } from "./money.js";
@@ -23,7 +23,6 @@ const MAX_TOLD = 20;
 type Priced = Watch & { spec: { kind: "price" } };
 const watchOf = (c: Check): Priced | null => { const w = c.watch(); return w?.spec.kind === "price" ? (w as Priced) : null; };
 const isOut = (r: PriceReading) => r.gone === true || r.stock === "out";
-const currencyOf = (w: Watch) => w.identity?.currency ?? w.known?.currency ?? w.last?.currency ?? "";
 
 export async function checkPrice(c: Check, r: ReadResult): Promise<void> {
   const w = watchOf(c);
@@ -183,11 +182,14 @@ async function elsewhere(c: Check): Promise<void> {
   const w = watchOf(c);
   if (!w || w.outStreak < OUT_TWICE || w.candidate) return;
   if (sameDay(w.rung3At, c.now)) return;
+  const before = w.rung3At;
   if (!c.write((s) => { s.rung3At = c.now; })) return;
   const given = watchOf(c);
   if (!given) return;
   let found: Found;
   try { found = await (c.d.sellers ?? sellersOf(c))(given, c.signal); } catch (error) { return report(error); }
+  // The model was needed but may not be started now: the day is not spent, and an idle tick looks again.
+  if ("later" in found) return void c.defer("sellers", (s) => { if (before === undefined) delete s.rung3At; else s.rung3At = before; });
   if ("report" in found) return foundElsewhere(c, found.report);
   if ("switch" in found || "candidate" in found) return changeSeller(c, found);
 }
@@ -203,14 +205,14 @@ function foundElsewhere(c: Check, offer: Extract<Found, { report: unknown }>["re
   c.write((s) => { s.elsewhere = [...(s.elsewhere ?? []), offer.url].slice(-MAX_TOLD); }, { at: c.now, kind: "report", text, ...(now !== "" && { now }), url: offer.url });
 }
 
-/** The search through the same hidden reader; the model only where it may be started now, else a name alone decides nothing. */
+/** The search through the same hidden reader; the model is asked only while it may be started. */
 const sellersOf = (c: Check) => async (w: Watch, signal: AbortSignal): Promise<Found> =>
-  findSellers(w, { read: (url, s) => c.d.reader.read(url, s), model: c.free() ? await c.model() : null, blocked: blockedOf(c), now: c.now, signal });
+  findSellers(w, { read: (url, s) => c.d.reader.read(url, s), model: await c.model(), free: () => c.free(), blocked: blockedOf(c), now: c.now, signal });
 
 const blockedOf = (c: Check) => (host: string): boolean => c.d.blocked?.(host) ?? false;
 
 /** The watch moves to another seller and says so, with an undo; or a candidate waits for the user's answer, told once. */
-function changeSeller(c: Check, found: Exclude<Found, { none: true } | { report: unknown }>): void {
+function changeSeller(c: Check, found: Extract<Found, { switch: unknown } | { candidate: unknown }>): void {
   const w = watchOf(c);
   // A "back in stock" watch stays with its page; a candidate the user has not answered is not replaced.
   if (!w || w.spec.condition.when === "back" || w.refused.includes("switch" in found ? found.switch.url : found.candidate.url)) return;

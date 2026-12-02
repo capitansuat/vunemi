@@ -40,6 +40,9 @@ export const RUNG2_MS = 6 * HOUR;
 const FAILURES = 3;
 const SENTENCES = 4; // calls a day
 
+/** The currency the watch's prices are in: as its product states it, else as last accepted, else as last read. */
+export const currencyOf = (w: Watch): string => w.identity?.currency || w.known?.currency || w.last?.currency || "";
+
 export const hashOf = (text: string): string => createHash("sha256").update(text).digest("hex");
 
 function localDay(at: number): string {

@@ -25,6 +25,12 @@ export function foldName(name: unknown): string {
   return /[\p{L}\p{N}]/u.test(out) ? out : "";
 }
 
+/** A name's words, folded as names are, for telling whether two names have any in common; one letter or digits alone are none. */
+export function nameWords(name: unknown): string[] {
+  if (typeof name !== "string" || name.length > MAX_NAME) return [];
+  return [...new Set(lower(name).split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => w.length >= 2 && /\p{L}/u.test(w)))];
+}
+
 export const foldCode = (s: string) => lower(s).replace(/[\s./\p{Pd}]/gu, "");
 /** A manufacturer number fit for comparing, or undefined: short ones, zeros and "N/A" are not. */
 export function mpnKey(mpn: unknown): string | undefined {

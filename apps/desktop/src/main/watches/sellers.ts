@@ -1,35 +1,40 @@
 // Rung 3: the same product at other sellers, where the watched page is gone or out of stock. A switch to another product,
 // a used one or a wrong price would break the user's trust, so the watch moves by itself only on an exact product code
-// under strict terms; anything less is asked, and a "back in stock" watch never moves.
+// under strict terms; anything less is asked, with every reason, and a "back in stock" watch never moves.
 
 import type { ChatModel } from "@vunemi/agent-core";
 import { checkNavigation, searchUrl } from "@vunemi/browser";
 import { t, type MessageKey } from "@vunemi/i18n";
 import { askSame } from "./ask.js";
-import { sameDay } from "./check.js";
-import { brandKey, gtinKey, labelledCodes, mpnKey, sameGtin } from "./codes.js";
+import { currencyOf, sameDay } from "./check.js";
+import { brandKey, foldName, gtinKey, labelledCodes, mpnKey, nameWords, sameGtin } from "./codes.js";
 import { judgePrice } from "./conditions.js";
 import { cents } from "./place.js";
 import { readPrice } from "./price.js";
 import { mainOffer, sameProduct, type Offer, type PageData } from "./product.js";
 import type { PageReader } from "./reader.js";
+import { mainText } from "./reading.js";
 import { priceEvent, priceText, readingText, shown } from "./say.js";
 import { pageKey } from "./structured.js";
-import type { Candidate, Found, Identity, PriceReading, Source, Watch, WatchEvent } from "./types.js";
+import type { Candidate, Found, Identity, PriceReading, Source, Watch, WatchEvent, Why } from "./types.js";
 
 export interface SellerDeps {
   read: PageReader["read"];
-  /** Null where there is none, or it may not be started now: a name alone then decides nothing. */
+  /** Null where there is none: a name alone then decides nothing. */
   model: ChatModel | null;
+  /** Whether the model may be started now; asked before each call. */
+  free(): boolean;
   blocked(host: string): boolean;
   now: number;
   signal: AbortSignal;
 }
 
 const MAX_RESULTS = 6;
+const MAX_ASKED = 3; // model calls in one search
 const WEEK_MS = 7 * 24 * 3_600_000;
 const MAX_QUERY = 200;
 const MAX_REFUSED = 200;
+const BLOCK_CHARS = 1_200; // of the product's text, from its name on
 const NONE: Found = { none: true };
 
 type Priced = Watch & { spec: { kind: "price" } };
@@ -37,21 +42,36 @@ type Elsewhere = Offer & { url: string };
 
 // ---- Addresses ----
 
-/**
- * The part of a host a seller owns, without a list of public suffixes: the last two labels, three where the second to
- * last is a short one such as "co" or "com" ("shop.co.uk"). Also the seller's name, as the user sees it.
- */
+// Second-level labels under a two-letter country code that are not a seller's own ("shop.co.uk", "shop.com.tr").
+const SECOND_LEVEL = new Set("co com net org ac gov edu or ne go gob nic".split(" "));
+// Hosts where each subdomain is another owner's shop.
+const SHARED = ["myshopify.com", "github.io", "gitlab.io", "blogspot.com", "wixsite.com", "square.site", "netlify.app", "vercel.app", "pages.dev", "web.app", "firebaseapp.com", "herokuapp.com", "wordpress.com", "bigcartel.com", "webflow.io", "weebly.com", "tumblr.com", "appspot.com", "azurewebsites.net"];
+
+/** The part of a host a seller owns, as the user sees it: "www2.hm.com" is "hm.com", "shop.co.uk" stays, as does "s1.myshopify.com". */
 export function sellerOf(url: string): string {
   let host: string;
-  try { host = new URL(url).hostname.toLowerCase().replace(/\.$/, "").replace(/^www\./, ""); } catch { return ""; }
+  try { host = new URL(url).hostname.toLowerCase().replace(/\.$/, "").replace(/^www\d*\./, ""); } catch { return ""; }
   if (/^[\d.]+$/.test(host) || host.includes(":")) return host;
   const labels = host.split(".");
-  if (labels.length <= 2) return host;
-  return labels.slice((labels[labels.length - 2] as string).length <= 3 ? -3 : -2).join(".");
+  const shared = SHARED.find((s) => host.endsWith(`.${s}`));
+  if (shared) return labels.slice(-(shared.split(".").length + 1)).join(".");
+  const n = labels.length;
+  const country = n >= 3 && (labels[n - 1] as string).length === 2 && SECOND_LEVEL.has(labels[n - 2] as string);
+  return labels.slice(country ? -3 : -2).join(".");
 }
 
 const hostname = (url: string) => { try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 const secure = (url: string) => { try { return new URL(url).protocol === "https:"; } catch { return false; } };
+
+/** An advert, or the redirect it goes through: never a result. */
+function isAdvert(url: string): boolean {
+  let u: URL;
+  try { u = new URL(url); } catch { return true; }
+  const host = u.hostname.toLowerCase();
+  const under = (d: string) => host === d || host.endsWith(`.${d}`);
+  return ["doubleclick.net", "googleadservices.com", "googlesyndication.com", "adservice.google.com"].some(under) ||
+    (under("bing.com") && /^\/aclick/.test(u.pathname)) || (under("duckduckgo.com") && /^\/y\.js/.test(u.pathname));
+}
 
 /** A search result's own address: DuckDuckGo hands out its links through a redirect of its own. */
 function unwrapped(href: string): string | null {
@@ -66,15 +86,17 @@ function unwrapped(href: string): string | null {
 }
 
 const isRefused = (w: Watch, url: string) => w.refused.some((r) => r === url || (pageKey(r) !== undefined && pageKey(r) === pageKey(url)));
+const addressOf = (w: Watch) => (w.spec.kind === "mail" ? "" : w.spec.url);
 
-/** The results to open: other sellers' pages, one for each, in the order the search gave them. */
+/** The results to open: other sellers' pages, one for each, those in the page's main part first, each part in the search's order. */
 export function resultsOf(page: PageData, w: Watch, blocked: (host: string) => boolean): string[] {
   const search = new Set([sellerOf(searchUrl("x")), sellerOf(page.url)]);
   const taken = new Set([sellerOf(addressOf(w)), ...w.sources.map((s) => sellerOf(s.url))]);
   const out: string[] = [];
-  for (const link of page.links) {
+  for (const link of [...page.links.filter((l) => l.main), ...page.links.filter((l) => !l.main)]) {
+    if (isAdvert(link.href)) continue;
     const url = unwrapped(link.href);
-    if (url === null) continue;
+    if (url === null || isAdvert(url)) continue;
     const seller = sellerOf(url);
     if (seller === "" || search.has(seller) || taken.has(seller)) continue;
     if (isRefused(w, url) || blocked(hostname(url)) || checkNavigation(url) !== null) continue;
@@ -84,8 +106,6 @@ export function resultsOf(page: PageData, w: Watch, blocked: (host: string) => b
   }
   return out;
 }
-
-const addressOf = (w: Watch) => (w.spec.kind === "mail" ? "" : w.spec.url);
 
 // ---- Looking ----
 
@@ -97,18 +117,15 @@ function abroad(identity: Identity): Identity {
 
 /** What is searched for: the GTIN, else brand and manufacturer number, else the name. It goes to an outside search site. */
 function queryOf(identity: Identity): string {
-  const gtin = gtinKey(identity.gtin);
-  if (gtin !== undefined) return (identity.gtin as string).trim();
+  if (gtinKey(identity.gtin) !== undefined) return (identity.gtin as string).trim();
   if (brandKey(identity.brand) !== undefined && mpnKey(identity.mpn) !== undefined) return shown(`${identity.brand} ${identity.mpn}`, MAX_QUERY);
   return shown(identity.name, MAX_QUERY);
 }
 
-const currencyOf = (w: Watch) => w.known?.currency || w.identity?.currency || w.last?.currency || "";
-
 /**
  * Other sellers of the watched product, once its page is gone or out of stock: one search, at most six results, each
  * judged by what its page states. The first result that is worth anything, in the search's order, is the answer; price
- * never chooses among them.
+ * never chooses among them. `later`: the model was needed while it may not be started; the search is to be made again.
  */
 export async function findSellers(w: Watch, d: SellerDeps): Promise<Found> {
   if (w.spec.kind !== "price" || !w.identity) return NONE;
@@ -118,11 +135,12 @@ export async function findSellers(w: Watch, d: SellerDeps): Promise<Found> {
   // A wall or anything else that is not a reading ends the try for the day.
   const search = await d.read(searchUrl(query), d.signal);
   if (d.signal.aborted || "unread" in search) return NONE;
+  const asks = { left: MAX_ASKED };
   for (const url of resultsOf(search.page, w, d.blocked)) {
     const r = await d.read(url, d.signal);
     if (d.signal.aborted) return NONE;
     if ("unread" in r) continue;
-    const found = await judged(w as Priced, identity, url, r.page, d);
+    const found = await judged(w as Priced, identity, url, r.page, d, asks);
     if (d.signal.aborted) return NONE;
     if (found) return found;
   }
@@ -152,7 +170,48 @@ function twoCodes(page: PageData, identity: Identity, offer: Offer): boolean {
   return new Set(all).size > 1;
 }
 
-async function judged(w: Priced, identity: Identity, url: string, page: PageData, d: SellerDeps): Promise<Found | null> {
+/** A brand on one side that the other's brand, or else its name, does not hold. */
+function brandsClash(a: Identity, b: Identity): boolean {
+  const clash = (x: Identity, y: Identity) => {
+    const own = brandKey(x.brand);
+    if (own === undefined) return false;
+    const other = brandKey(y.brand);
+    return other !== undefined ? !own.includes(other) && !other.includes(own) : !foldName(y.name).includes(own);
+  };
+  return clash(a, b) || clash(b, a);
+}
+
+/** Names with no word in common are of two things, whatever a code says; where one has no words there is nothing to tell. */
+function shareNoWord(a: string, b: string): boolean {
+  const [x, y] = [nameWords(a), nameWords(b)];
+  return x.length > 0 && y.length > 0 && !x.some((w) => y.includes(w));
+}
+
+const AROUND = "(?<![\\p{L}\\p{N}])";
+const AFTER = "(?![\\p{L}\\p{N}])";
+// What says a product is not new, in the 11 languages; plain "used" (and its likes) only in a name, where it is not "used for".
+const NOT_NEW = "refurb\\p{L}*|renewed|reconditioned|open[- ]box|pre[- ]?owned|second[- ]hand|ex[- ]display|grade [abc]|b[- ]ware|generalüberholt\\p{L}*|gebraucht\\p{L}*|reconditionn\\p{L}*|d['’]occasion|reacondicionad[oa]s?|seminuev[oa]s?|ricondizionat[oa]|recondicionad[oa]s?|seminov[oa]s?|ikinci el|yenilenmiş|б/у|восстановленн\\p{L}*|подержанн\\p{L}*|уценённ\\p{L}*";
+const ASIAN = "中古|整備済|リファービッシュ|중고|리퍼|二手|翻新|官翻";
+const USED_TEXT = new RegExp(`${AROUND}(?:${NOT_NEW})${AFTER}|${ASIAN}|${AROUND}(?:condition|zustand|état|estado|condizione|condição|durum|состояние)\\s*[:：-]\\s*(?:used|usad[oa]|usat[oa]|occasion|kullanılmış)${AFTER}`, "iu");
+const USED_NAME = new RegExp(`${AROUND}(?:${NOT_NEW}|used|usad[oa]|usat[oa]|occasion|kullanılmış)${AFTER}|${ASIAN}`, "iu");
+
+/** Whether the offer's name, or the product's own text (from its name on), says it is not new, whatever its structured data says. */
+function saysUsed(page: PageData, offer: Offer): boolean {
+  if (USED_NAME.test(offer.identity.name)) return true;
+  const text = mainText(page);
+  const name = foldName(offer.identity.name);
+  const gtin = offer.identity.gtin;
+  let at = -1;
+  let i = 0;
+  for (const line of text.split("\n")) {
+    if ((name !== "" && foldName(line).includes(name)) || (gtin !== undefined && line.includes(gtin))) { at = i; break; }
+    i += line.length + 1;
+  }
+  // Where its name is not to be found, the whole text speaks for it.
+  return USED_TEXT.test(at < 0 ? text : text.slice(at, at + BLOCK_CHARS));
+}
+
+async function judged(w: Priced, identity: Identity, url: string, page: PageData, d: SellerDeps, asks: { left: number }): Promise<Found | null> {
   const at = page.url || url;
   // Where the page ended up counts: not the watch's own seller, nor one it left, nor what the user said no to.
   const seller = sellerOf(at);
@@ -162,26 +221,39 @@ async function judged(w: Priced, identity: Identity, url: string, page: PageData
   if (!offer || offer.price === null || offer.price <= 0 || offer.stock !== "in" || !offer.currency || offer.currency !== currencyOf(w)) return null;
   const same = sameProduct(identity, offer.identity);
   if (same === "no") return null;
-  let why: Candidate["why"] | undefined;
+  const back = w.spec.condition.when === "back";
+  const why: Why[] = [];
   let differs = "";
-  if (!sameGtin(identity, offer.identity)) {
+  const unlike = brandsClash(identity, offer.identity) || shareNoWord(identity.name, offer.identity.name);
+  if (sameGtin(identity, offer.identity)) {
+    // A code another product was given by mistake, or a bundle under it: the names and brands tell, with no model.
+    if (unlike) why.push("differs");
+  } else {
+    const byName = same === "name";
+    if (back || (byName && unlike)) return null;
+    if (unlike) why.push("differs");
     // One manufacturer number may cover several colours, and a name proves nothing: the model is asked what differs.
-    if (same === "name" && !d.model) return null;
-    const asked = d.model ? await askSame({ model: d.model, signal: d.signal }, identity, offer.identity) : { same: "unsure" as const, differs: "" };
-    if (d.signal.aborted || asked.same === "different") return null;
-    if (same === "name" || asked.same !== "same") { why = "name"; differs = asked.differs; }
+    const model = !unlike && asks.left > 0 ? d.model : null;
+    if (model) {
+      if (!d.free()) return { later: true };
+      asks.left--;
+      const asked = await askSame({ model, signal: d.signal }, identity, offer.identity);
+      if (d.signal.aborted || asked.same === "different") return null;
+      if (byName || asked.same !== "same") { why.push(byName ? "name" : "mpn"); differs = asked.differs; }
+    } else if (byName) return null;
+    else why.push("mpn");
   }
-  const known = w.known && w.known.currency === offer.currency ? w.known.price : undefined;
-  why ??= twoCodes(page, identity, offer) ? "codes"
-    : offer.condition === "used" ? "used"
-      : offer.condition === "unstated" ? "unstated"
-        : known === undefined || cents(offer.price) * 2 < cents(known) ? "cheap"
-          : w.switchedAt !== undefined && d.now - w.switchedAt < WEEK_MS ? "recent"
-            : undefined;
+  if (twoCodes(page, identity, offer)) why.push("codes");
+  if (offer.condition === "used" || saysUsed(page, offer)) why.push("used");
+  else if (offer.condition === "unstated") why.push("unstated");
+  const known = w.known && w.known.currency === offer.currency ? cents(w.known.price) : undefined;
+  if (known === undefined || cents(offer.price) * 2 < known) why.push("cheap");
+  else if (cents(offer.price) * 2 > known * 3) why.push("dear");
+  if (w.switchedAt !== undefined && d.now - w.switchedAt < WEEK_MS) why.push("recent");
   const found: Elsewhere = { ...offer, identity: withoutPlace(offer.identity), url: at };
   // It waits for its own page: an exact match elsewhere is only told.
-  if (w.spec.condition.when === "back") return why === undefined || why === "recent" ? { report: found } : null;
-  if (why === undefined) return { switch: found };
+  if (back) return why.every((r) => r === "recent") ? { report: found } : null;
+  if (why.length === 0) return { switch: found };
   return {
     candidate: {
       url: at, name: shown(offer.identity.name), price: offer.price, currency: offer.currency, why,
@@ -207,12 +279,20 @@ export function switchEvent(w: Watch, to: Elsewhere, now: number): WatchEvent {
   return { at: now, kind: "switch", text, ...(was !== "" && { was }), now: readingText(readingOf(to)), url: to.url };
 }
 
+/** A candidate's reasons; one written before they were a list is one. */
+export const reasonsOf = (c: Candidate): Why[] => (Array.isArray(c.why) ? c.why : [c.why as unknown as Why]);
+
+/** Every reason, in the user's words, and what the model said differs. */
+function reasonsText(c: Candidate): string {
+  const all = reasonsOf(c).map((r) => t(`watches.event.why.${r}` satisfies MessageKey));
+  if (c.differs) all.push(t("watches.event.modelDiffers", { differs: shown(c.differs) }));
+  return all.join(" ");
+}
+
 /** The question a candidate puts to the user. */
 export function candidateEvent(c: Candidate, now: number): WatchEvent {
-  const why = t(`watches.event.why.${c.why}` satisfies MessageKey);
-  const differs = c.differs ? ` ${t("watches.event.why.differs", { differs: shown(c.differs) })}` : "";
   const price = priceText(c.price, c.currency);
-  return { at: now, kind: "candidate", text: t("watches.event.candidate", { seller: sellerOf(c.url), now: price, why: `${why}${differs}` }), now: price, url: c.url };
+  return { at: now, kind: "candidate", text: t("watches.event.candidate", { seller: sellerOf(c.url), now: price, why: reasonsText(c) }), now: price, url: c.url };
 }
 
 const readingOf = (o: Offer): PriceReading => ({ price: o.price, currency: o.currency ?? "", stock: o.stock });
@@ -228,7 +308,8 @@ export function applySwitch(w: Watch, to: Elsewhere, now: number): void {
   if (w.spec.kind !== "price") return;
   const was: Source = {
     url: w.spec.url, seller: sellerOf(w.spec.url), identity: w.identity ?? { name: "" }, checkedAt: now,
-    ...(w.last && { last: w.last }), ...(w.known && { known: w.known }), ...(w.lastReported && { lastReported: w.lastReported }), ...(w.met !== undefined && { met: w.met }),
+    ...(w.last && { last: w.last }), ...(w.known && { known: w.known }), ...(w.lastReported && { lastReported: w.lastReported }),
+    ...(w.met !== undefined && { met: w.met }), ...(w.toldGone && { toldGone: true }),
   };
   w.sources = [...w.sources.filter((s) => s.url !== to.url && s.url !== was.url), was];
   const reading = readingOf(to);
@@ -246,7 +327,11 @@ export function applySwitch(w: Watch, to: Elsewhere, now: number): void {
   fresh(w);
 }
 
-/** Back to the seller it moved away from, the latest time; the other is not offered again. The event, or null where there is nothing to undo. */
+/**
+ * Back to the seller it moved away from, the latest time; the other is not offered again. What is restored is that
+ * seller as its daily looks last left it, not as it was at the switch. The event for the caller to write and tell, or
+ * null where there is nothing to undo.
+ */
 export function undoSwitch(w: Watch, now: number): WatchEvent | null {
   const back = w.sources.at(-1);
   if (w.spec.kind !== "price" || !back || w.switchedTo === undefined || w.switchedTo !== w.spec.url) return null;
@@ -259,26 +344,30 @@ export function undoSwitch(w: Watch, now: number): WatchEvent | null {
   w.refused = withRefused(w, other);
   delete w.switchedTo;
   fresh(w);
-  const event: WatchEvent = { at: now, kind: "undo", text: t("watches.event.undo", { seller: sellerOf(back.url), other: sellerOf(other) }), url: back.url };
-  w.events.push(event);
-  return event;
+  // That its page was gone was told: it is not told again.
+  if (back.toldGone) w.toldGone = true;
+  return { at: now, kind: "undo", text: t("watches.event.undo", { seller: sellerOf(back.url), other: sellerOf(other) }), url: back.url };
 }
 
 const withRefused = (w: Watch, url: string) => [...w.refused.filter((u) => u !== url), url].slice(-MAX_REFUSED);
 
-/** "Watch this one": the candidate the user saw becomes the watched page, the week's limit aside. Null where it is not the one waiting. */
+/**
+ * "Watch this one": the candidate the user saw becomes the watched page, the week's limit aside; its reasons stay in
+ * what is told. The event for the caller to write and tell, or null where it is not the one waiting.
+ */
 export function acceptCandidate(w: Watch, url: string, now: number): WatchEvent | null {
   const c = w.candidate;
   if (w.spec.kind !== "price" || !c || c.url !== url) return null;
-  const condition: Offer["condition"] = c.why === "used" ? "used" : c.why === "unstated" ? "unstated" : "new";
+  const reasons = reasonsOf(c);
+  // A condition that is not among its reasons was stated new.
+  const condition: Offer["condition"] = reasons.includes("used") ? "used" : reasons.includes("unstated") ? "unstated" : "new";
   const to: Elsewhere = { identity: c.identity ?? { name: c.name }, price: c.price, currency: c.currency, stock: "in", condition, source: "ld", url: c.url };
   const from = sellerOf(w.spec.url);
   const price = priceText(c.price, c.currency);
   const was = w.known ? priceText(w.known.price, w.known.currency) : "";
+  const why = reasonsText(c);
   applySwitch(w, to, now);
-  const event: WatchEvent = { at: now, kind: "switch", text: t("watches.event.chosen", { seller: sellerOf(c.url), now: price, from }), ...(was !== "" && { was }), now: price, url: c.url };
-  w.events.push(event);
-  return event;
+  return { at: now, kind: "switch", text: t("watches.event.chosen", { seller: sellerOf(c.url), now: price, from, why }), ...(was !== "" && { was }), now: price, url: c.url };
 }
 
 /** "No": the candidate goes, and its address is never offered again. False where it is not the one waiting. */
@@ -299,7 +388,7 @@ export interface SourceLook { source: Partial<Source>; event?: WatchEvent }
  * An earlier seller, once a local day: told when it meets the watch's condition there, as the watch itself would be, so
  * one value is told once. It is never moved back to by itself. Null where it is not due, or the look was stopped.
  */
-export async function lookAtSource(w: Watch, s: Source, d: Omit<SellerDeps, "model">): Promise<SourceLook | null> {
+export async function lookAtSource(w: Watch, s: Source, d: Pick<SellerDeps, "read" | "blocked" | "now" | "signal">): Promise<SourceLook | null> {
   if (w.spec.kind !== "price" || sameDay(s.checkedAt, d.now)) return null;
   const checked: SourceLook = { source: { checkedAt: d.now } };
   if (d.blocked(hostname(s.url))) return checked;

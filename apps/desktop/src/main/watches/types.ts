@@ -27,17 +27,23 @@ export interface PriceReading { price: number | null; currency: string; stock: "
 /** The model's answer for a text: what it read of a price (nothing, where that was not taken), or whether the list is the same. */
 export interface Rung2 { hash: string; read?: PriceReading; same?: boolean }
 
-/** Another seller's page for the same product, waiting for the user's answer. `identity`: what its page states, for watching it. */
-export interface Candidate { url: string; name: string; price: number; currency: string; why: "used" | "unstated" | "name" | "cheap" | "codes" | "recent"; differs?: string; identity?: Identity }
+/** Why another seller's page is asked about rather than switched to. */
+export type Why = "used" | "unstated" | "name" | "mpn" | "cheap" | "dear" | "codes" | "recent" | "differs";
+
+/**
+ * Another seller's page for the same product, waiting for the user's answer. `why`: every reason that applies (a store
+ * written before held one, as a string). `differs`: what the model said differs. `identity`: what its page states, for watching it.
+ */
+export interface Candidate { url: string; name: string; price: number; currency: string; why: Why[]; differs?: string; identity?: Identity }
 
 /** A seller the watch moved away from: what it was there, for an undo, and how it stands there now, checked once a day. */
 export interface Source {
   url: string; seller: string; identity: Identity; last?: PriceReading; checkedAt?: number;
-  known?: { price: number; currency: string }; lastReported?: PriceReading; met?: boolean;
+  known?: { price: number; currency: string }; lastReported?: PriceReading; met?: boolean; toldGone?: boolean;
 }
 
 /** What a look at other sellers came to. */
-export type Found = { switch: Offer & { url: string } } | { candidate: Candidate } | { report: Offer & { url: string } } | { none: true };
+export type Found = { switch: Offer & { url: string } } | { candidate: Candidate } | { report: Offer & { url: string } } | { none: true } | { later: true };
 
 export interface WatchEvent { at: number; kind: "report" | "switch" | "candidate" | "unreadable" | "undo"; text: string; was?: string; now?: string; url: string }
 

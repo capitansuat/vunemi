@@ -11,12 +11,13 @@
 
 import { t } from "@vunemi/i18n";
 import { CATCH_UP_MS, latestSlot, type Schedule } from "../automations.js";
-import { Check, report, rung2Due, RUNG2_MS, sane, sentenceLeft, since, type CheckOptions, type WatchDeps } from "./check.js";
+import { Check, report, rung2Due, RUNG2_MS, sameDay, sane, sentenceLeft, since, type CheckOptions, type WatchDeps } from "./check.js";
 import { checkList, checkMailWatch, checkText } from "./check-page.js";
 import { checkPrice } from "./check-price.js";
 import { firstReading, type FirstReading } from "./first.js";
 import { unreadText } from "./say.js";
-import type { Watch, WatchSpec } from "./types.js";
+import { acceptCandidate, refuseCandidate, undoSwitch } from "./sellers.js";
+import type { Watch, WatchEvent, WatchSpec } from "./types.js";
 
 export type { WatchDeps } from "./check.js";
 export type { FirstReading } from "./first.js";
@@ -72,6 +73,37 @@ export class WatchService {
     const w = this.d.store.get(id);
     if (!w || this.running || this.waiting > 0 || this.d.locked() || !this.d.online() || this.d.allowed(w.spec.kind) !== null) return false;
     await this.start(w, {});
+    return true;
+  }
+
+  /** Undo of the latest switch to another seller; written, told and logged as a check's event is. False where there is none to undo. */
+  undoSwitch(id: string): boolean {
+    return this.answer(id, (w) => undoSwitch(w, this.d.now()));
+  }
+
+  /** "Watch this one", for the candidate at this address only (the one the user saw). */
+  acceptCandidate(id: string, url: string): boolean {
+    return this.answer(id, (w) => acceptCandidate(w, url, this.d.now()));
+  }
+
+  /** "No", for the candidate at this address only; that address is never offered again. */
+  refuseCandidate(id: string, url: string): boolean {
+    const w = this.d.store.get(id);
+    if (!w || !refuseCandidate(structuredClone(w), url)) return false;
+    return this.d.store.change(id, (s) => { refuseCandidate(s, url); });
+  }
+
+  /** What the user said of a watch, with the event it makes: tried on a copy first, so nothing is written for nothing. */
+  private answer(id: string, edit: (w: Watch) => WatchEvent | null): boolean {
+    const w = this.d.store.get(id);
+    if (!w || !edit(structuredClone(w))) return false;
+    let event: WatchEvent | null = null;
+    const done = this.d.store.change(id, (s) => { event = edit(s); if (event) s.events.push(event); });
+    const stored = this.d.store.get(id);
+    if (!done || !event || !stored) return false;
+    for (const tell of [this.d.notify, this.d.log]) {
+      try { tell.call(this.d, stored, event); } catch (error) { report(error); }
+    }
     return true;
   }
 
@@ -134,6 +166,7 @@ export class WatchService {
     const now = this.d.now();
     return open.find((w) => {
       if (!w.doubtful || since(this.lookedAt.get(w.id), now) < RUNG2_MS) return false;
+      if (w.doubtful === "sellers") return !sameDay(w.rung3At, now);
       return w.doubtful === "sentence" ? sentenceLeft(w, now) : rung2Due(w, now);
     }) ?? null;
   }

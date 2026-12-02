@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -295,7 +295,7 @@ describe("gone or out of stock", () => {
   });
 
   it("not while one waits for the user's answer", async () => {
-    addPrice({ when: "change" }, { candidate: { url: "https://b.example/", name: "Lamp", price: 5, currency: "GBP", why: "name" } });
+    addPrice({ when: "change" }, { candidate: { url: "https://b.example/", name: "Lamp", price: 5, currency: "GBP", why: ["name"] } });
     for (let i = 0; i < 4; i++) await hour(stated(549, "OutOfStock"));
     expect(sellersAsked).toBe(0);
   });
@@ -1357,7 +1357,7 @@ describe("another seller", () => {
 
   it("a candidate is told once and waits; no other is looked for meanwhile", async () => {
     const id = addPrice();
-    state.found = { candidate: { url: B, name: "Lumo Desk Lamp", price: 250, currency: "GBP", why: "cheap" } };
+    state.found = { candidate: { url: B, name: "Lumo Desk Lamp", price: 250, currency: "GBP", why: ["cheap"] } };
     answer = stated(549, "OutOfStock");
     await pass(60 * HOUR, HOUR);
     expect(sellersAsked).toBe(1);
@@ -1389,6 +1389,51 @@ describe("another seller", () => {
     await hour(); await hour();
     expect(reads).not.toContain(B);
     expect(w(id).spec).toMatchObject({ url: URL_ });
+  });
+
+  it("where the model is needed but may not be started, the day is not spent and an idle tick looks again", async () => {
+    let free = false;
+    service = make({ sellers: async (_w, _s) => { sellersAsked++; return free ? state.found : { later: true }; } });
+    state.found = { switch: there };
+    const id = addPrice();
+    answer = stated(549, "OutOfStock");
+    await hour(); await hour();
+    expect(sellersAsked).toBe(1);
+    expect(w(id)).toMatchObject({ doubtful: "sellers", spec: { url: URL_ } });
+    expect(w(id).rung3At).toBeUndefined();
+    free = true;
+    await pass(6 * HOUR + 5 * MIN);
+    expect(w(id).spec).toMatchObject({ url: B });
+    expect(notices.map((e) => e.kind)).toEqual(["switch"]);
+  });
+
+  it("undo, accept and refuse from the window: by id and the address seen, written, told and logged", async () => {
+    const candidate = { url: B, name: "Lumo Desk Lamp", price: 520, currency: "GBP", why: ["unstated" as const], identity: { name: "Lumo Desk Lamp", gtin: GTIN } };
+    const id = addPrice({ when: "change" }, { candidate });
+    expect(service.acceptCandidate(id, "https://other.example/x")).toBe(false);
+    expect(service.acceptCandidate("nope", B)).toBe(false);
+    expect(notices).toEqual([]);
+    expect(service.acceptCandidate(id, B)).toBe(true);
+    expect(w(id)).toMatchObject({ spec: { url: B }, switchedTo: B });
+    expect(service.undoSwitch(id)).toBe(true);
+    expect(service.undoSwitch(id)).toBe(false);
+    expect(w(id)).toMatchObject({ spec: { url: URL_ }, refused: [B] });
+    expect(notices.map((e) => e.kind)).toEqual(["switch", "undo"]);
+    expect(logs).toEqual(notices);
+    expect(w(id).events).toEqual(notices);
+    store.change(id, (s) => { s.candidate = { ...candidate, url: OLD }; });
+    expect(service.refuseCandidate(id, B)).toBe(false);
+    expect(service.refuseCandidate(id, OLD)).toBe(true);
+    expect(w(id)).toMatchObject({ refused: [B, OLD] });
+    expect(w(id).candidate).toBeUndefined();
+  });
+
+  it("reads a candidate kept as one reason", () => {
+    const id = addPrice({ when: "change" }, { candidate: { url: B, name: "L", price: 5, currency: "GBP", why: ["name"] } });
+    const raw = JSON.parse(stored());
+    raw.items[0].candidate.why = "name";
+    writeFileSync(join(dir, "watches.json"), JSON.stringify(raw));
+    expect(new WatchStore(join(dir, "watches.json")).get(id)?.candidate?.why).toEqual(["name"]);
   });
 
   it("the seller it left is looked at once a day, told when it meets the condition, and never moved back to", async () => {

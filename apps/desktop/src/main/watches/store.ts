@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { t } from "@vunemi/i18n";
-import type { NewWatch, Watch } from "./types.js";
+import type { NewWatch, Watch, Why } from "./types.js";
 
 export const MAX_WATCHES = 20;
 const MAX_EVENTS = 20;
@@ -31,6 +31,8 @@ export class WatchStore {
   constructor(private readonly file: string) {
     const stored = this.read();
     this.items = Array.isArray(stored.items) ? stored.items : [];
+    // A candidate kept before its reasons were a list held one.
+    for (const w of this.items) if (w.candidate && !Array.isArray(w.candidate.why)) w.candidate.why = [w.candidate.why as unknown as Why];
   }
 
   list(): Watch[] {
