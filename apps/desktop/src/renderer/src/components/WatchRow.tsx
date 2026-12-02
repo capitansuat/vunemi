@@ -4,12 +4,14 @@
  * Every text comes from the main process (watches/view.ts); what came from a
  * page is rendered as text only, never as markup. A candidate is answered for
  * the address shown on it, and nothing here reaches a model: "Ask about this"
- * only leaves a draft in a new conversation, for the user to send or not.
+ * only leaves a quoted source in a new conversation's composer, for the user
+ * to ask about or not. Main takes its text from the stored event (R52).
  */
 
 import { useEffect, useRef, useState } from "react";
 import { MessageSquare, Play, Trash2, Undo2 } from "lucide-react";
 import { formatDate, t } from "@vunemi/i18n";
+import type { WatchQuote } from "@vunemi/agent-core";
 import type { WatchEventView, WatchView } from "../../../shared/ipc.js";
 import { composerDrafts } from "../lib/composer-drafts.js";
 import { useStore } from "../store.js";
@@ -25,10 +27,11 @@ type Result = WatchView[] | boolean;
 export type WatchAct = (id: string, fn: () => Promise<Result>) => void;
 
 /** The watches, kept current, and a way to change one that shows what went wrong and holds its row while it runs. */
-export function useWatches(): { rows: WatchView[] | null; error: string | null; busy: string | null; act: WatchAct } {
+export function useWatches(): { rows: WatchView[] | null; error: string | null; busy: ReadonlySet<string>; act: WatchAct } {
   const [rows, setRows] = useState<WatchView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  // Each row is held while its own action runs; another row's may run meanwhile.
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
     let live = true;
@@ -42,29 +45,33 @@ export function useWatches(): { rows: WatchView[] | null; error: string | null; 
 
   const act: WatchAct = (id, fn) => {
     setError(null);
-    setBusy(id);
+    setBusy((b) => new Set(b).add(id));
     fn()
       .then((result) => {
         if (result === false) setError(t("watches.row.notNow"));
         else if (Array.isArray(result)) setRows(result);
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => setBusy((b) => (b === id ? null : b)));
+      .finally(() =>
+        setBusy((b) => {
+          const next = new Set(b);
+          next.delete(id);
+          return next;
+        }),
+      );
   };
   return { rows, error, busy, act };
 }
 
-/** A report as a quoted draft: said where it came from, every line quoted, and room for the user's own question. */
-export function askDraft(title: string, e: WatchEventView): string {
-  const lines = [e.text, ...(e.was ? [t("watches.row.was", { was: e.was })] : []), ...(e.now ? [t("watches.card.now", { now: e.now })] : []), ...(e.url ? [e.url] : [])];
-  const quoted = lines.flatMap((line) => line.split("\n")).map((line) => `> ${line}`).join("\n");
-  return `${t("watches.ask", { title, at: when(e.at) })}\n${quoted}\n\n`;
+/** The report as a quoted source: the watch and the event's time, which main looks up; the text only to show it here. */
+export function watchQuote(watchId: string, e: WatchEventView): WatchQuote {
+  return Object.freeze({ version: 1 as const, kind: "watch" as const, watchId, at: e.at, text: e.quote });
 }
 
-/** A new conversation with the report in its composer, not sent. */
-async function askAbout(title: string, e: WatchEventView): Promise<boolean> {
+/** A new conversation with the report quoted in its composer, not sent: the user writes the question. */
+async function askAbout(watchId: string, e: WatchEventView): Promise<boolean> {
   await useStore.getState().newSession();
-  composerDrafts.change(useStore.getState().sessions.current, "text", askDraft(title, e));
+  composerDrafts.change(useStore.getState().sessions.current, "quote", watchQuote(watchId, e));
   requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("[data-composer-question]")?.focus());
   return true;
 }
@@ -89,7 +96,7 @@ export function WatchRow({ row, busy, act, focused = false, onDeleted }: { row: 
   const [latest, ...older] = row.events;
   const c = row.candidate;
   const every = row.schedule.kind === "hourly" ? `h${row.schedule.every}` : "daily";
-  const ask = (e: WatchEventView) => act(row.id, () => askAbout(row.title, e));
+  const ask = (e: WatchEventView) => act(row.id, () => askAbout(row.id, e));
   const event = (e: WatchEventView, i: number) => (
     <li key={`${e.at}-${i}`} className="rounded-lg bg-surface-2 px-2.5 py-2 text-[12px]">
       <div className="text-[11px] text-faint">{when(e.at)}</div>
@@ -199,7 +206,7 @@ export function Watches({ heading = "text-[12px] font-medium text-muted" }: { he
       <h2 id="watches-heading" className={heading}>{t("watches.row.heading")}</h2>
       {rows !== null && rows.length === 0 && !deleted && <p className="mt-2 text-[13px] text-faint">{t("watches.row.empty")}</p>}
       <ul className="mt-2 space-y-2">
-        {rows?.map((row) => <WatchRow key={row.id} row={row} busy={busy === row.id} act={act} focused={focus === row.id} onDeleted={setDeleted} />)}
+        {rows?.map((row) => <WatchRow key={row.id} row={row} busy={busy.has(row.id)} act={act} focused={focus === row.id} onDeleted={setDeleted} />)}
       </ul>
       {deleted && (
         <div role="status" className="mt-2 flex items-center gap-3 rounded-lg bg-surface-2 px-3 py-2 text-[12.5px] text-muted">

@@ -68,7 +68,12 @@ export class WatchService {
   /** Ends the running check, which then counts for nothing: on quit, or where everything is forgotten. */
   stop(): void { this.running?.check?.abort(); }
 
-  /** After any change to the store: a check whose watch was deleted, paused or changed meanwhile ends now, not at the next tick. */
+  /**
+   * After any change to the store: a check whose watch was deleted, paused or changed meanwhile ends now, not at the
+   * next tick. That includes a check's own switch to another seller, which changes the source: the switch is written
+   * and told first, the slot is spent (the check wrote), and what that check would have done after it is left to the
+   * next check of the new page, as the tick would leave it.
+   */
   settle(): void {
     const { check } = this.running ?? {};
     if (check && !check.signal.aborted && !check.watch()) check.abort();

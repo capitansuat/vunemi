@@ -61,7 +61,7 @@ import { onLastPageWatch, watchWindow } from "./watches/ipc.js";
 import { PageReader } from "./watches/reader.js";
 import { WatchService } from "./watches/service.js";
 import { WatchStore } from "./watches/store.js";
-import { watchNote, watchNotice } from "./watches/view.js";
+import { watchNote, watchNotice, watchQuoteText } from "./watches/view.js";
 import { forgetOldPictures, loadImage, loadImageWith, readImageText } from "./images.js";
 import type { AgentSession, SessionOptions } from "./session.js";
 import { SessionCoordinatorHost } from "./session-coordinator-host.js";
@@ -764,7 +764,14 @@ const nothingRuns = (): boolean => !session.running && session.queued.length ===
 async function watchModel(): Promise<ChatModel | null> {
   const spec = automations.model;
   if (!spec || !(await modelLoaded(spec, settings.modelSettings, { endpoint: (s) => engine.endpoint(s), busy: () => engine.busy() }))) return null;
-  return createModel(spec, modelConfig(spec, settings.modelSettings, (s) => engine.endpoint(s)));
+  let model: ChatModel;
+  try {
+    model = createModel(spec, modelConfig(spec, settings.modelSettings, (s) => engine.endpoint(s)));
+  } catch {
+    return null; // a kind this build has no settings for
+  }
+  // The built-in engine is held while it answers, so it is not unloaded under the question.
+  return engine.endpoint(spec) ? { id: model.id, chat: (req, onChunk) => engine.hold(() => model.chat(req, onChunk)) } : model;
 }
 
 const watchService: WatchService = new WatchService({
@@ -782,7 +789,8 @@ const watchService: WatchService = new WatchService({
     return connectors.isOn(id) && connectors.isPartOn(id, "read") ? null : t(key);
   },
   notify(w, e) {
-    const notice = watchNotice(w, e, { locked: appLock.isLocked, userMade: watchActions.answering });
+    // libnotify reads a body as markup: on Linux a page's "<" stays a "<".
+    const notice = watchNotice(w, e, { locked: appLock.isLocked, userMade: watchActions.answering, markup: platform.id === "linux" });
     if (!notice || !Notification.isSupported()) return;
     const shown = new Notification(notice);
     shown.on("click", () => openWatch(w.id));
@@ -793,6 +801,8 @@ const watchService: WatchService = new WatchService({
   blocked: blockedHost,
 });
 const watchActions = watchWindow({ store: watchStore, service: watchService, now: Date.now });
+/** "Ask about this": a watch report is quoted from the store, never from what the window sent (R52). */
+const watchQuote = (watchId: string, at: number): string | null => watchQuoteText(watchStore, watchId, at);
 const lastPageWatch = onLastPageWatch(watchStore, () => watchReader.clearData());
 // Whoever changed it (the window, a check, a tool): a check of a watch paused or deleted ends, the rows follow.
 watchStore.onChange = () => {
@@ -1071,7 +1081,7 @@ function record(event: AgentEvent): void {
 
 const sessionOptions: SessionOptions = {
   standingGrant: () => currentGrant,
-  validateQuotedSource: source => validateQuotedSource(source, conversations.currentId, conversations.peek(conversations.currentId)?.events ?? []),
+  validateQuotedSource: source => validateQuotedSource(source, conversations.currentId, conversations.peek(conversations.currentId)?.events ?? [], watchQuote),
   taskPermissions:{store:taskPermissions,sessionId:()=>conversations.currentId,epoch:()=>({...taskPermissionEpoch})},
   tools,
   fileRoots: () => roots.snapshot(),
@@ -1334,13 +1344,13 @@ function downloadRequest(req: unknown): DownloadRequest {
 // call's result. Whether the message runs now or waits its turn is the
 // session's business, not the renderer's.
 handle(CH.startRun, async (_e, req: StartRunRequest) => {
-  const quote = req.quotedSource === undefined ? undefined : validateQuotedSource(req.quotedSource, conversations.currentId, conversations.peek(conversations.currentId)?.events ?? []);
+  const quote = req.quotedSource === undefined ? undefined : validateQuotedSource(req.quotedSource, conversations.currentId, conversations.peek(conversations.currentId)?.events ?? [], watchQuote);
   await session.submit(String(req.goal), String(req.model), attach(req.attachments), mentionRefs(req.mentions), quote);
   automations.setModel(String(req.model));
 });
 
 handle(CH.steerRun, async (_e, req: StartRunRequest) => {
-  const quote = req.quotedSource === undefined ? undefined : validateQuotedSource(req.quotedSource, conversations.currentId, conversations.peek(conversations.currentId)?.events ?? []);
+  const quote = req.quotedSource === undefined ? undefined : validateQuotedSource(req.quotedSource, conversations.currentId, conversations.peek(conversations.currentId)?.events ?? [], watchQuote);
   await session.steer(String(req.goal), String(req.model), attach(req.attachments), mentionRefs(req.mentions), quote);
   automations.setModel(String(req.model));
 });
@@ -2363,8 +2373,9 @@ handle(CH.forgetEverything, async () => {
   await embedded.clearData();
   // The watches, what they kept and what their pages left (R22).
   watchService.stop();
-  watchStore.clear();
-  await watchReader.clearData();
+  // What can't be written is removed with the file below; the rest of forgetting goes on.
+  try { watchStore.clear(); } catch (err) { console.error("[vunemi] watches, forgetting:", err instanceof Error ? err.message : String(err)); }
+  await watchReader.clearData().catch((err: unknown) => console.error("[vunemi] watches, clearing what pages left:", err instanceof Error ? err.message : String(err)));
   await activity.clear();
   await artefacts.clear();
   await vault.clear();

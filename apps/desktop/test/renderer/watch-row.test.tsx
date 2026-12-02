@@ -4,8 +4,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { setLocale, t } from "@vunemi/i18n";
 import type { WatchView } from "../../src/shared/ipc.js";
 
+const holder = vi.hoisted(() => ({ hooks: [] as any[], index: 0 }));
 vi.mock("react", async (load) => ({
   ...(await load<typeof import("react")>()),
+  useState: (initial: any) => {
+    const i = holder.index++;
+    if (!(i in holder.hooks)) holder.hooks[i] = typeof initial === "function" ? initial() : initial;
+    return [holder.hooks[i], (next: any) => { holder.hooks[i] = typeof next === "function" ? next(holder.hooks[i]) : next; }];
+  },
   useEffect: () => {},
   useRef: () => ({ current: null }),
 }));
@@ -16,7 +22,7 @@ vi.mock("../../src/renderer/src/store.js", () => {
   return { useStore };
 });
 
-const { WatchRow, askDraft } = await import("../../src/renderer/src/components/WatchRow.js");
+const { WatchRow, useWatches, watchQuote } = await import("../../src/renderer/src/components/WatchRow.js");
 const { composerDrafts } = await import("../../src/renderer/src/lib/composer-drafts.js");
 
 const HOSTILE = `<img src=x onerror="window.pwned=1">`;
@@ -24,7 +30,7 @@ const row = (over: Partial<WatchView> = {}): WatchView => ({
   id: "w1", title: "Lamp", kind: "price", url: "https://shop.example/p/lamp", seller: "shop.example", when: "every hour", schedule: { kind: "hourly", every: 1 },
   enabled: true, now: "£549.00 · in stock", lastCheckAt: 1_700_000_000_000, canUndoSwitch: true,
   candidate: { url: "https://other.example/item/9", seller: "other.example", name: `Lumo ${HOSTILE}`, now: "£499.00", why: "Only the name matches, not a product code." },
-  events: [{ at: 1_700_000_000_000, kind: "report", text: `The page now says: “${HOSTILE}”\nsecond line`, was: "old", now: HOSTILE, url: "https://shop.example/p/lamp" }],
+  events: [{ at: 1_700_000_000_000, kind: "report", text: `The page now says: “${HOSTILE}”\nsecond line`, was: "old", now: HOSTILE, url: "https://shop.example/p/lamp", quote: `The page now says: “${HOSTILE}”\nsecond line` }],
   ...over,
 });
 
@@ -96,7 +102,7 @@ describe("a watch's row", () => {
     expect(html.match(/<button[^>]*>/g)?.every((b) => b.includes("disabled"))).toBe(true);
   });
 
-  it("“Ask about this” leaves the report in a new conversation as a quoted draft, not sent", async () => {
+  it("“Ask about this” leaves the report as a quoted source in a new conversation, not sent", async () => {
     const newSession = vi.fn(async () => { state.current = "s2"; });
     state.newSession = newSession;
     const { act } = acting();
@@ -104,13 +110,27 @@ describe("a watch's row", () => {
     button(view, t("watches.row.ask")).props.onClick();
     await settle();
     expect(newSession).toHaveBeenCalledOnce();
-    const draft = composerDrafts.read("s2").text;
-    expect(draft).toBe(askDraft("Lamp", row().events[0]!));
-    expect(draft.startsWith(t("watches.ask", { title: "Lamp", at: "" }).split(",")[0]!)).toBe(true);
-    // Every line of the page's text is quoted.
-    const quoted = draft.split("\n").slice(1).filter(Boolean);
-    expect(quoted.every((l) => l.startsWith("> "))).toBe(true);
-    expect(quoted).toContain("> second line");
+    const draft = composerDrafts.read("s2");
+    // The watch and the event's time, which main looks up; the text only shows it here.
+    expect(draft.quote).toEqual({ version: 1, kind: "watch", watchId: "w1", at: 1_700_000_000_000, text: row().events[0]!.quote });
+    expect(draft.quote).toEqual(watchQuote("w1", row().events[0]!));
+    expect(draft.text).toBe("");
     expect(api.startRun).not.toHaveBeenCalled();
+  });
+});
+
+describe("the watches' list", () => {
+  it("holds each row while its own action runs; another row's goes on", async () => {
+    holder.hooks = [];
+    let finish: (v: boolean) => void = () => {};
+    const draw = () => { holder.index = 0; return useWatches(); };
+    draw().act("w1", () => new Promise<boolean>((r) => { finish = r; }));
+    draw().act("w2", async () => true);
+    expect([...draw().busy]).toEqual(["w1", "w2"]);
+    await settle();
+    expect([...draw().busy]).toEqual(["w1"]);
+    finish(true);
+    await settle();
+    expect(draw().busy.size).toBe(0);
   });
 });

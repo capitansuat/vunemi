@@ -91,12 +91,11 @@ export function watchWindow(d: WatchWindowDeps): WatchWindow {
       return list();
     },
     undoDelete() {
+      // Kept while the store is full: once there is room again (one deleted from chat, say), Undo still brings it back.
+      if (deleted && d.store.list().length >= MAX_WATCHES) throw new Error(t("watches.full", { max: MAX_WATCHES }));
       const w = deleted;
       deleted = null;
-      if (w) {
-        if (d.store.list().length >= MAX_WATCHES) throw new Error(t("watches.full", { max: MAX_WATCHES }));
-        d.store.restore(w);
-      }
+      if (w) d.store.restore(w);
       return list();
     },
     async run(id) {

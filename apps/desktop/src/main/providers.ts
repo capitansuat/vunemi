@@ -125,20 +125,26 @@ export async function probeProviders(
  * Whether this model is loaded now and may be asked without loading it: the
  * built-in engine running it and not busy loading or testing; Ollama listing it
  * among the models in memory (/api/ps); LM Studio's own list saying "loaded";
- * llama.cpp listing it, as loaded where it says. Asking is all this does: a
- * model that is not loaded stays so, and anything unclear is false.
+ * llama.cpp listing it, as loaded where it says; a remote server when it
+ * answers. Asking is all this does: a model that is not loaded stays so, and
+ * anything unclear is false.
  */
 export async function modelLoaded(spec: string, settings: LocalModelSettings, engine: { endpoint: VunemiEndpoint; busy(): boolean }): Promise<boolean> {
   let parsed: { kind: string; model: string };
   try { parsed = parseModelSpec(spec); } catch { return false; }
   const { kind, model } = parsed;
   if (kind === "vunemi") return engine.endpoint(spec) !== null && !engine.busy();
-  if (!LOCAL.includes(kind as LocalKind)) return false;
-  const base = settings.endpoints[kind as LocalKind];
   const get = async (url: string): Promise<unknown> => {
     const res = await fetch(url, { signal: AbortSignal.timeout(2_000) });
     return res.ok ? await res.json() : null;
   };
+  // A remote server loads nothing on this computer: it is there when it answers at all (R53).
+  if (!LOCAL.includes(kind as LocalKind)) {
+    const base = (DEFAULT_BASE_URLS as Record<string, string>)[kind];
+    if (!base) return false;
+    try { await fetch(`${base}/models`, { signal: AbortSignal.timeout(2_000) }); return true; } catch { return false; }
+  }
+  const base = settings.endpoints[kind as LocalKind];
   const same = (a: unknown) => typeof a === "string" && (a === model || a === `${model}:latest` || `${a}:latest` === model);
   try {
     if (kind === "ollama") {

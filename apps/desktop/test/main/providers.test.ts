@@ -130,9 +130,16 @@ describe("whether a model is loaded, for what runs in the background", () => {
   it("anything unclear is not loaded: a server away, an odd answer, a model elsewhere", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
     expect(await modelLoaded("ollama:qwen3:8b", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(false);
+    expect(await modelLoaded("openai:gpt", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(false);
     answer("nope");
     expect(await modelLoaded("lmstudio:a", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(false);
-    expect(await modelLoaded("openai:gpt", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(false);
     expect(await modelLoaded("not a spec", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(false);
+  });
+
+  it("a remote model needs no loading: available when its server answers at all (R53)", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => { urls.push(url); return new Response("", { status: 401 }); }));
+    expect(await modelLoaded("openai:gpt", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(true);
+    expect(urls).toEqual(["https://api.openai.com/v1/models"]);
   });
 });

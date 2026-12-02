@@ -1377,6 +1377,21 @@ describe("another seller", () => {
     expect(notices).toHaveLength(1);
   });
 
+  it("with settle wired as the app does, a switch ends its own check: told once, written, its slot kept", async () => {
+    store.onChange = () => service.settle();
+    const id = addPrice({ when: "below", target: 500 });
+    state.found = { switch: there };
+    answer = stated(549, "OutOfStock");
+    await hour(); await hour();
+    expect(notices.map((e) => e.kind)).toEqual(["switch"]);
+    expect(logs).toEqual(notices);
+    expect(w(id)).toMatchObject({ spec: { url: B }, switchedTo: B, lastReported: { price: 520 }, lastCheckAt: now, lastSlot: T0 + 2 * HOUR });
+    reads = [];
+    await hour(stated(520, "InStock", { url: B }));
+    expect(reads).toEqual([B]);
+    expect(notices).toHaveLength(1);
+  });
+
   it("a candidate is told once and waits; no other is looked for meanwhile", async () => {
     const id = addPrice();
     state.found = { candidate: { url: B, name: "Lumo Desk Lamp", price: 250, currency: "GBP", why: ["cheap"] } };

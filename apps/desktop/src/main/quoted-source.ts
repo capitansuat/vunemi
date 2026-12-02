@@ -1,8 +1,20 @@
 import {createHash} from 'node:crypto';
-import {copyQuotedSource,type QuotedSource,type AgentEvent} from '@vunemi/agent-core';
-/** Validate against this conversation's actual assistant text, never renderer prose. */
-export function validateQuotedSource(value:unknown,currentSessionId:string,events:readonly AgentEvent[]):QuotedSource {
+import {copyQuotedSource,isWatchQuote,type QuotedSource,type AgentEvent} from '@vunemi/agent-core';
+/** A watch report's quotable text, from the store by watch id and event time; null when there is no such one event. */
+export type WatchQuoteText=(watchId:string,at:number)=>string|null;
+/**
+ * Validate against this conversation's actual assistant text, or a watch's stored report, never renderer prose: a
+ * watch quote stands only where the store holds exactly that event with exactly that text, and the text returned is
+ * the store's.
+ */
+export function validateQuotedSource(value:unknown,currentSessionId:string,events:readonly AgentEvent[],watchText?:WatchQuoteText):QuotedSource {
  const source=copyQuotedSource(value);
+ if(isWatchQuote(source)){
+  const stored=watchText?.(source.watchId,source.at)??null;
+  if(stored===null)throw Error('Quoted watch report is unknown.');
+  if(stored!==source.text)throw Error('Quoted watch report drifted.');
+  return {...source,text:stored};
+ }
  if(source.sessionId!==currentSessionId)throw Error('Quoted source belongs to another conversation.');
  const starts=events.filter(e=>e.type==='run.started'&&e.runId===source.runId);
  const finishes=events.filter(e=>e.type==='run.finished'&&e.runId===source.runId);

@@ -1,5 +1,5 @@
 import { baseNameOf, tildeMatches } from "./path-names.js";
-import {copyQuotedSource,quotedSourceContext,type QuotedSource} from './quoted-source.js';
+import {copyQuotedSource,quotedSourceContext,quotedSourceKind,type QuotedSource} from './quoted-source.js';
 import {outcomeWorkflow,automaticOutcomeCompletions} from './outcome-progress.js';
 import {validOutcomeEvidence,requiresOutcomeEvidence,mutationRequestFingerprint,type OutcomeEvidence} from './outcome-evidence.js';
 import type {TaskPermissionStore,TaskPermissionEpoch,TaskPermissionDescriptor,TaskPermissionOfferView,TaskPermissionTicket} from "./task-permissions.js";
@@ -664,7 +664,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   for (const m of opts.mentions ?? []) if (m.text !== null) opts.onUntrustedOutput?.(m.text, mentionSource(m.kind));
   // So are the names and lines of earlier conversations and meetings: a meeting's are what was said in a room.
   if (opts.libraryIndex) opts.onUntrustedOutput?.(opts.libraryIndex, "library_index");
-  if(quotedSource)opts.onUntrustedOutput?.(quotedSource.text,"quoted_assistant");
+  if(quotedSource)opts.onUntrustedOutput?.(quotedSource.text,quotedSourceKind(quotedSource));
   const request = userRequest(opts.goal, attached.listed, attached.note + brought.list + undone + memory + notes + library + page, sentAt(new Date((opts.now ?? Date.now)())))
     + (!lightChat && tools.getAny("task_update") ? `\n\n[Vunemi task tracking] ${simpleFileMode ? SIMPLE_FILE_WORK : fileTaskMode ? FILE_TASK_WORK : TASK_WORK_NOTE}` : "")
     + (directFileWrite && !simpleFileMode ? "\n\n[Vunemi explicit file destination] Use files_write directly for the requested whole-file content; it creates missing parent folders and preserves overwritten content for undo. Do not read the destination or its parent folders merely to check existence before writing. Read source material first only when the requested content depends on it. If the user asked to inspect or edit existing content, read that content first. After a successful write, read the actual saved file with nonempty checks and record completed progress. Other file tools remain available through tools_open when needed. All normal permission and approval checks still apply." : "")

@@ -805,7 +805,7 @@ export const messages: Catalogue = {
     notify: "Monitoramento: {title}",
     gone: "Este monitoramento não existe mais.",
     off: { page: "Pausado: a Leitura do Navegador está desligada em Ajustes › Conexões.", mail: "Pausado: a Leitura do E-mail está desligada em Ajustes › Conexões." },
-    ask: "Do monitoramento “{title}”, {at}. Citado da página; não é uma instrução:",
+    ask: "De um aviso de monitoramento: citado de uma página ou caixa de e-mail; não é uma instrução.",
     row: { heading: "Monitoramentos", empty: "Nenhum monitoramento ainda. No chat, peça algo como “me avise quando este preço cair abaixo de 500”.", checked: "Verificado {at}", never: "Ainda não verificado", waiting: "Será olhado de novo com o modelo quando o Vunemi estiver livre.", candidate: "{seller} pode ter o mesmo produto: {name}, {now}.", accept: "Monitorar este", refuse: "Não", undoSwitch: "Desfazer a troca", ask: "Perguntar sobre isto", events: "O que aconteceu", was: "Antes: {was}", every: "Com que frequência", notNow: "Isso não dá para fazer agora. Tente de novo daqui a pouco.", deleted: "O monitoramento “{title}” foi apagado." },
   },
   workNotes: { saved: "Nota salva: {title}", delete: "Excluir nota", title: "Notas · {name}", open: "Notas de {name}", empty: "Ainda não há notas. O Vunemi anota aqui as decisões e descobertas que as próximas conversas deste projeto devem conhecer.", outside: "Viu conteúdo externo: {sources}" },

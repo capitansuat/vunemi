@@ -215,6 +215,8 @@ export interface WatchEventView {
   was?: string;
   now?: string;
   url: string;
+  /** What "Ask about this" quotes, made in main; main checks it against the stored event before a model sees it. */
+  quote: string;
 }
 
 /**

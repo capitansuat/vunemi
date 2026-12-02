@@ -24,4 +24,4 @@ export * from "./task-permissions.js";
 
 export {outcomeFingerprint,validOutcomeEvidence,requiresOutcomeEvidence,type OutcomeEvidence} from './outcome-evidence.js';
 
-export {validQuotedSource,copyQuotedSource,quotedSourceContext,type QuotedSource} from './quoted-source.js';
+export {validQuotedSource,copyQuotedSource,quotedSourceContext,isWatchQuote,type QuotedSource,type ConversationQuote,type WatchQuote} from './quoted-source.js';

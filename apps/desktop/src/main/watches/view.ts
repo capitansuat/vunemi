@@ -5,6 +5,7 @@ import type { WatchEventView, WatchView } from "../../shared/ipc.js";
 import { describeSchedule } from "../automations.js";
 import { priceText, readingText, shown, unreadText } from "./say.js";
 import { reasonsText, sellerOf, undoSwitch } from "./sellers.js";
+import type { WatchStore } from "./store.js";
 import type { Watch, WatchEvent } from "./types.js";
 
 const TITLE = 80;
@@ -50,16 +51,39 @@ const eventView = (e: WatchEvent): WatchEventView => ({
   ...(e.was && { was: e.was }),
   ...(e.now && { now: e.now }),
   url: e.url,
+  quote: quoteOf(e),
 });
+
+const MAX_QUOTE = 2_000; // as a quoted source may hold
+
+/**
+ * What "Ask about this" quotes of an event: its text, what it was and is now, and where; in no language of its own, so
+ * a change of language between showing and sending does not make it differ.
+ */
+export function quoteOf(e: WatchEvent): string {
+  const text = [e.text, e.was || e.now ? [e.was, e.now].filter(Boolean).join(" → ") : "", e.url].filter(Boolean).join("\n");
+  return text.length <= MAX_QUOTE ? text : `${text.slice(0, MAX_QUOTE - 1).replace(/[\uD800-\uDBFF]$/, "")}…`;
+}
+
+/** The quote of one stored event, by its watch and time; null where there is no such one (deleted, forged, two at once). */
+export function watchQuoteText(store: Pick<WatchStore, "get">, watchId: string, at: number): string | null {
+  const found = store.get(watchId)?.events.filter((e) => e.at === at) ?? [];
+  return found.length === 1 ? quoteOf(found[0]!) : null;
+}
 
 /**
  * A watch's notification, or null for one there is none of: what the user did themselves (an undo, a candidate they
- * chose), which they are looking at. While Vunemi is locked nothing of the page is shown.
+ * chose), which they are looking at. While Vunemi is locked nothing of the page is shown. `markup`: the system reads
+ * the body as markup (Linux), so `<`, `>` and `&` are escaped.
  */
-export function watchNotice(w: Pick<Watch, "title">, e: WatchEvent, opts: { locked: boolean; userMade: boolean }): { title: string; body: string } | null {
+export function watchNotice(w: Pick<Watch, "title">, e: WatchEvent, opts: { locked: boolean; userMade: boolean; markup?: boolean }): { title: string; body: string } | null {
   if (e.kind === "undo" || opts.userMade) return null;
-  return { title: t("watches.notify", { title: shown(w.title, TITLE) }), body: opts.locked ? "" : e.text };
+  const body = opts.locked ? "" : e.text;
+  return { title: t("watches.notify", { title: shown(w.title, TITLE) }), body: opts.markup ? escapeMarkup(body) : body };
 }
+
+/** Where the body is read as markup (libnotify on Linux), the page's text is shown as it is. */
+const escapeMarkup = (s: string): string => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 /** The activity log's line for a told event: kept per watch, under its title. */
 export function watchNote(w: Pick<Watch, "id" | "title">, e: WatchEvent): { tool: "watch"; actionClass: "read"; preview: string; runId: string; goal: string } {

@@ -113,7 +113,8 @@ export class Check {
 
   /**
    * The watch as it is stored now, while it is still what is being checked: there, not paused meanwhile, of the same
-   * source, and Vunemi may still read it. Null: whatever the check found is nobody's.
+   * source, and Vunemi may still read it. Null: whatever the check found is nobody's. After a switch to another seller
+   * written by this very check the source differs too, so the check ends there (WatchService.settle).
    */
   watch(): Watch | null {
     if (this.signal.aborted || this.d.locked()) return null;
