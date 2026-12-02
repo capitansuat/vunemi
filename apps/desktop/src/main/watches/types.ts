@@ -75,6 +75,8 @@ export interface Watch {
   /** How often the model gave no answer for the watch's sentence, in a row. */
   sentenceTries?: number;
   outStreak: number; rung2At?: number; rung3At?: number; switchedAt?: number; sentenceCalls?: { day: string; n: number };
+  /** Today's search for other sellers stopped where the model could not be asked: an idle look makes it once more. */
+  rung3Owed?: number;
   /** The address the latest switch moved to, while that switch can be undone. */
   switchedTo?: string;
   sources: Source[]; refused: string[]; candidate?: Candidate; events: WatchEvent[];

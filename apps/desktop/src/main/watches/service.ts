@@ -78,27 +78,30 @@ export class WatchService {
 
   /** Undo of the latest switch to another seller; written, told and logged as a check's event is. False where there is none to undo. */
   undoSwitch(id: string): boolean {
-    return this.answer(id, (w) => undoSwitch(w, this.d.now()));
+    return this.answer(id, (w, now) => undoSwitch(w, now));
   }
 
   /** "Watch this one", for the candidate at this address only (the one the user saw). */
   acceptCandidate(id: string, url: string): boolean {
-    return this.answer(id, (w) => acceptCandidate(w, url, this.d.now()));
+    return this.answer(id, (w, now) => acceptCandidate(w, url, now));
   }
 
   /** "No", for the candidate at this address only; that address is never offered again. */
   refuseCandidate(id: string, url: string): boolean {
+    if (this.d.locked()) return false;
     const w = this.d.store.get(id);
     if (!w || !refuseCandidate(structuredClone(w), url)) return false;
     return this.d.store.change(id, (s) => { refuseCandidate(s, url); });
   }
 
   /** What the user said of a watch, with the event it makes: tried on a copy first, so nothing is written for nothing. */
-  private answer(id: string, edit: (w: Watch) => WatchEvent | null): boolean {
+  private answer(id: string, edit: (w: Watch, now: number) => WatchEvent | null): boolean {
+    if (this.d.locked()) return false;
+    const now = this.d.now();
     const w = this.d.store.get(id);
-    if (!w || !edit(structuredClone(w))) return false;
+    if (!w || !edit(structuredClone(w), now)) return false;
     let event: WatchEvent | null = null;
-    const done = this.d.store.change(id, (s) => { event = edit(s); if (event) s.events.push(event); });
+    const done = this.d.store.change(id, (s) => { event = edit(s, now); if (event) s.events.push(event); });
     const stored = this.d.store.get(id);
     if (!done || !event || !stored) return false;
     for (const tell of [this.d.notify, this.d.log]) {
@@ -166,7 +169,7 @@ export class WatchService {
     const now = this.d.now();
     return open.find((w) => {
       if (!w.doubtful || since(this.lookedAt.get(w.id), now) < RUNG2_MS) return false;
-      if (w.doubtful === "sellers") return !sameDay(w.rung3At, now);
+      if (w.doubtful === "sellers") return sameDay(w.rung3Owed, now);
       return w.doubtful === "sentence" ? sentenceLeft(w, now) : rung2Due(w, now);
     }) ?? null;
   }

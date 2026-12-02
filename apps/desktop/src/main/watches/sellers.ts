@@ -11,6 +11,7 @@ import { brandKey, foldName, gtinKey, labelledCodes, mpnKey, nameWords, sameGtin
 import { judgePrice } from "./conditions.js";
 import { findPrices } from "./money.js";
 import { cents } from "./place.js";
+import { foldChars } from "./roles.js";
 import { readPrice } from "./price.js";
 import { mainOffer, sameProduct, type Offer, type PageData } from "./product.js";
 import type { PageReader } from "./reader.js";
@@ -98,6 +99,8 @@ export function resultsOf(page: PageData, w: Watch, blocked: (host: string) => b
     if (isAdvert(link.href)) continue;
     const url = unwrapped(link.href);
     if (url === null || isAdvert(url)) continue;
+    // Only https is ever switched to; a host ending in a dot is one written to look like another.
+    if (!secure(url) || hostname(url).endsWith(".")) continue;
     const seller = sellerOf(url);
     if (seller === "" || search.has(seller) || taken.has(seller)) continue;
     if (isRefused(w, url) || blocked(hostname(url)) || checkNavigation(url) !== null) continue;
@@ -191,12 +194,16 @@ function shareNoWord(a: string, b: string): boolean {
 const AROUND = "(?<![\\p{L}\\p{N}])";
 const AFTER = "(?![\\p{L}\\p{N}])";
 // What says a product is not new, in the 11 languages; plain "used" (and its likes) only in a name, where it is not "used for".
-const NOT_NEW = "refurb\\p{L}*|renewed|reconditioned|open[- ]box|pre[- ]?owned|second[- ]hand|ex[- ]display|grade [abc]|b[- ]ware|generalüberholt\\p{L}*|gebraucht\\p{L}*|reconditionn\\p{L}*|d['’]occasion|reacondicionad[oa]s?|seminuev[oa]s?|ricondizionat[oa]|recondicionad[oa]s?|seminov[oa]s?|ikinci el|yenilenmiş|б/у|восстановленн\\p{L}*|подержанн\\p{L}*|уценённ\\p{L}*";
+const NOT_NEW = "refurb\\p{L}*|renewed|reconditioned|open[- ]box|pre[- ]?owned|second[- ]hand|ex[- ]display|b[- ]ware|generalüberholt\\p{L}*|gebraucht\\p{L}*|reconditionn\\p{L}*|d['’]occasion|reacondicionad[oa]s?|seminuev[oa]s?|ricondizionat[oa]|recondicionad[oa]s?|seminov[oa]s?|ikinci el|yenilenmiş|б/у|восстановленн\\p{L}*|подержанн\\p{L}*|уценённ\\p{L}*";
 const ASIAN = "中古|整備済|リファービッシュ|중고|리퍼|二手|翻新|官翻";
-const USED_TEXT = new RegExp(`${AROUND}(?:${NOT_NEW})${AFTER}|${ASIAN}|${AROUND}(?:condition|zustand|état|estado|condizione|condição|durum|состояние)\\s*[:：-]\\s*(?:used|usad[oa]|usat[oa]|occasion|kullanılmış)${AFTER}`, "iu");
-const USED_NAME = new RegExp(`${AROUND}(?:${NOT_NEW}|used|usad[oa]|usat[oa]|occasion|kullanılmış)${AFTER}|${ASIAN}`, "iu");
+// Plain "used" and its likes, only where they stand as a condition: "(Used)", "Used -", "- used", "Condition: used".
+const PLAIN = "used|usad[oa]|usat[oa]|occasion|kullanılmış|gebraucht";
+const CONDITION = "condition|zustand|état|estado|condizione|condição|durum|состояние|状態|상태|成色";
+const AS_CONDITION = `(?:^|[(\\[,;|/–—-])\\s*(?:${PLAIN})\\s*(?:$|[)\\],;|/:–—-])|${AROUND}(?:${CONDITION})\\s*[:：-]\\s*(?:${PLAIN}|grade [abc])${AFTER}`;
+const USED_TEXT = new RegExp(`${AROUND}(?:${NOT_NEW})${AFTER}|${ASIAN}|${AS_CONDITION}`, "imu");
+const USED_NAME = USED_TEXT;
 
-/** The product's own text: from the first line with its name or GTIN on; where neither is to be found, the whole text speaks for it. */
+/** The product's own text: from the first line with its name or GTIN on; none where neither is to be found. */
 function blockOf(page: PageData, offer: Offer): string {
   const text = mainText(page);
   const name = foldName(offer.identity.name);
@@ -206,7 +213,7 @@ function blockOf(page: PageData, offer: Offer): string {
     if ((name !== "" && foldName(line).includes(name)) || (gtin !== undefined && line.includes(gtin))) return text.slice(i, i + BLOCK_CHARS);
     i += line.length + 1;
   }
-  return text;
+  return "";
 }
 
 /** Whether the offer's name or description, the product's, or its own text says it is not new, whatever its condition says. */
@@ -216,8 +223,10 @@ function saysUsed(page: PageData, offer: Offer, block: string): boolean {
 
 /** A price near the product in another currency: the page may sell it in that one, whatever its structured data says. */
 function otherCurrency(block: string, offer: Offer): boolean {
-  return findPrices(block).some((s) => s.price !== "doubt" && s.price.currency !== "" && s.price.currency !== offer.currency);
+  return block.split("\n").some((line) => !ASIDE.test(foldChars(line)) && findPrices(line).some((s) => s.price !== "doubt" && s.price.currency !== "" && s.price.currency !== offer.currency));
 }
+// A line about delivery, returns or an order's total is no price of the product's: "Free EU delivery over €50".
+const ASIDE = /(?<!\p{L})(?:delivery|shipping|postage|returns?|orders?|spend|basket|versand\p{L}*|lieferung|livraison|frais de port|envio|gastos de envio|spedizione|frete|kargo|доставк\p{L}*|送料|配送|배송|运费|包邮)(?!\p{L})/u;
 
 const MAX_LD = 2_000_000; // characters of structured data looked through
 const MAX_NODES = 20_000;
@@ -345,7 +354,7 @@ const readingOf = (o: Offer): PriceReading => ({ price: o.price, currency: o.cur
 
 /** Whatever was learnt of the old page's text and doubts is no use on another seller's page. */
 function fresh(w: Watch): void {
-  for (const k of ["place", "rung2", "rung2Missed", "moved", "toldDoubt", "toldGone", "doubtful", "unjudged"] as const) delete w[k];
+  for (const k of ["place", "rung2", "rung2Missed", "moved", "toldDoubt", "toldGone", "doubtful", "unjudged", "rung3Owed"] as const) delete w[k];
   w.outStreak = 0;
 }
 

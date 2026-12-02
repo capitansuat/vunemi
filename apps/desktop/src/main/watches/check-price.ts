@@ -181,15 +181,16 @@ function seemingPrice(page: PageData, w: Priced): { price: number; currency: str
 async function elsewhere(c: Check): Promise<void> {
   const w = watchOf(c);
   if (!w || w.outStreak < OUT_TWICE || w.candidate) return;
-  if (sameDay(w.rung3At, c.now)) return;
-  const before = w.rung3At;
-  if (!c.write((s) => { s.rung3At = c.now; })) return;
+  // One search a day. One the model could not be asked for is made once more, by a look while Vunemi is idle.
+  const again = sameDay(w.rung3At, c.now);
+  if (again && !sameDay(w.rung3Owed, c.now)) return;
+  if (again && !c.look) return void c.defer("sellers");
+  if (!c.write((s) => { s.rung3At = c.now; delete s.rung3Owed; })) return;
   const given = watchOf(c);
   if (!given) return;
   let found: Found;
   try { found = await (c.d.sellers ?? sellersOf(c))(given, c.signal); } catch (error) { return report(error); }
-  // The model was needed but may not be started now: the day is not spent, and an idle tick looks again.
-  if ("later" in found) return void c.defer("sellers", (s) => { if (before === undefined) delete s.rung3At; else s.rung3At = before; });
+  if ("later" in found) return again ? undefined : void c.defer("sellers", (s) => { s.rung3Owed = c.now; });
   if ("report" in found) return foundElsewhere(c, found.report);
   if ("switch" in found || "candidate" in found) return changeSeller(c, found);
 }

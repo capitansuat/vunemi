@@ -1391,20 +1391,37 @@ describe("another seller", () => {
     expect(w(id).spec).toMatchObject({ url: URL_ });
   });
 
-  it("where the model is needed but may not be started, the day is not spent and an idle tick looks again", async () => {
+  it("where the model is needed but may not be started, the day is spent; one idle look searches again", async () => {
     let free = false;
-    service = make({ sellers: async (_w, _s) => { sellersAsked++; return free ? state.found : { later: true }; } });
+    service = make({ sellers: async (_w, _s) => { sellersAsked++; return free && state.idle ? state.found : { later: true }; } });
     state.found = { switch: there };
     const id = addPrice();
     answer = stated(549, "OutOfStock");
-    await hour(); await hour();
+    state.idle = false;
+    const searched = now + 2 * HOUR;
+    for (let i = 0; i < 12; i++) await hour();
     expect(sellersAsked).toBe(1);
-    expect(w(id)).toMatchObject({ doubtful: "sellers", spec: { url: URL_ } });
-    expect(w(id).rung3At).toBeUndefined();
+    expect(w(id)).toMatchObject({ doubtful: "sellers", rung3At: searched, rung3Owed: searched, spec: { url: URL_ } });
+    state.idle = true;
     free = true;
-    await pass(6 * HOUR + 5 * MIN);
+    await pass(30 * MIN);
+    expect(sellersAsked).toBe(2);
     expect(w(id).spec).toMatchObject({ url: B });
     expect(notices.map((e) => e.kind)).toEqual(["switch"]);
+  });
+
+  it("one search a day, and at most one idle look again, whatever the model's state", async () => {
+    service = make({ sellers: async () => { sellersAsked++; return { later: true }; } });
+    const id = addPrice();
+    answer = stated(549, "OutOfStock");
+    state.idle = false;
+    for (let i = 0; i < 12; i++) await hour();
+    state.idle = true;
+    await pass(3 * HOUR); // still today: until 23:00
+    expect(sellersAsked).toBe(2);
+    expect(w(id).doubtful).toBeUndefined();
+    await pass(12 * HOUR); // past midnight
+    expect(sellersAsked).toBe(4); // the next day's search, and its one look again
   });
 
   it("undo, accept and refuse from the window: by id and the address seen, written, told and logged", async () => {
@@ -1426,6 +1443,13 @@ describe("another seller", () => {
     expect(service.refuseCandidate(id, OLD)).toBe(true);
     expect(w(id)).toMatchObject({ refused: [B, OLD] });
     expect(w(id).candidate).toBeUndefined();
+  });
+
+  it("the window's answers wait while Vunemi is locked", () => {
+    const id = addPrice({ when: "change" }, { candidate: { url: B, name: "L", price: 520, currency: "GBP", why: ["name"] } });
+    state.locked = true;
+    expect([service.acceptCandidate(id, B), service.refuseCandidate(id, B), service.undoSwitch(id)]).toEqual([false, false, false]);
+    expect(w(id).candidate).toBeDefined();
   });
 
   it("reads a candidate kept as one reason", () => {

@@ -99,7 +99,14 @@ describe("other sellers", () => {
     expect(await findSellers(watch(), deps())).toEqual({ none: true });
     const plain = "http://alpha.example/lamp";
     found([plain, sold(plain)]);
+    reads = [];
     expect(await findSellers(watch(), deps())).toEqual({ none: true });
+    expect(reads).toHaveLength(1); // an http result is not even opened
+    const dotted = "https://alpha.example./lamp";
+    found([dotted, sold(dotted)]);
+    reads = [];
+    expect(await findSellers(watch(), deps())).toEqual({ none: true });
+    expect(reads).toHaveLength(1);
     found([A, sold(A)]);
     blocked = ["alpha.example"];
     reads = [];
@@ -213,6 +220,28 @@ describe("other sellers", () => {
     expect(await findSellers(watch(), deps())).toMatchObject({ candidate: { why: ["dear"] } });
     found([A, sold(A, { price: 823.5 })]);
     expect(await findSellers(watch(), deps())).toHaveProperty("switch");
+  });
+
+  it("does not ask for what only looks like another currency or a used one", async () => {
+    for (const [whole, name] of [
+      ["Lumo Desk Lamp\n£520.00\nFree EU delivery over €50", "Lumo Desk Lamp"],
+      ["", "Lumo Desk Lamp, used for reading"],
+      ["Lumo Desk Lamp\nEnergy class: grade A\n£520.00", "Lumo Desk Lamp"],
+      ["Shop\nRefurbished deals\nHome", "Lumo Desk Lamp"],
+    ]) {
+      found([A, sold(A, { whole, name })]);
+      expect([name, whole, await findSellers(watch(), deps())]).toEqual([name, whole, expect.objectContaining({ switch: expect.anything() })]);
+    }
+  });
+
+  it("used as a condition in the name, or a grade beside a condition, is used", async () => {
+    for (const [whole, name] of [
+      ["", "Lumo Desk Lamp (Used)"], ["", "Used - Lumo Desk Lamp"], ["", "Lumo Desk Lamp - used"], ["", "Lumo desk lamp, used"], ["", "Lumo Desk Lamp [usato]"],
+      ["Lumo Desk Lamp\nCondition: Grade B\n£520.00", "Lumo Desk Lamp"], ["Lumo Desk Lamp\nZustand: gebraucht", "Lumo Desk Lamp"],
+    ]) {
+      found([A, sold(A, { whole, name })]);
+      expect([name, whole, await findSellers(watch(), deps())]).toEqual([name, whole, expect.objectContaining({ candidate: expect.objectContaining({ why: ["used"] }) })]);
+    }
   });
 
   it("refurbished in its name or in the product's text is used, whatever the structured data says", async () => {
