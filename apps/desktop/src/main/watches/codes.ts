@@ -67,7 +67,13 @@ const DIGITS = /\d[\d \t,;|/\p{Pd}]{0,200}/uy;
 
 /** The only distinct checksum-valid GTIN a label directly precedes, on the same line or the line above; two are none. */
 export function labelledCode(text: string): string | null {
-  if (typeof text !== "string" || text.length > MAX_TEXT) return null;
+  const all = labelledCodes(text);
+  return all.length === 1 ? (all[0] as string) : null;
+}
+
+/** Every distinct checksum-valid GTIN a label directly precedes, as written. */
+export function labelledCodes(text: string): string[] {
+  if (typeof text !== "string" || text.length > MAX_TEXT) return [];
   const found = new Map<string, string>();
   // The codes at `at`: whole runs of digits, or one code written in groups. `end`: where they stop.
   const codesAt = (line: string, at: number, min: number): number | undefined => {
@@ -101,5 +107,5 @@ export function labelledCode(text: string): string | null {
       else if (at > m.index + m[0].length) codesAt(line, at, min);
     }
   }
-  return found.size === 1 ? ([...found.values()][0] as string) : null;
+  return [...found.values()];
 }

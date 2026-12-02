@@ -25,7 +25,7 @@ const REF = { type: "integer", description: "Observed page_describe ref." } as c
  * times an hour, for the most ordinary task there is. DuckDuckGo serves the
  * same query without one.
  */
-function searchUrl(query: string): string {
+export function searchUrl(query: string): string {
   return `https://duckduckgo.com/?q=${encodeURIComponent(query)}`;
 }
 

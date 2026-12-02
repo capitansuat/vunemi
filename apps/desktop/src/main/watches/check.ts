@@ -26,7 +26,10 @@ export interface WatchDeps {
   notify(w: Watch, e: WatchEvent): void;
   log(w: Watch, e: WatchEvent): void;
   now(): number;
+  /** Other sellers of a product that is gone; without it they are searched through `reader`. For tests. */
   sellers?: (w: Watch, signal: AbortSignal) => Promise<Found>;
+  /** Hosts closed to the agent, as Sentinel matches them: never switched to, nor read for another seller. */
+  blocked?(host: string): boolean;
   /** Waits this long, or until the signal; for tests. */
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 }

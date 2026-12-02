@@ -206,6 +206,7 @@ async function live(kind: Kind, seed: number): Promise<string[]> {
   const w = store.get(id) as Watch;
   if (w.failures || w.unreadable || w.unjudged || w.doubtful || w.paused) problem(`left over: ${JSON.stringify([w.failures, w.unreadable, w.unjudged, w.doubtful, w.paused])}`);
   if (notices.length !== logged) problem("notifications and log lines differ");
+  for (const e of w.events) if (!notices.some((n) => n.at === e.at && n.text === e.text)) problem(`kept but never told: ${e.text}`);
   const looks = calls.filter((c) => !c.sentence);
   looks.forEach((c, i) => { if (i > 0 && c.at - (looks[i - 1]?.at ?? 0) < 6 * HOUR - 10_000) problem("asked twice in six hours"); });
   const days = new Map<string, number>();

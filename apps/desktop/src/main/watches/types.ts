@@ -27,8 +27,14 @@ export interface PriceReading { price: number | null; currency: string; stock: "
 /** The model's answer for a text: what it read of a price (nothing, where that was not taken), or whether the list is the same. */
 export interface Rung2 { hash: string; read?: PriceReading; same?: boolean }
 
-/** Another seller's page for the same product, waiting for the user's answer. */
-export interface Candidate { url: string; name: string; price: number; currency: string; why: "used" | "unstated" | "name" | "cheap" | "codes" | "recent"; differs?: string }
+/** Another seller's page for the same product, waiting for the user's answer. `identity`: what its page states, for watching it. */
+export interface Candidate { url: string; name: string; price: number; currency: string; why: "used" | "unstated" | "name" | "cheap" | "codes" | "recent"; differs?: string; identity?: Identity }
+
+/** A seller the watch moved away from: what it was there, for an undo, and how it stands there now, checked once a day. */
+export interface Source {
+  url: string; seller: string; identity: Identity; last?: PriceReading; checkedAt?: number;
+  known?: { price: number; currency: string }; lastReported?: PriceReading; met?: boolean;
+}
 
 /** What a look at other sellers came to. */
 export type Found = { switch: Offer & { url: string } } | { candidate: Candidate } | { report: Offer & { url: string } } | { none: true };
@@ -63,7 +69,9 @@ export interface Watch {
   /** How often the model gave no answer for the watch's sentence, in a row. */
   sentenceTries?: number;
   outStreak: number; rung2At?: number; rung3At?: number; switchedAt?: number; sentenceCalls?: { day: string; n: number };
-  sources: { url: string; seller: string; identity: Identity; last?: PriceReading; checkedAt?: number }[]; refused: string[]; candidate?: Candidate; events: WatchEvent[];
+  /** The address the latest switch moved to, while that switch can be undone. */
+  switchedTo?: string;
+  sources: Source[]; refused: string[]; candidate?: Candidate; events: WatchEvent[];
 }
 
 /** What a caller gives: the three that cannot be guessed, and any of the rest. */

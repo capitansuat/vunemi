@@ -1332,6 +1332,76 @@ describe("without a model, a price that drifts", () => {
   });
 });
 
+describe("another seller", () => {
+  const B = "https://beta.example/lamp";
+  const OLD = "https://old.example/lamp";
+  const there = { identity: { name: "Lumo Desk Lamp", gtin: GTIN }, price: 520, currency: "GBP", stock: "in" as const, condition: "new" as const, source: "ld" as const, url: B };
+  const sellsNew = (url: string, price: number) => page({ url, ld: [JSON.stringify({ "@type": "Product", name: "Lumo Desk Lamp", gtin13: GTIN, offers: { "@type": "Offer", price, priceCurrency: "GBP", availability: "https://schema.org/InStock", itemCondition: "https://schema.org/NewCondition" } })] });
+  /** A reader that answers by address. */
+  const byUrl = (pages: Record<string, PageData>) => ({ async read(url: string): Promise<ReadResult> { reads.push(url); const p = pages[url.startsWith("https://duckduckgo.com/") ? "search" : url]; return p ? { page: p } : unread("gone"); } });
+
+  it("moves by itself on an exact match, says so once with both sellers and prices, and reads the new page from then on", async () => {
+    const id = addPrice({ when: "below", target: 500 });
+    state.found = { switch: there };
+    answer = stated(549, "OutOfStock");
+    await hour(); await hour();
+    expect(notices).toEqual([expect.objectContaining({ kind: "switch", url: B, was: "£549.00", now: "£520.00 · in stock" })]);
+    expect(notices[0]?.text).toMatch(/shop\.example.*beta\.example.*£520\.00.*£549\.00.*Delivery cost is not compared/);
+    expect(logs).toEqual(notices);
+    expect(w(id)).toMatchObject({ spec: { url: B }, switchedTo: B, switchedAt: now, outStreak: 0, lastReported: { price: 520 }, sources: [{ url: URL_, seller: "shop.example", known: { price: 549 } }] });
+    reads = [];
+    await hour(stated(520, "InStock", { url: B }));
+    expect(reads).toEqual([B]);
+    expect(notices).toHaveLength(1);
+  });
+
+  it("a candidate is told once and waits; no other is looked for meanwhile", async () => {
+    const id = addPrice();
+    state.found = { candidate: { url: B, name: "Lumo Desk Lamp", price: 250, currency: "GBP", why: "cheap" } };
+    answer = stated(549, "OutOfStock");
+    await pass(60 * HOUR, HOUR);
+    expect(sellersAsked).toBe(1);
+    expect(notices).toEqual([expect.objectContaining({ kind: "candidate", url: B, now: "£250.00" })]);
+    expect(notices[0]?.text).toContain("less than half");
+    expect(w(id)).toMatchObject({ candidate: { url: B }, spec: { url: URL_ } });
+  });
+
+  it("a back-in-stock watch is not moved, whatever the search says", async () => {
+    const id = addPrice({ when: "back" });
+    state.found = { switch: there };
+    answer = stated(549, "OutOfStock");
+    await hour(); await hour();
+    expect([w(id).spec, notices]).toEqual([expect.objectContaining({ url: URL_ }), []]);
+  });
+
+  it("searches through the reader where no search is given", async () => {
+    service = make({ sellers: undefined, reader: byUrl({ [URL_]: stated(549, "OutOfStock"), search: page({ url: "https://duckduckgo.com/?q=x", links: [{ href: `https://duckduckgo.com/l/?uddg=${encodeURIComponent(B)}`, text: "Lamp", main: true }] }), [B]: sellsNew(B, 520) }) });
+    const id = addPrice();
+    await hour(); await hour();
+    expect(reads).toEqual([URL_, URL_, `https://duckduckgo.com/?q=${GTIN}`, B]);
+    expect(w(id).spec).toMatchObject({ url: B });
+    expect(notices.map((e) => e.kind)).toEqual(["switch"]);
+  });
+
+  it("a blocked host is not searched for", async () => {
+    service = make({ sellers: undefined, blocked: (h) => h === "beta.example", reader: byUrl({ [URL_]: stated(549, "OutOfStock"), search: page({ url: "https://duckduckgo.com/?q=x", links: [{ href: B, text: "Lamp", main: true }] }), [B]: sellsNew(B, 520) }) });
+    const id = addPrice();
+    await hour(); await hour();
+    expect(reads).not.toContain(B);
+    expect(w(id).spec).toMatchObject({ url: URL_ });
+  });
+
+  it("the seller it left is looked at once a day, told when it meets the condition, and never moved back to", async () => {
+    service = make({ reader: byUrl({ [URL_]: stated(549), [OLD]: sellsNew(OLD, 480) }) });
+    const id = addPrice({ when: "below", target: 500 }, { sources: [{ url: OLD, seller: "old.example", identity: { name: "Lumo Desk Lamp", gtin: GTIN, currency: "GBP" }, last: { price: null, currency: "GBP", stock: "out" }, lastReported: { price: 549, currency: "GBP", stock: "in" }, known: { price: 549, currency: "GBP" }, met: false }] });
+    await pass(30 * HOUR, HOUR);
+    expect(reads.filter((u) => u === OLD)).toHaveLength(2);
+    expect(notices).toEqual([expect.objectContaining({ kind: "report", url: OLD })]);
+    expect(notices[0]?.text).toMatch(/^At old\.example, where it was watched before: The price is now £480\.00/);
+    expect(w(id)).toMatchObject({ spec: { url: URL_ }, sources: [{ url: OLD, met: true, lastReported: { price: 480 } }] });
+  });
+});
+
 describe("other sellers, by the calendar", () => {
   it("a daily watch looks every day, whatever the second", async () => {
     const id = addPrice({ when: "below", target: 500 }, { schedule: { kind: "daily", time: "09:00" } });

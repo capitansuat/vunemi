@@ -12,6 +12,7 @@ import { mainOffer, type PageData } from "./product.js";
 import type { ReadResult } from "./reader.js";
 import { mainText } from "./reading.js";
 import { priceEvent, priceText, readingText } from "./say.js";
+import { applySwitch, candidateEvent, findSellers, lookAtSource, sellerOf, switchEvent } from "./sellers.js";
 import type { Found, Identity, PriceReading, Watch, WatchEvent } from "./types.js";
 
 const OUT_TWICE = 2;
@@ -30,10 +31,13 @@ export async function checkPrice(c: Check, r: ReadResult): Promise<void> {
   if ("unread" in r) {
     if (r.unread !== "gone") return c.unread(r.unread);
     // A page that is not there says the product is gone, unless the network is only coming back.
-    return c.blind() ? undefined : accept(c, missing(w));
+    if (c.blind()) return;
+    await accept(c, missing(w));
+  } else {
+    const result = readPrice(r.page, { identity: w.identity, place: w.place, last: w.last, known: w.known, home: w.spec.url, stockOnly: w.spec.condition.when === "back" });
+    await ("doubt" in result ? doubt(c, r.page, result.doubt) : accept(c, result.reading, { identity: result.identity }));
   }
-  const result = readPrice(r.page, { identity: w.identity, place: w.place, last: w.last, known: w.known, home: w.spec.url, stockOnly: w.spec.condition.when === "back" });
-  return "doubt" in result ? doubt(c, r.page, result.doubt) : accept(c, result.reading, { identity: result.identity });
+  await earlier(c);
 }
 
 const missing = (w: Watch): PriceReading => ({ price: null, currency: currencyOf(w), stock: "out", gone: true });
@@ -177,13 +181,13 @@ function seemingPrice(page: PageData, w: Priced): { price: number; currency: str
 /** Gone or out of stock on two checks in a row: other sellers, at most once a day, and not while one waits for the user's answer. */
 async function elsewhere(c: Check): Promise<void> {
   const w = watchOf(c);
-  if (!w || !c.d.sellers || w.outStreak < OUT_TWICE || w.candidate) return;
+  if (!w || w.outStreak < OUT_TWICE || w.candidate) return;
   if (sameDay(w.rung3At, c.now)) return;
   if (!c.write((s) => { s.rung3At = c.now; })) return;
   const given = watchOf(c);
   if (!given) return;
   let found: Found;
-  try { found = await c.d.sellers(given, c.signal); } catch (error) { return report(error); }
+  try { found = await (c.d.sellers ?? sellersOf(c))(given, c.signal); } catch (error) { return report(error); }
   if ("report" in found) return foundElsewhere(c, found.report);
   if ("switch" in found || "candidate" in found) return changeSeller(c, found);
 }
@@ -192,12 +196,38 @@ async function elsewhere(c: Check): Promise<void> {
 function foundElsewhere(c: Check, offer: Extract<Found, { report: unknown }>["report"]): void {
   const w = watchOf(c);
   if (!w || w.elsewhere?.includes(offer.url)) return;
-  let seller = "";
-  try { seller = new URL(offer.url).hostname.replace(/^www\./, ""); } catch { return; }
+  const seller = sellerOf(offer.url);
+  if (seller === "") return;
   const now = offer.price === null || !offer.currency ? "" : priceText(offer.price, offer.currency);
   const text = now === "" ? t("watches.event.elsewhereBare", { seller }) : t("watches.event.elsewhere", { seller, now });
   c.write((s) => { s.elsewhere = [...(s.elsewhere ?? []), offer.url].slice(-MAX_TOLD); }, { at: c.now, kind: "report", text, ...(now !== "" && { now }), url: offer.url });
 }
 
-/** Where a watch moves to another seller, or a candidate is kept for the user's answer. Task 10 fills this in. */
-function changeSeller(_c: Check, _found: Exclude<Found, { none: true } | { report: unknown }>): void {}
+/** The search through the same hidden reader; the model only where it may be started now, else a name alone decides nothing. */
+const sellersOf = (c: Check) => async (w: Watch, signal: AbortSignal): Promise<Found> =>
+  findSellers(w, { read: (url, s) => c.d.reader.read(url, s), model: c.free() ? await c.model() : null, blocked: blockedOf(c), now: c.now, signal });
+
+const blockedOf = (c: Check) => (host: string): boolean => c.d.blocked?.(host) ?? false;
+
+/** The watch moves to another seller and says so, with an undo; or a candidate waits for the user's answer, told once. */
+function changeSeller(c: Check, found: Exclude<Found, { none: true } | { report: unknown }>): void {
+  const w = watchOf(c);
+  // A "back in stock" watch stays with its page; a candidate the user has not answered is not replaced.
+  if (!w || w.spec.condition.when === "back" || w.refused.includes("switch" in found ? found.switch.url : found.candidate.url)) return;
+  if ("switch" in found) return void c.good((s) => applySwitch(s, found.switch, c.now), switchEvent(w, found.switch, c.now));
+  if (w.candidate) return;
+  c.write((s) => { s.candidate = found.candidate; }, candidateEvent(found.candidate, c.now));
+}
+
+/** The sellers it moved away from, once a day each, told where they meet the condition; never moved back to by itself. */
+async function earlier(c: Check): Promise<void> {
+  for (const { url } of watchOf(c)?.sources ?? []) {
+    const w = watchOf(c);
+    const source = w?.sources.find((s) => s.url === url);
+    if (!w) return;
+    if (!source) continue;
+    const look = await lookAtSource(w, source, { read: (u, s) => c.d.reader.read(u, s), blocked: blockedOf(c), now: c.now, signal: c.signal });
+    if (!look) continue;
+    c.write((s) => { const at = s.sources.find((x) => x.url === url); if (at) Object.assign(at, look.source); }, look.event);
+  }
+}

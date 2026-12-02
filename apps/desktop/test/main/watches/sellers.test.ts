@@ -1,0 +1,310 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { ChatModel, ChatRequest } from "@vunemi/agent-core";
+import { setLocale } from "@vunemi/i18n";
+import type { PageData } from "../../../src/main/watches/product.js";
+import type { ReadResult } from "../../../src/main/watches/reader.js";
+import { acceptCandidate, applySwitch, findSellers, lookAtSource, refuseCandidate, resultsOf, sellerOf, undoSwitch, type SellerDeps } from "../../../src/main/watches/sellers.js";
+import type { PriceCondition, Watch } from "../../../src/main/watches/types.js";
+
+const DAY = 24 * 3_600_000;
+const T0 = new Date(2026, 10, 30, 8, 0).getTime();
+const GTIN = "2000000000015";
+const OTHER_GTIN = "2000000000022";
+const THIRD_GTIN = "2000000000039";
+const HOME = "https://shop.example/p/lamp";
+const usage = { promptTokens: null, completionTokens: null, ttftMs: null, tokensPerSec: null };
+
+const page = (more: Partial<PageData> = {}): PageData => ({ url: HOME, title: "Lumo Desk Lamp", status: 200, markdown: "", whole: "", ld: [], micro: [], meta: {}, links: [], hasPassword: false, ...more });
+
+interface Sold { name?: string; gtin?: string; brand?: string; mpn?: string; price?: number; currency?: string; stock?: string; condition?: string | null; whole?: string }
+/** A seller's page that states the product. */
+const sold = (url: string, s: Sold = {}): PageData => page({
+  url, whole: s.whole ?? "",
+  ld: [JSON.stringify({
+    "@context": "https://schema.org", "@type": "Product", name: s.name ?? "Lumo Desk Lamp",
+    ...(s.gtin !== "" && { gtin13: s.gtin ?? GTIN }), ...(s.brand && { brand: { "@type": "Brand", name: s.brand } }), ...(s.mpn && { mpn: s.mpn }),
+    offers: { "@type": "Offer", price: s.price ?? 520, priceCurrency: s.currency ?? "GBP", availability: `https://schema.org/${s.stock ?? "InStock"}`, ...(s.condition !== null && { itemCondition: `https://schema.org/${s.condition ?? "NewCondition"}` }) },
+  })],
+});
+const wrapped = (url: string) => `https://duckduckgo.com/l/?uddg=${encodeURIComponent(url)}&rut=abc`;
+const results = (urls: string[]): PageData => page({ url: "https://duckduckgo.com/?q=x", links: urls.map((u) => ({ href: wrapped(u), text: "A result", main: true })) });
+
+const watch = (more: Partial<Watch> = {}, condition: PriceCondition = { when: "below", target: 500 }): Watch => ({
+  id: "w1", title: "Lamp", spec: { kind: "price", url: HOME, condition }, schedule: { kind: "hourly", every: 1 }, enabled: true, createdAt: T0,
+  identity: { name: "Lumo Desk Lamp", gtin: GTIN, sku: "LUMO-1", currency: "GBP" },
+  last: { price: null, currency: "GBP", stock: "out", gone: true }, lastReported: { price: 549, currency: "GBP", stock: "in" }, known: { price: 549, currency: "GBP" }, met: false,
+  failures: 0, outStreak: 2, sources: [], refused: [], events: [], ...more,
+});
+
+let pages: Map<string, PageData | ReadResult>;
+let reads: string[];
+let asked: ChatRequest[];
+let says: unknown;
+let blocked: string[];
+
+const model: ChatModel = {
+  id: "fake:sellers",
+  async chat(req) { asked.push(req); return { text: JSON.stringify(says), toolCalls: [], usage }; },
+};
+
+function deps(more: Partial<SellerDeps> = {}): SellerDeps {
+  return {
+    async read(url) {
+      reads.push(url);
+      const p = url.startsWith("https://duckduckgo.com/") ? pages.get("search") : pages.get(url);
+      if (!p) return { unread: "gone" };
+      return "status" in p ? { page: p } : p;
+    },
+    model, blocked: (host) => blocked.some((b) => host === b || host.endsWith(`.${b}`)), now: T0, signal: new AbortController().signal, ...more,
+  };
+}
+/** The search finds these pages, in this order. */
+function found(...list: [string, PageData | ReadResult][]): void {
+  pages = new Map([["search", results(list.map(([u]) => u))], ...list]);
+}
+
+beforeEach(() => { setLocale("en"); pages = new Map(); reads = []; asked = []; says = { differs: "", same: "same" }; blocked = []; });
+afterEach(() => setLocale("tr"));
+
+const A = "https://www.alpha.example/lamp";
+const B = "https://beta.example/item/77";
+
+describe("other sellers", () => {
+  it("switch on an equal GTIN, in stock, new, https, the same currency and at least half the price", async () => {
+    found([A, sold(A, { price: 520 })]);
+    const r = await findSellers(watch(), deps());
+    expect(r).toMatchObject({ switch: { url: A, price: 520, currency: "GBP", condition: "new", stock: "in" } });
+    expect(asked).toHaveLength(0);
+    expect(reads[0]).toBe(`https://duckduckgo.com/?q=${GTIN}`);
+  });
+
+  it("at exactly half the last price still switches; under half asks", async () => {
+    found([A, sold(A, { price: 274.5 })]);
+    expect(await findSellers(watch(), deps())).toHaveProperty("switch");
+    found([A, sold(A, { price: 274.49 })]);
+    expect(await findSellers(watch(), deps())).toMatchObject({ candidate: { url: A, why: "cheap", price: 274.49 } });
+  });
+
+  it("asks where the condition is used or not stated", async () => {
+    found([A, sold(A, { condition: "RefurbishedCondition" })]);
+    expect(await findSellers(watch(), deps())).toMatchObject({ candidate: { why: "used" } });
+    found([A, sold(A, { condition: null })]);
+    expect(await findSellers(watch(), deps())).toMatchObject({ candidate: { why: "unstated", name: "Lumo Desk Lamp" } });
+  });
+
+  it("finds nothing out of stock, in another currency, over http or at a blocked host", async () => {
+    found([A, sold(A, { stock: "OutOfStock" })]);
+    expect(await findSellers(watch(), deps())).toEqual({ none: true });
+    found([A, sold(A, { currency: "EUR" })]);
+    expect(await findSellers(watch(), deps())).toEqual({ none: true });
+    const plain = "http://alpha.example/lamp";
+    found([plain, sold(plain)]);
+    expect(await findSellers(watch(), deps())).toEqual({ none: true });
+    found([A, sold(A)]);
+    blocked = ["alpha.example"];
+    reads = [];
+    expect(await findSellers(watch(), deps())).toEqual({ none: true });
+    expect(reads).toHaveLength(1); // not even opened
+  });
+
+  it("switches on brand and manufacturer number when the model says it is the same", async () => {
+    const w = watch({ identity: { name: "Lumo Desk Lamp", brand: "Lumo", mpn: "LDL-200", currency: "GBP" } });
+    found([A, sold(A, { gtin: "", brand: "Lumo", mpn: "LDL 200", name: "Lumo LDL-200 lamp, white" })]);
+    expect(await findSellers(w, deps())).toMatchObject({ switch: { url: A } });
+    expect(asked).toHaveLength(1);
+    expect(reads[0]).toBe("https://duckduckgo.com/?q=Lumo%20LDL-200");
+  });
+
+  it("brand and manufacturer number without a model, or with an unsure one, are asked of the user", async () => {
+    const w = watch({ identity: { name: "Lumo Desk Lamp", brand: "Lumo", mpn: "LDL-200", currency: "GBP" } });
+    found([A, sold(A, { gtin: "", brand: "Lumo", mpn: "LDL-200" })]);
+    expect(await findSellers(w, deps({ model: null }))).toMatchObject({ candidate: { why: "name" } });
+    says = { differs: "the colour may differ", same: "same" };
+    expect(await findSellers(w, deps())).toMatchObject({ candidate: { why: "name", differs: "the colour may differ" } });
+  });
+
+  it("a name alone: same or unsure is asked of the user, different is nothing, and without a model nothing", async () => {
+    const w = watch({ identity: { name: "Lumo Desk Lamp", currency: "GBP" } });
+    found([A, sold(A, { gtin: "", name: "Lumo desk lamp, brass" })]);
+    expect(reads.length).toBe(0);
+    expect(await findSellers(w, deps())).toMatchObject({ candidate: { why: "name", url: A } });
+    expect(reads[0]).toBe("https://duckduckgo.com/?q=Lumo%20Desk%20Lamp");
+    says = { differs: "", same: "unsure" };
+    expect(await findSellers(w, deps())).toMatchObject({ candidate: { why: "name" } });
+    says = { differs: "brass, not black", same: "different" };
+    expect(await findSellers(w, deps())).toEqual({ none: true });
+    asked = [];
+    expect(await findSellers(w, deps({ model: null }))).toEqual({ none: true });
+  });
+
+  it("another GTIN is nothing, without asking the model", async () => {
+    found([A, sold(A, { gtin: OTHER_GTIN })]);
+    expect(await findSellers(watch(), deps())).toEqual({ none: true });
+    expect(asked).toHaveLength(0);
+  });
+
+  it("a page whose text labels only another code is another product's", async () => {
+    const w = watch({ identity: { name: "Lumo Desk Lamp", gtin: GTIN, brand: "Lumo", mpn: "LDL-200", currency: "GBP" } });
+    found([A, sold(A, { gtin: "", brand: "Lumo", mpn: "LDL-200", whole: `Lumo Desk Lamp\nEAN: ${OTHER_GTIN}` })]);
+    expect(await findSellers(w, deps())).toEqual({ none: true });
+    expect(asked).toHaveLength(0);
+  });
+
+  it("among variants, only the one with the watch's GTIN", async () => {
+    const variants = (gtins: string[]) => page({ url: A, ld: [JSON.stringify({ "@context": "https://schema.org", "@type": "ProductGroup", name: "Lumo lamps", hasVariant: gtins.map((g, i) => ({ "@type": "Product", name: `Lumo lamp ${i}`, gtin13: g, offers: { "@type": "Offer", price: 500 + i, priceCurrency: "GBP", availability: "https://schema.org/InStock", itemCondition: "https://schema.org/NewCondition" } })) })] });
+    found([A, variants([OTHER_GTIN, GTIN, THIRD_GTIN])]);
+    expect(await findSellers(watch(), deps())).toMatchObject({ switch: { url: A, price: 501 } });
+    found([A, variants([OTHER_GTIN, THIRD_GTIN])]);
+    expect(await findSellers(watch(), deps())).toEqual({ none: true });
+  });
+
+  it("a page that labels two product codes is asked of the user", async () => {
+    found([A, sold(A, { whole: `Lumo Desk Lamp\nEAN: ${GTIN}\nShade, sold apart\nEAN: ${THIRD_GTIN}` })]);
+    expect(await findSellers(watch(), deps())).toMatchObject({ candidate: { why: "codes" } });
+  });
+
+  it("skips a page without structured data, and takes the next result", async () => {
+    found([A, page({ url: A, whole: `Lumo Desk Lamp\nEAN: ${GTIN}\n£520.00\nAdd to basket` })], [B, sold(B)]);
+    expect(await findSellers(watch(), deps())).toMatchObject({ switch: { url: B } });
+  });
+
+  it("takes the first result worth anything, not the cheapest", async () => {
+    found([A, sold(A, { price: 530 })], [B, sold(B, { price: 300 })]);
+    expect(await findSellers(watch(), deps())).toMatchObject({ switch: { url: A, price: 530 } });
+  });
+
+  it("never offers a refused address again", async () => {
+    found([A, sold(A)], [B, sold(B)]);
+    const w = watch({ refused: [A] });
+    expect(await findSellers(w, deps())).toMatchObject({ switch: { url: B } });
+    expect(reads).not.toContain(A);
+  });
+
+  it("a second switch within 7 days is asked of the user", async () => {
+    found([A, sold(A)]);
+    expect(await findSellers(watch({ switchedAt: T0 - 6 * DAY }), deps())).toMatchObject({ candidate: { why: "recent" } });
+    expect(await findSellers(watch({ switchedAt: T0 - 8 * DAY }), deps())).toHaveProperty("switch");
+  });
+
+  it("a back-in-stock watch never switches: an exact match is reported", async () => {
+    found([A, sold(A)]);
+    const w = watch({}, { when: "back" });
+    expect(await findSellers(w, deps())).toMatchObject({ report: { url: A, price: 520 } });
+    found([A, sold(A, { condition: "UsedCondition" })]);
+    expect(await findSellers(w, deps())).toEqual({ none: true });
+  });
+
+  it("a challenge on the search page ends the try", async () => {
+    pages = new Map<string, PageData | ReadResult>([["search", { unread: "challenge" }], [A, sold(A)]]);
+    expect(await findSellers(watch(), deps())).toEqual({ none: true });
+    expect(reads).toHaveLength(1);
+  });
+
+  it("stops where it is stopped", async () => {
+    found([A, sold(A)]);
+    const stop = new AbortController();
+    const d = deps({ signal: stop.signal });
+    const read = d.read;
+    d.read = async (url, s) => { const r = await read(url, s); stop.abort(); return r; };
+    expect(await findSellers(watch(), d)).toEqual({ none: true });
+    expect(reads).toHaveLength(1);
+  });
+});
+
+describe("search results", () => {
+  const list = (hrefs: string[]) => page({ url: "https://duckduckgo.com/?q=x", links: hrefs.map((href) => ({ href, text: "r", main: false })) });
+
+  it("one for each seller, outside the search site and the watch's own, unwrapped, at most six", () => {
+    const hrefs = [
+      wrapped("https://www.alpha.example/a"), wrapped("https://alpha.example/b"), "https://duckduckgo.com/y.js?ad_domain=ads.example",
+      wrapped("https://shop.example/other"), wrapped("https://m.shop.example/p"), "https://gamma.example/c", wrapped("javascript:alert(1)"),
+      wrapped("https://delta.co.uk/d"), wrapped("https://more.delta.co.uk/e"), wrapped("https://10.0.0.1/x"), wrapped("https://e.example/1"),
+      wrapped("https://f.example/1"), wrapped("https://g.example/1"), wrapped("https://h.example/1"),
+    ];
+    expect(resultsOf(list(hrefs), watch(), () => false)).toEqual([
+      "https://www.alpha.example/a", "https://gamma.example/c", "https://delta.co.uk/d", "https://e.example/1", "https://f.example/1", "https://g.example/1",
+    ]);
+  });
+
+  it("not a seller the watch left, nor a blocked one", () => {
+    const w = watch({ sources: [{ url: "https://old.example/x", seller: "old.example", identity: { name: "Lumo Desk Lamp" } }] });
+    expect(resultsOf(list([wrapped("https://old.example/y"), wrapped("https://shut.example/z"), wrapped("https://ok.example/z")]), w, (h) => h === "shut.example")).toEqual(["https://ok.example/z"]);
+  });
+
+  it("names a seller by the part of the host it owns", () => {
+    expect([sellerOf("https://www.alpha.example/x"), sellerOf("https://a.b.shop.co.uk/"), sellerOf("https://shop.com.tr/x"), sellerOf("https://store.alpha.example")]).toEqual(["alpha.example", "shop.co.uk", "shop.com.tr", "alpha.example"]);
+  });
+});
+
+describe("a switch and its undo", () => {
+  const to = { identity: { name: "Lumo Desk Lamp", gtin: GTIN, sku: "B-77", at: "https://x.example/" }, price: 520, currency: "GBP", stock: "in" as const, condition: "new" as const, source: "ld" as const, url: B };
+
+  it("moves the watch, keeps where it was, and clears what was learnt of the old page", () => {
+    const w = watch({ place: "a block", rung2: [{ hash: "h" }], rung2Missed: { hash: "h", n: 1 }, moved: { price: 1, currency: "GBP" }, toldDoubt: { met: false }, toldGone: true, outStreak: 3 });
+    applySwitch(w, to, T0);
+    expect(w.spec).toMatchObject({ url: B });
+    expect(w.identity).toEqual({ name: "Lumo Desk Lamp", gtin: GTIN, sku: "B-77", currency: "GBP" });
+    expect([w.last, w.lastReported, w.known]).toEqual([{ price: 520, currency: "GBP", stock: "in" }, { price: 520, currency: "GBP", stock: "in" }, { price: 520, currency: "GBP" }]);
+    expect([w.switchedAt, w.switchedTo, w.outStreak, w.place, w.rung2, w.rung2Missed, w.moved, w.toldDoubt, w.toldGone]).toEqual([T0, B, 0, undefined, undefined, undefined, undefined, undefined, undefined]);
+    expect(w.sources).toEqual([{ url: HOME, seller: "shop.example", identity: watch().identity, checkedAt: T0, last: watch().last, known: watch().known, lastReported: watch().lastReported, met: false }]);
+  });
+
+  it("undo restores the address, identity and last reading, and refuses the other", () => {
+    const w = watch();
+    applySwitch(w, to, T0);
+    const e = undoSwitch(w, T0 + 1);
+    expect(e).toMatchObject({ kind: "undo", url: HOME });
+    expect(e?.text).toContain("beta.example");
+    expect(w.spec).toMatchObject({ url: HOME });
+    expect([w.identity, w.last, w.known, w.lastReported, w.met]).toEqual([watch().identity, watch().last, watch().known, watch().lastReported, false]);
+    expect(w.refused).toEqual([B]);
+    expect(w.sources).toEqual([]);
+    expect(w.events).toEqual([e]);
+    expect(undoSwitch(w, T0 + 2)).toBeNull(); // only the latest switch, once
+  });
+
+  it("a candidate is accepted only by the address the user saw, and refused for good", () => {
+    const candidate = { url: A, name: "Lumo Desk Lamp", price: 250, currency: "GBP", why: "cheap" as const, identity: { name: "Lumo Desk Lamp", gtin: GTIN } };
+    const w = watch({ candidate });
+    expect(acceptCandidate(w, B, T0)).toBeNull();
+    expect(w.spec).toMatchObject({ url: HOME });
+    expect(acceptCandidate(w, A, T0)).toMatchObject({ kind: "switch", url: A });
+    expect([w.spec, w.candidate, w.identity?.gtin, w.switchedTo]).toEqual([{ kind: "price", url: A, condition: { when: "below", target: 500 } }, undefined, GTIN, A]);
+    expect(w.met).toBe(true);
+    const x = watch({ candidate });
+    expect(refuseCandidate(x, B)).toBe(false);
+    expect(refuseCandidate(x, A)).toBe(true);
+    expect([x.candidate, x.refused]).toEqual([undefined, [A]]);
+  });
+});
+
+describe("the sellers it left", () => {
+  const OLD = "https://old.example/lamp";
+  const source = (more = {}) => ({ url: OLD, seller: "old.example", identity: { name: "Lumo Desk Lamp", gtin: GTIN, currency: "GBP" }, last: { price: null, currency: "GBP", stock: "out" as const }, lastReported: { price: 549, currency: "GBP", stock: "in" as const }, known: { price: 549, currency: "GBP" }, met: false, checkedAt: T0 - DAY, ...more });
+
+  it("are looked at once a day, and told when they meet the condition", async () => {
+    pages = new Map([[OLD, sold(OLD, { price: 480 })]]);
+    const w = watch({ sources: [source()] });
+    const look = await lookAtSource(w, source(), deps());
+    expect(look?.source).toMatchObject({ checkedAt: T0, last: { price: 480, stock: "in" }, lastReported: { price: 480 }, met: true });
+    expect(look?.event).toMatchObject({ kind: "report", url: OLD });
+    expect(look?.event?.text).toContain("old.example");
+    expect(look?.event?.text).toContain("480");
+    expect(await lookAtSource(w, source({ checkedAt: T0 - 60_000 }), deps())).toBeNull();
+    expect(reads).toEqual([OLD]);
+  });
+
+  it("are not told again for the same value, nor where the condition does not hold", async () => {
+    pages = new Map([[OLD, sold(OLD, { price: 480 })]]);
+    const again = await lookAtSource(watch(), source({ lastReported: { price: 480, currency: "GBP", stock: "in" }, last: { price: 480, currency: "GBP", stock: "in" }, met: true, known: { price: 480, currency: "GBP" } }), deps());
+    expect(again?.event).toBeUndefined();
+    pages = new Map([[OLD, sold(OLD, { price: 540 })]]);
+    const above = await lookAtSource(watch(), source(), deps());
+    expect([above?.event, above?.source.met]).toEqual([undefined, false]);
+  });
+
+  it("an unreadable one counts as looked at for the day", async () => {
+    pages = new Map();
+    expect(await lookAtSource(watch(), source(), deps())).toEqual({ source: { checkedAt: T0 } });
+  });
+});
