@@ -46,8 +46,7 @@ export class WatchStore {
     if (this.items.length >= MAX_WATCHES) throw new Error(t("watches.full", { max: MAX_WATCHES }));
     const item: Watch = { failures: 0, outStreak: 0, sources: [], refused: [], events: [], enabled: true, createdAt: now, ...(structuredClone(Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined))) as NewWatch), id: randomUUID() };
     trim(item);
-    this.items.push(item);
-    this.save();
+    this.save([...this.items, item]);
     return structuredClone(item);
   }
 
@@ -59,16 +58,14 @@ export class WatchStore {
     const copy = structuredClone(item);
     edit(copy);
     trim(copy);
-    this.items[this.items.indexOf(item)] = copy;
-    this.save();
+    this.save(this.items.map((w) => (w === item ? copy : w)));
     return true;
   }
 
   remove(id: string): Watch | undefined {
     const found = this.items.find((w) => w.id === id);
     if (!found) return undefined;
-    this.items = this.items.filter((w) => w !== found);
-    this.save();
+    this.save(this.items.filter((w) => w !== found));
     return structuredClone(found);
   }
 
@@ -77,14 +74,11 @@ export class WatchStore {
     if (this.items.some((x) => x.id === w.id)) return;
     const item = structuredClone(w);
     trim(item);
-    this.items.push(item);
-    this.items.sort((a, b) => a.createdAt - b.createdAt);
-    this.save();
+    this.save([...this.items, item].sort((a, b) => a.createdAt - b.createdAt));
   }
 
   clear(): void {
-    this.items = [];
-    this.save();
+    this.save([]);
   }
 
   /** Told after every write, whoever made it: the window, a check or a tool. */
@@ -107,11 +101,17 @@ export class WatchStore {
     return {};
   }
 
-  private save(): void {
+  /** What is kept is what is on disk: where the write fails, all stays as it was and the caller is told. */
+  private save(items: Watch[]): void {
+    this.write(items);
+    this.items = items;
+    try { this.onChange?.(); } catch (error) { console.error("[vunemi] watches, telling of a change:", error instanceof Error ? error.message : String(error)); }
+  }
+
+  private write(items: Watch[]): void {
     mkdirSync(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ items: this.items }, null, 2));
+    writeFileSync(tmp, JSON.stringify({ items }, null, 2));
     renameSync(tmp, this.file);
-    this.onChange?.();
   }
 }

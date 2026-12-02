@@ -606,3 +606,15 @@ describe("ordinary shops", () => {
     expect(reading(readPrice(page(two, { micro: [{ ...tag("539"), gtin: A }] }), w)).price).toBe(539);
   });
 });
+
+describe("where only the stock counts", () => {
+  it("a price in doubt does not hide that the page states it is in stock", () => {
+    const w = { home, identity: lamp, last: last(549), known: { price: 549, currency: "GBP" } };
+    expect(readPrice(page([product(300)]), w)).toEqual({ doubt: "move" });
+    expect(reading(readPrice(page([product(300)]), { ...w, stockOnly: true }))).toEqual({ price: null, currency: "GBP", stock: "in" });
+    expect(reading(readPrice(page([product(300, {}, { priceCurrency: "EUR" })]), { ...w, stockOnly: true }))).toMatchObject({ price: null, stock: "in" });
+    expect(reading(readPrice(page([product(549)]), { ...w, stockOnly: true }))).toEqual({ price: 549, currency: "GBP", stock: "in" });
+    expect(readPrice(page([product(300, {}, { availability: undefined })]), { ...w, stockOnly: true })).toEqual({ doubt: "move" });
+    expect(readPrice(page([]), { ...w, stockOnly: true })).toMatchObject({ doubt: expect.any(String) });
+  });
+});

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatModel, ChatRequest, StreamChunk } from "@vunemi/agent-core";
-import { askList, askPrice, askSame, askSentence, cropAround } from "../../../src/main/watches/ask.js";
+import { askList, askPrice, askSame, askSentence, cropAround, type Asked } from "../../../src/main/watches/ask.js";
 import { readPrice } from "../../../src/main/watches/price.js";
 import type { Identity } from "../../../src/main/watches/types.js";
 
@@ -496,5 +496,36 @@ describe("askSentence", () => {
   it("gives the words as the page has them", async () => {
     expect(await askSentence(saying({ words: "places ‹ 5 left", answer: "yes" }).m, { ...q, now: ["Now places < 5 left"] })).toEqual({ yes: true, words: "places < 5 left" });
     expect(await askSentence(saying({ words: "places ‹ 5 left", answer: "yes" }).m, { ...q, now: ["Now places ‹ 5 left"] })).toEqual({ yes: true, words: "places ‹ 5 left" });
+  });
+});
+
+describe("a call that came to nothing", () => {
+  it("is told apart from an answer that is not taken", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const missed = async (answer: unknown, run: (m: Asked) => Promise<unknown>) => {
+      const why: string[] = [];
+      const { m } = saying(answer);
+      if (answer instanceof Error) m.model.chat = async () => { throw answer; };
+      await run({ ...m, missed: (x) => void why.push(x) });
+      return why;
+    };
+    const price_ = (m: Asked) => askPrice(m, { identity: lamp, last, text: PAGE });
+    const list = (m: Asked) => askList(m, { title: "Jobs", before: ["Baker, Elmford"], now: ["Cook, Elmford"] });
+    for (const run of [price_, list]) {
+      expect(await missed(new Error("refused"), run)).toEqual(["call"]);
+      expect(await missed("no idea", run)).toEqual(["answer"]);
+      expect(await missed("", run)).toEqual(["answer"]);
+      expect(await missed("x".repeat(2_000), run)).toEqual(["answer"]);
+    }
+    for (const answer of [{ kind: "unsure" }, { kind: "other" }, price("£999.00", 999), price("£349.00", 349)]) expect(await missed(answer, price_)).toEqual([]);
+    expect(await missed({ same: false }, list)).toEqual([]);
+  });
+
+  it("a call that was stopped is neither", async () => {
+    const why: string[] = [];
+    const stop = new AbortController();
+    const model: ChatModel = { id: "x", chat: () => { stop.abort(); return new Promise(() => {}); } };
+    expect(await askPrice({ model, signal: stop.signal, missed: (x) => void why.push(x) }, { identity: lamp, last, text: PAGE })).toBeNull();
+    expect(why).toEqual([]);
   });
 });

@@ -13,7 +13,12 @@ import { comparable, priceOnPage, withoutAddresses, type Last, type Quoted } fro
 import { foldChars } from "./roles.js";
 import type { Identity, PriceReading } from "./types.js";
 
-export interface Asked { model: ChatModel; signal: AbortSignal }
+export interface Asked {
+  model: ChatModel;
+  signal: AbortSignal;
+  /** Told when there was no answer at all: the call failed or took too long, or what came back was none. Not when it was stopped. */
+  missed?: (why: "call" | "answer") => void;
+}
 export type PriceAnswer = { kind: "price"; reading: PriceReading; place?: string } | { kind: "out" | "gone" | "other" };
 export type SameAnswer = { same: "same" | "different" | "unsure"; differs: string };
 
@@ -35,22 +40,27 @@ async function call(m: Asked, system: string, user: string): Promise<string | nu
   const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
   const stopped = new Promise<null>((resolve) => signal.addEventListener("abort", () => resolve(null), { once: true }));
   let streamed = 0;
+  let ranOn = false;
+  const miss = (why: "call" | "answer"): null => { m.missed?.(why); return null; };
   const answered = async (): Promise<string | null> => {
     try {
       const result = await m.model.chat(
         { messages: [{ role: "system", content: system }, { role: "user", content: user }], tools: [], thinking: false, signal },
         // Thinking is not counted: some models cannot leave it out. The clock ends it.
-        (chunk) => { if (chunk.kind === "text" && (streamed += chunk.text.length) > ANSWER_CHARS) stop.abort(); },
+        (chunk) => { if (chunk.kind === "text" && (streamed += chunk.text.length) > ANSWER_CHARS) { ranOn = true; stop.abort(); } },
       );
       const text = signal.aborted ? "" : spoken(result.text);
-      return text.trim() === "" || text.length > ANSWER_CHARS ? null : text;
+      if (text.trim() !== "" && text.length <= ANSWER_CHARS) return text;
+      return signal.aborted ? null : miss("answer");
     } catch (error) {
       if (!signal.aborted) console.error("[vunemi] watches, asking the model:", error instanceof Error ? error.message : String(error));
-      return null;
+      return signal.aborted ? null : miss("call");
     }
   };
   try {
-    return await Promise.race([answered(), stopped]); // a server may not listen to the signal
+    const text = await Promise.race([answered(), stopped]); // a server may not listen to the signal
+    // Stopped from here: it ran on, or took too long.
+    return text === null && stop.signal.aborted && !m.signal.aborted ? miss(ranOn ? "answer" : "call") : text;
   } finally {
     clearTimeout(timer);
   }
@@ -65,6 +75,14 @@ function spoken(text: string): string {
 }
 
 type Json = Record<string, unknown>;
+
+/** Asks, and reads the answer. */
+async function answerTo<T>(m: Asked, system: string, user: string, read: (x: Json) => T | undefined): Promise<T | undefined> {
+  const text = await call(m, system, user);
+  const answer = answerIn(text, read);
+  if (text !== null && answer === undefined) m.missed?.("answer");
+  return answer;
+}
 
 /** The one answer of the right shape in what was said; undefined for none, for two that differ, and for one with a key twice. */
 function answerIn<T>(text: string | null, read: (x: Json) => T | undefined): T | undefined {
@@ -195,7 +213,7 @@ export async function askPrice(m: Asked, q: { identity: Identity; last?: Last | 
   const tail = "\n</page_text>\n\nWhat does this product cost on this page? One JSON object.";
   const shown = defuse(withoutAddresses(q.text)).replace(/\]{2,}/g, "]").replace(/[^\S\n]{2,}/g, " ");
   const sent = cropAround(shown, needles, Math.min(TEXT_CHARS, PROMPT_CHARS - PRICE_SYSTEM.length - head.length - tail.length - 10));
-  const answer = answerIn(await call(m, PRICE_SYSTEM, head + sent + tail), readPriceAnswer);
+  const answer = await answerTo(m, PRICE_SYSTEM, head + sent + tail, readPriceAnswer);
   if (!answer || answer.kind === "unsure") return null;
   if (answer.kind !== "price") return { kind: answer.kind };
   if (answer.stock === "out") return null; // out of stock at a price: it contradicts itself
@@ -227,11 +245,11 @@ export async function askSame(m: Asked, a: Identity, b: Identity): Promise<SameA
   const unsure: SameAnswer = { same: "unsure", differs: "" };
   if (a.name.trim() === "" || b.name.trim() === "") return unsure;
   const user = `<first>\n${product(a)}\n</first>\n\n<second>\n${product(b)}\n</second>\n\nAre they the same product? One JSON object.`;
-  const answer = answerIn(await call(m, SAME_SYSTEM, user), (x): SameAnswer | undefined => {
+  const answer = (await answerTo(m, SAME_SYSTEM, user, (x): SameAnswer | undefined => {
     const { same, differs = "" } = x;
     if ((same !== "same" && same !== "different" && same !== "unsure") || typeof differs !== "string") return undefined;
     return { same, differs: cut(plain(differs), 120).trimEnd() };
-  }) ?? unsure;
+  })) ?? unsure;
   if (answer.same !== "same") return answer;
   if (NO_DIFFERENCE.test(answer.differs)) return { same: wasCut(a) || wasCut(b) ? "unsure" : "same", differs: "" };
   return { ...answer, same: "unsure" };
@@ -249,7 +267,7 @@ export async function askList(m: Asked, q: { title: string; before: string[]; no
   const [before, now] = [lines(q.before, 30, 160, half), lines(q.now, 30, 160, half)];
   if (before.length === 0 || now.length === 0) return false;
   const user = `<title>${field(q.title)}</title>\n<before>\n${listed(before)}\n</before>\n\n<now>\n${listed(now)}\n</now>\n\nIs it still the same list? One JSON object.`;
-  return answerIn(await call(m, LIST_SYSTEM, user), (x) => (typeof x["same"] === "boolean" ? { same: x["same"] } : undefined))?.same === true;
+  return (await answerTo(m, LIST_SYSTEM, user, (x) => (typeof x["same"] === "boolean" ? { same: x["same"] } : undefined)))?.same === true;
 }
 
 // ---- A condition in words ----
@@ -266,7 +284,7 @@ export async function askSentence(m: Asked, q: { sentence: string; was: string[]
   if (now.length === 0) return { yes: false, words: "" };
   const was = lines(q.was, 40, 300, TEXT_CHARS - 5_000);
   const user = `<wanted>${field(q.sentence, 500)}</wanted>\n<was>\n${listed(was)}\n</was>\n\n<now>\n${listed(now)}\n</now>\n\nIs what is wanted true now? One JSON object.`;
-  const answer = answerIn(await call(m, SENTENCE_SYSTEM, user), (x) => {
+  const answer = await answerTo(m, SENTENCE_SYSTEM, user, (x) => {
     const { answer, words = "" } = x;
     return (answer === "yes" || answer === "no" || answer === "unsure") && typeof words === "string" ? { answer, words } : undefined;
   });

@@ -104,9 +104,13 @@ afterEach(() => { rmSync(dir, { recursive: true, force: true }); vi.restoreAllMo
 
 /** Until the running check has ended. */
 async function quiet(): Promise<void> {
-  for (let i = 0; i < 200; i++) {
-    await new Promise((r) => setImmediate(r));
-    if (!service.busy) return;
+  // A few stand-ins wait on real timers: under a loaded machine that may take a while.
+  for (const until = Date.now() + 5_000; Date.now() < until;) {
+    for (let i = 0; i < 50; i++) {
+      await new Promise((r) => setImmediate(r));
+      if (!service.busy) return;
+    }
+    await new Promise((r) => setTimeout(r, 1));
   }
   throw new Error("still busy");
 }
@@ -274,9 +278,9 @@ describe("gone or out of stock", () => {
     expect(w(id)).toMatchObject({ failures: 0, outStreak: 1, last: { price: null, gone: true }, known: { price: 549 } });
     await hour();
     expect(sellersAsked).toBe(1);
-    await pass(22 * HOUR, HOUR);
+    await pass(13 * HOUR, HOUR);
     expect(sellersAsked).toBe(1);
-    await pass(3 * HOUR, HOUR);
+    await pass(2 * HOUR, HOUR); // past midnight
     expect(sellersAsked).toBe(2);
     expect(asked).toHaveLength(0);
   });
@@ -315,10 +319,11 @@ describe("gone or out of stock", () => {
   });
 
   it("a page that stays gone is told once", async () => {
-    addPrice();
+    const id = addPrice();
     answer = unread("gone");
     for (let i = 0; i < 10; i++) await hour();
-    expect(notices.map((e) => [e.kind, e.text])).toEqual([["unreadable", "It couldn't be checked three times in a row. The page no longer exists."]]);
+    expect(notices.map((e) => [e.kind, e.text])).toEqual([["unreadable", "The product's page no longer exists."]]);
+    expect(w(id).last).toMatchObject({ gone: true });
     await hour(stated(549));
     answer = unread("gone");
     for (let i = 0; i < 5; i++) await hour();
@@ -543,10 +548,10 @@ describe("a price in doubt", () => {
     const id = addPrice();
     says = { kind: "other" };
     await hour(text("£300.00", "a"));
-    expect(w(id)).toMatchObject({ failures: 1, unreadable: "price", last: { price: 549 } });
+    expect(w(id)).toMatchObject({ failures: 0, unjudged: { why: "price", n: 1 }, last: { price: 549 } });
     for (const x of ["b", "c", "d", "e", "f"]) await hour(text("£300.00", x));
     expect(asked).toHaveLength(1);
-    expect(w(id)).toMatchObject({ doubtful: "none", failures: 1 });
+    expect(w(id)).toMatchObject({ doubtful: "none", unjudged: { n: 1 } });
     await hour(text("£300.00", "g"));
     expect(asked).toHaveLength(2);
     for (let i = 0; i < 20; i++) await hour();
@@ -581,7 +586,7 @@ describe("a price in doubt", () => {
       const id = addPrice({ when: "change" }, { identity: { name: "Lumo Desk Lamp", gtin: GTIN, currency: "GBP", ...how } });
       await hour(text("£300.00")); await hour(); await hour();
       expect(asked).toHaveLength(0);
-      expect(w(id)).toMatchObject({ failures: 3, unreadable: "price" });
+      expect(w(id)).toMatchObject({ failures: 0, unjudged: { why: "price", n: 3, told: true } });
       store.remove(id);
     }
     expect(notices.map((e) => e.kind)).toEqual(["unreadable", "unreadable"]);
@@ -662,7 +667,7 @@ describe("without a model", () => {
     for (let i = 0; i < 5; i++) await hour();
     await hour(text("£290.00"));
     await hour(text("£300.00"));
-    expect(notices).toHaveLength(2);
+    expect(notices).toHaveLength(1); // the doubt, and that it would meet the condition, are told
     expect(reads).toHaveLength(8); // nothing is read for a model that is not there
   });
 
@@ -688,6 +693,12 @@ describe("without a model", () => {
     expect(notices).toHaveLength(0);
   });
 
+  it("a struck-out price is not what the page seems to ask", async () => {
+    addPrice();
+    await hour(text("~~£800.00~~\n£300.00"));
+    expect(notices.map((e) => e.now)).toEqual(["£300.00"]);
+  });
+
   it("a doubt is not read again for a model that is not there", async () => {
     state.model = true; state.idle = false;
     addPrice({ when: "change" }, { schedule: { kind: "hourly", every: 12 } });
@@ -707,7 +718,7 @@ describe("without a model", () => {
     const id = await addPage("text", { when: "sentence", sentence: "the pool is open" }, prose([]));
     service = make({ reader: { read: async () => ({ page: prose(["The pool reopens today."]) }) } });
     await hour(); await hour(); await hour(); await pass(HOUR);
-    expect(w(id)).toMatchObject({ unreadable: "model" });
+    expect(w(id)).toMatchObject({ unjudged: { why: "model" } });
     expect(notices.at(-1)?.text).toContain("No model is chosen");
   });
 });
@@ -739,7 +750,7 @@ describe("a list", () => {
   it("empty is an unreadable check, without a model; what was seen stays", async () => {
     const id = await addPage("list", { when: "any" }, linkPage(six));
     await hour(linkPage([])); await hour(); await hour();
-    expect(w(id)).toMatchObject({ failures: 3, unreadable: "list" });
+    expect(w(id)).toMatchObject({ failures: 0, unjudged: { why: "list", n: 3 } });
     expect(w(id).seen).toHaveLength(6);
     expect([asked.length, notices.length]).toEqual([0, 1]);
   });
@@ -751,7 +762,7 @@ describe("a list", () => {
     await hour(other);
     expect([asked.length, notices.length]).toEqual([1, 0]);
     expect(asked[0]?.messages.at(-1)?.content).toContain("Baker, a vacancy");
-    expect(w(id)).toMatchObject({ failures: 1, unreadable: "list" });
+    expect(w(id)).toMatchObject({ unjudged: { why: "list", n: 1 } });
     expect(w(id).seen).toHaveLength(6);
     await hour();
     expect(asked).toHaveLength(1); // the same titles
@@ -780,7 +791,7 @@ describe("a list", () => {
     expect([asked.length, notices.length]).toEqual([1, 1]);
     state.model = false;
     await hour(linkPage(["A baker", "B baker", "C baker", "D baker", "E baker"]));
-    expect(w(id)).toMatchObject({ failures: 1, unreadable: "list" });
+    expect(w(id)).toMatchObject({ unjudged: { why: "list", n: 1 } });
   });
 
   it("with a sentence: only new items are shown, and they are seen once judged", async () => {
@@ -802,17 +813,17 @@ describe("a list", () => {
     expect(asked).toHaveLength(1);
   });
 
-  it("with a sentence nobody can judge: three tries, told, then let go", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+  it("with a sentence nobody can judge: three tries, told as not judged, then let go", async () => {
     const id = await addPage("list", { when: "sentence", sentence: "a cook is wanted" }, linkPage(six));
     says = "no idea";
     await hour(linkPage(["Cook", ...six])); await hour();
     expect(w(id).seen).toHaveLength(6);
+    expect(notices).toHaveLength(0);
     await hour();
     expect(w(id).seen).toHaveLength(7);
-    expect(notices.map((e) => e.kind)).toEqual(["unreadable"]);
-    await hour();
-    expect(asked).toHaveLength(3);
+    expect(notices.map((e) => [e.kind, e.text])).toEqual([["report", "1 new entry. Not judged: the model gave no answer.\nCook, a vacancy in Elmford"]]);
+    for (let i = 0; i < 5; i++) await hour();
+    expect([asked.length, notices.length]).toEqual([3, 1]);
   });
 
   it("what one question can't hold is asked of next", async () => {
@@ -892,7 +903,7 @@ describe("a text", () => {
     expect(w(id).lines).toContain("Perhaps tomorrow.");
     says = "nonsense";
     await hour(prose(["Perhaps tomorrow.", "The pool reopens today."]));
-    expect(w(id)).toMatchObject({ failures: 1, unreadable: "sentence" });
+    expect(w(id)).toMatchObject({ failures: 0, doubtful: "sentence", sentenceTries: 1 });
     says = { words: "pool reopens today", answer: "yes" };
     await hour();
     expect(notices).toHaveLength(1);
@@ -1095,5 +1106,402 @@ describe("text from a page", () => {
     expect(many.split("\n")).toHaveLength(6);
     expect(many.endsWith("\n+3")).toBe(true);
     expect([...many.slice(0, -3)].length).toBeLessThanOrEqual(300);
+  });
+});
+
+// ---- What the first review found ----
+
+/** The nth save from now fails. */
+function failSave(...nth: number[]): void {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const real = store as unknown as { write: () => void };
+  const write = real.write.bind(store);
+  let n = 0;
+  real.write = (...args: unknown[]) => { if (nth.includes(++n)) throw new Error("EPERM"); (write as (...a: unknown[]) => void)(...args); };
+}
+
+describe("a model call that failed", () => {
+  beforeEach(() => { vi.spyOn(console, "error").mockImplementation(() => {}); });
+  const refused = () => { throw new Error("connection refused"); };
+
+  it("is no answer: the same text is asked of again, six hours later", async () => {
+    const id = addPrice({ when: "below", target: 400 });
+    says = refused;
+    await hour(text("£300.00"));
+    expect(w(id)).toMatchObject({ doubtful: "none", failures: 0 });
+    says = priceSaid("£300.00", 300);
+    for (let i = 0; i < 5; i++) await hour();
+    expect([asked.length, notices.length]).toEqual([1, 0]);
+    await hour();
+    expect([asked.length, notices.length]).toEqual([2, 1]);
+    expect(w(id)).toMatchObject({ met: true, last: { price: 300 } });
+  });
+
+  it("nor for a list", async () => {
+    await addPage("list", { when: "any" }, linkPage(["A1", "A2", "A3", "A4", "A5", "A6"]));
+    says = refused;
+    await hour(linkPage(["B1", "B2", "B3", "B4", "B5", "B6"]));
+    says = { same: true };
+    await pass(7 * HOUR, HOUR);
+    expect([asked.length, notices.length]).toEqual([2, 1]);
+  });
+
+  it("what is no answer, three times for one text, is asked no more, and told", async () => {
+    addPrice();
+    says = "I could not say.";
+    await hour(text("£300.00"));
+    await pass(10 * 24 * HOUR, HOUR);
+    expect(asked).toHaveLength(3);
+    expect(notices.map((e) => e.kind)).toEqual(["unreadable"]);
+  });
+
+  it("a server that is down for days is told once, and asked until it is back", async () => {
+    addPrice();
+    says = refused;
+    answer = text("£300.00");
+    await pass(48 * HOUR, HOUR);
+    expect(asked.length).toBeGreaterThan(5);
+    expect(notices.map((e) => e.kind)).toEqual(["unreadable"]);
+    says = priceSaid("£300.00", 300);
+    await pass(7 * HOUR, HOUR);
+    expect(notices.map((e) => e.kind)).toEqual(["unreadable", "report"]);
+  });
+
+  it("two texts by turns are asked of once each", async () => {
+    addPrice();
+    says = { kind: "unsure", words: "" };
+    let k = 0;
+    answer = () => ({ page: text(k++ % 2 ? "A price soon" : "B price soon") });
+    await pass(72 * HOUR, HOUR);
+    expect(asked).toHaveLength(2);
+  });
+
+  it("one that was cut off leaves the sentence to be looked at again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const id = await addPage("text", { when: "sentence", sentence: "the pool is open" }, prose([]));
+    store.change(id, (s) => { s.schedule = { kind: "daily", time: "09:00" }; });
+    answer = prose(["The pool reopens today."]);
+    says = () => new Promise(() => {});
+    now = T0 + HOUR + 10_000;
+    service.tick();
+    await new Promise((r) => setTimeout(r, 10));
+    service.woke();
+    await quiet();
+    expect(w(id)).toMatchObject({ doubtful: "sentence", sentenceCalls: { n: 1 } });
+    says = { words: "reopens today", answer: "yes" };
+    await pass(10 * MIN);
+    expect(notices).toHaveLength(1);
+  });
+
+  it("of a text's sentence, three times: told as not judged, and not asked of again", async () => {
+    const id = await addPage("text", { when: "sentence", sentence: "the pool is open" }, prose([]));
+    says = "gibberish";
+    answer = prose(["The pool reopens today."]);
+    await pass(10 * 24 * HOUR, HOUR);
+    expect(asked).toHaveLength(3);
+    expect(notices.map((e) => [e.kind, e.text])).toEqual([["report", "The page changed. Not judged: the model gave no answer.\nThe pool reopens today."]]);
+    expect(w(id).lines).toContain("The pool reopens today.");
+  });
+
+  it("new items are never let go without a word, whatever was told before", async () => {
+    const five = ["Baker", "Waiter", "Porter", "Driver", "Guard"];
+    await addPage("list", { when: "sentence", sentence: "a cook is wanted" }, linkPage(five));
+    answer = unread("load");
+    await pass(3 * HOUR, HOUR);
+    answer = linkPage([...five, "Cook"]);
+    says = "gibberish";
+    await pass(4 * HOUR, HOUR);
+    expect(notices.map((e) => e.kind)).toEqual(["unreadable", "report"]);
+    expect(notices[1]?.text).toContain("Cook, a vacancy");
+  });
+});
+
+describe("a save that fails", () => {
+  it.each([[1], [2], [3]])("number %i: the report is told by a later check, once", async (n) => {
+    const id = addPrice({ when: "below", target: 500 });
+    answer = stated(499);
+    failSave(n);
+    now += HOUR; await tick();
+    await pass(2 * HOUR);
+    expect(notices).toHaveLength(1);
+    expect(w(id)).toMatchObject({ met: true, failures: 0 });
+    expect(JSON.parse(stored()).items[0].events).toHaveLength(1);
+  });
+
+  it("is no failure of the page, and is tried again soon", async () => {
+    const id = addPrice({ when: "below", target: 500 });
+    answer = stated(499);
+    failSave(2);
+    now += HOUR; await tick();
+    expect(notices).toHaveLength(0);
+    expect(w(id)).toMatchObject({ failures: 0, met: false, last: { price: 549 } });
+    now += 5 * MIN; await tick();
+    expect(notices).toHaveLength(1);
+  });
+
+  it("after a save that worked: the check is still tried again soon", async () => {
+    await addPage("list", { when: "sentence", sentence: "a cook is wanted" }, linkPage(["Baker", "Waiter", "Porter", "Driver", "Guard"]));
+    says = { words: "Cook, a vacancy", answer: "yes" };
+    answer = linkPage(["Cook", "Baker", "Waiter", "Porter", "Driver", "Guard"]);
+    failSave(3); // after the slot and the call were counted, what it said is not kept
+    now += HOUR; await tick();
+    expect([asked.length, notices.length]).toEqual([1, 0]);
+    now += 5 * MIN; await tick();
+    expect([asked.length, notices.length]).toEqual([2, 1]);
+  });
+
+  it("mail is told later as well", async () => {
+    state.mail = { label: "x", search: async () => [{ id: "m", from: { name: "Ana", address: "ana@x.example" }, subject: "S", date: new Date(T0 + MIN).toISOString(), mailbox: "INBOX", unread: true, hasAttachments: false, snippet: "" }] } as unknown as MailAccount;
+    store.add({ title: "M", spec: { kind: "mail", account: "a", from: "ana@x.example" }, schedule: { kind: "hourly", every: 1 }, seen: [] }, T0);
+    failSave(2);
+    now += HOUR; await tick();
+    now += 5 * MIN; await tick();
+    await hour();
+    expect(notices).toHaveLength(1);
+  });
+});
+
+describe("three in a row", () => {
+  it("is of one kind: a page read in between ends it, with the model's turn still to come", async () => {
+    const id = addPrice();
+    state.idle = false;
+    for (let i = 0; i < 12; i++) await hour(i % 4 === 0 ? unread("load") : text(`£${1000 + i}`));
+    expect(notices).toHaveLength(0);
+    expect(w(id)).toMatchObject({ failures: 0, doubtful: "none" });
+    for (let i = 0; i < 3; i++) await hour(unread("load"));
+    expect(notices).toHaveLength(1);
+    await hour(text("£1500")); // read again, if in doubt
+    expect(w(id).toldUnreadable).toBeUndefined();
+    expect(w(id).unreadable).toBeUndefined();
+    for (let i = 0; i < 3; i++) await hour(unread("load"));
+    expect(notices).toHaveLength(2);
+  });
+
+  it("has its own reason", async () => {
+    const id = addPrice({ when: "change" }, { identity: { name: "Lumo Desk Lamp", gtin: GTIN, currency: "GBP", at: `${URL_}?v=1` } });
+    await hour(unread("challenge")); await hour(unread("challenge"));
+    await hour(text("£300.00")); await hour();
+    expect(notices).toHaveLength(0);
+    await hour();
+    expect(notices.map((e) => e.text)).toEqual(["It couldn't be checked three times in a row. The product's price couldn't be read for certain."]);
+    expect(w(id)).toMatchObject({ failures: 0, unjudged: { n: 3 } });
+  });
+
+  it("an empty list on a second look is not counted", async () => {
+    const six = ["A1", "A2", "A3", "A4", "A5", "A6"];
+    const id = await addPage("list", { when: "any" }, linkPage(six));
+    state.idle = false;
+    await hour(linkPage(["B1", "B2", "B3", "B4", "B5", "B6"]));
+    state.idle = true;
+    answer = linkPage([]);
+    now += MIN; await tick();
+    expect(reads).toHaveLength(2);
+    expect(w(id).unjudged).toBeUndefined();
+    expect(w(id).doubtful).toBe("list");
+  });
+});
+
+describe("without a model, a price that drifts", () => {
+  beforeEach(() => { state.model = false; });
+
+  it("is told once for the whole doubt, however it moves", async () => {
+    for (const when of ["below", "change", "drop"] as const) {
+      notices = [];
+      const id = addPrice(when === "below" ? { when, target: 300 } : { when });
+      let k = 0;
+      service = make({ reader: { async read() { return { page: stated(900 + (k++ % 25)) }; } } });
+      await pass(72 * HOUR, HOUR);
+      expect([when, notices.length]).toEqual([when, 1]);
+      store.remove(id);
+    }
+  });
+
+  it("is told again where it would meet the condition, and after a reading for another doubt", async () => {
+    addPrice({ when: "below", target: 300 });
+    await hour(stated(900));
+    await hour(stated(910));
+    await hour(stated(250));
+    await hour(stated(240));
+    await hour(stated(900));
+    expect(notices.map((e) => e.now)).toEqual(["£900.00", "£250.00"]);
+    await hour(stated(549));
+    await hour(stated(250)); // told already
+    expect(notices).toHaveLength(2);
+    await hour(stated(251));
+    expect(notices).toHaveLength(3);
+  });
+});
+
+describe("other sellers, by the calendar", () => {
+  it("a daily watch looks every day, whatever the second", async () => {
+    const id = addPrice({ when: "below", target: 500 }, { schedule: { kind: "daily", time: "09:00" } });
+    answer = stated(549, "OutOfStock");
+    for (let d = 0; d < 14; d++) { now = new Date(2026, 11, 1 + d, 9, 0, d % 2 ? 5 : 25).getTime(); await tick(); }
+    expect(sellersAsked).toBe(13);
+    expect(w(id).outStreak).toBe(14);
+  });
+
+  it("the address told is remembered though its event is not kept", async () => {
+    const id = addPrice({ when: "back" });
+    state.found = { report: { identity: { name: "Lumo Desk Lamp" }, price: 530, currency: "GBP", stock: "in", condition: "new", source: "ld", url: "https://www.other.example/lamp" } };
+    answer = stated(549, "OutOfStock");
+    await hour(); await hour();
+    expect(notices).toHaveLength(1);
+    store.change(id, (s) => { s.events = []; });
+    await pass(30 * HOUR, HOUR);
+    expect(notices).toHaveLength(1);
+  });
+});
+
+describe("back in stock", () => {
+  const offer = (more: object) => page({ ld: [JSON.stringify({ "@type": "Product", name: "Lumo Desk Lamp", gtin13: GTIN, offers: { "@type": "Offer", price: 549, priceCurrency: "GBP", ...more } })], whole: "x".repeat(500) });
+
+  it("is not watched on a page that states no stock", async () => {
+    answer = offer({});
+    expect(await service.first({ kind: "price", url: URL_, condition: { when: "back" } }, new AbortController().signal)).toMatchObject({ ok: false, reason: expect.stringContaining("stock") });
+    expect(await service.first({ kind: "price", url: URL_, condition: { when: "change" } }, new AbortController().signal)).toMatchObject({ ok: true });
+  });
+
+  it("is told though its price is in doubt", async () => {
+    state.model = false;
+    const out = { price: null, currency: "GBP", stock: "out" as const };
+    const id = addPrice({ when: "back" }, { last: out, lastReported: out });
+    await hour(stated(300));
+    expect(notices.map((e) => e.text)).toEqual(["Back in stock."]);
+    expect(w(id)).toMatchObject({ met: true, known: { price: 549 }, last: { price: null, stock: "in" } });
+    expect(w(id).doubtful).toBeUndefined();
+    await hour();
+    expect(notices).toHaveLength(1);
+  });
+});
+
+describe("gone, in its own words", () => {
+  it("what the page says is not that there is no page", async () => {
+    setLocale("en");
+    const id = addPrice();
+    says = { kind: "gone", words: "" };
+    answer = text("no longer sold");
+    await pass(5 * HOUR, HOUR);
+    expect(notices.map((e) => e.text)).toEqual(["The page says the product is no longer sold."]);
+    expect(w(id)).toMatchObject({ failures: 0, last: { gone: true, discontinued: true } });
+  });
+});
+
+describe("the page's own price", () => {
+  it("is not talked away by the model", async () => {
+    const id = addPrice({ when: "below", target: 400 });
+    answer = stated(300, "InStock", { whole: `Shop\nLumo Desk Lamp\nEAN: ${GTIN}\n£549.00\nAdd to basket` });
+    says = priceSaid("£549.00", 549);
+    await pass(24 * HOUR, HOUR);
+    expect(asked).toHaveLength(1);
+    expect(notices.map((e) => e.kind)).toEqual(["unreadable"]);
+    expect(w(id).last).toMatchObject({ price: 549 });
+    // Nor its stock.
+    store.remove(id);
+    addPrice();
+    says = { kind: "out" };
+    await hour(stated(300, "InStock", { whole: `Lumo Desk Lamp\nnothing here` }));
+    expect(sellersAsked).toBe(0);
+    expect(store.list()[0]).toMatchObject({ outStreak: 0 });
+  });
+
+  it("twice the same, of a variant the model is not asked of, is accepted", async () => {
+    const at = `${URL_}?colour=blue`;
+    const variant = (price: number) => page({ url: at, ld: [JSON.stringify({ "@context": "https://schema.org", "@type": "ProductGroup", name: "Lumo Desk Lamp", hasVariant: ["red", "blue"].map((c) => ({ "@type": "Product", url: `${URL_}?colour=${c}`, offers: { "@type": "Offer", price: c === "blue" ? price : 10, priceCurrency: "GBP", availability: "https://schema.org/InStock" } })) })] });
+    answer = variant(549);
+    const r = await service.first({ kind: "price", url: at, condition: { when: "drop" } }, new AbortController().signal);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.patch.identity?.at).toBe(at);
+    const id = store.add({ title: "V", spec: { kind: "price", url: at, condition: { when: "drop" } }, schedule: { kind: "hourly", every: 1 }, ...r.patch }, T0).id;
+    await hour(variant(300));
+    expect(notices).toHaveLength(0);
+    await hour(variant(290)); // another one: not yet
+    expect(notices).toHaveLength(0);
+    await hour(variant(290));
+    expect(notices.map((e) => e.text)).toEqual(["The price fell from £549.00 to £290.00."]);
+    expect(w(id).unjudged).toBeUndefined();
+    expect(asked).toHaveLength(0);
+  });
+});
+
+describe("a clock that was wrong", () => {
+  it("set back by a month, the watch goes on", async () => {
+    const id = addPrice({ when: "below", target: 500 });
+    now += 30 * 24 * HOUR; await tick();
+    store.change(id, (s) => { s.rung2At = now; s.rung3At = now; });
+    now -= 30 * 24 * HOUR;
+    reads = [];
+    await pass(24 * HOUR, HOUR);
+    expect(reads.length).toBeGreaterThanOrEqual(23);
+    expect(reads.length).toBeLessThanOrEqual(24);
+    says = priceSaid("£300.00", 300);
+    await hour(text("£300.00"));
+    expect(asked).toHaveLength(1);
+  });
+});
+
+describe("a first reading of a page that states no price", () => {
+  const first = () => service.first({ kind: "price", url: URL_, condition: { when: "below", target: 200 } }, new AbortController().signal);
+
+  it("is the model's, found on the page, with the name of the title and the code of the text, and the card says so", async () => {
+    answer = text("£300.00");
+    says = priceSaid("£300.00", 300);
+    state.idle = false; state.low = true; // the user is there
+    const r = await first();
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.patch).toMatchObject({ identity: { name: "Lumo Desk Lamp", gtin: GTIN, currency: "GBP" }, last: { price: 300, currency: "GBP" }, lastReported: { price: 300 }, known: { price: 300, currency: "GBP" }, place: expect.stringContaining("#!"), met: false });
+    expect(r.lines).toContain("The model helped find the price on this page.");
+    const id = store.add({ title: "L", spec: { kind: "price", url: URL_, condition: { when: "below", target: 200 } }, schedule: { kind: "hourly", every: 1 }, ...r.patch }, T0).id;
+    await hour();
+    expect([asked.length, notices.length, w(id).failures]).toEqual([1, 0, 0]);
+    await hour(text("£190.00"));
+    expect(notices.map((e) => e.now)).toEqual(["£190.00"]);
+  });
+
+  it("is refused without a model, without an answer, or with one that is not on the page", async () => {
+    answer = text("£300.00");
+    for (const s of ["no idea", { kind: "out" }, priceSaid("£299.00", 299), { kind: "unsure" }]) { says = s; expect(await first()).toMatchObject({ ok: false, reason: expect.stringContaining("can't be read for certain") }); }
+    const calls = asked.length;
+    state.model = false;
+    expect(await first()).toMatchObject({ ok: false, reason: expect.stringContaining("no model is chosen") });
+    state.model = true;
+    answer = stated(300);
+    expect(await first()).toMatchObject({ ok: true });
+    expect(asked).toHaveLength(calls);
+  });
+});
+
+describe("a price seen while out of stock", () => {
+  it("is told nowhere: in stock at it is news", async () => {
+    answer = stated(300, "OutOfStock");
+    const spec = { kind: "price", url: URL_, condition: { when: "below", target: 500 } } as const;
+    const r = await service.first(spec, new AbortController().signal);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.patch).toMatchObject({ met: false, lastReported: { price: null, stock: "out" }, last: { price: 300, stock: "out" }, known: { price: 300 } });
+    expect(r.lines.join()).not.toContain("already holds");
+    store.add({ title: "L", spec, schedule: { kind: "hourly", every: 1 }, ...r.patch }, T0);
+    await hour();
+    expect(notices).toHaveLength(0);
+    await hour(stated(300));
+    expect(notices.map((e) => e.text)).toEqual(["The price is now £300.00, at or below £500.00."]);
+  });
+});
+
+describe("first readings and checks at once", () => {
+  it("never read two pages at a time", async () => {
+    addPrice();
+    now += HOUR;
+    let max = 0, n = 0;
+    service = make({ reader: { async read() { max = Math.max(max, ++n); await new Promise((r) => setTimeout(r, 2)); n--; return { page: stated(549) }; } } });
+    const stop = new AbortController();
+    const off = vi.spyOn(stop.signal, "removeEventListener");
+    const spec = { kind: "price", url: URL_, condition: { when: "change" } } as const;
+    service.tick();
+    const both = [service.first(spec, stop.signal), service.first(spec, new AbortController().signal)];
+    for (let i = 0; i < 20; i++) { now += HOUR; service.tick(); void service.checkNow(store.list()[0]!.id); await new Promise((r) => setTimeout(r, 1)); }
+    expect((await Promise.all(both)).map((r) => r.ok)).toEqual([true, true]);
+    expect(max).toBe(1);
+    expect(off).toHaveBeenCalled();
+    await quiet();
   });
 });

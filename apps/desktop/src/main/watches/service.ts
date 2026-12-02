@@ -11,7 +11,7 @@
 
 import { t } from "@vunemi/i18n";
 import { CATCH_UP_MS, latestSlot, type Schedule } from "../automations.js";
-import { Check, report, rung2Due, RUNG2_MS, sentenceLeft, type CheckOptions, type WatchDeps } from "./check.js";
+import { Check, report, rung2Due, RUNG2_MS, sane, sentenceLeft, since, type CheckOptions, type WatchDeps } from "./check.js";
 import { checkList, checkMailWatch, checkText } from "./check-page.js";
 import { checkPrice } from "./check-price.js";
 import { firstReading, type FirstReading } from "./first.js";
@@ -79,12 +79,15 @@ export class WatchService {
   async first(spec: WatchSpec, signal: AbortSignal, schedule?: Schedule): Promise<FirstReading> {
     const refused = this.d.allowed(spec.kind) ?? (schedule?.kind === "once" ? t("watches.refuse.once") : null);
     if (refused !== null) return { ok: false, reason: refused };
-    const aborted = new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+    let stop = (): void => {};
+    const aborted = new Promise<void>((resolve) => { stop = () => resolve(); });
+    signal.addEventListener("abort", stop, { once: true });
     this.waiting++;
     try {
       while (this.running && !signal.aborted) await Promise.race([this.running.done, aborted]);
     } finally {
       this.waiting--;
+      signal.removeEventListener("abort", stop);
     }
     if (signal.aborted) return { ok: false, reason: unreadText("load") };
     let ended = (): void => {};
@@ -117,10 +120,10 @@ export class WatchService {
     const now = this.d.now();
     let longest: { w: Watch; slot: number } | null = null;
     for (const w of open) {
-      const slot = latestSlot(w.schedule, w.lastSlot ?? w.createdAt, now);
+      const slot = latestSlot(w.schedule, sane(w.lastSlot, now) ?? sane(w.createdAt, now) ?? 0, now);
       if (slot === null) continue;
       if (now - slot > CATCH_UP_MS) this.d.store.change(w.id, (s) => { s.lastSlot = slot; });
-      else if ((this.resting.get(w.id) ?? 0) <= now && (!longest || slot < longest.slot)) longest = { w, slot };
+      else if (since(this.resting.get(w.id), now) >= REST_MS && (!longest || slot < longest.slot)) longest = { w, slot };
     }
     return longest;
   }
@@ -130,7 +133,7 @@ export class WatchService {
     if (!open.some((w) => w.doubtful) || !this.d.idle() || this.d.lowBattery()) return null;
     const now = this.d.now();
     return open.find((w) => {
-      if (!w.doubtful || now - (this.lookedAt.get(w.id) ?? -Infinity) < RUNG2_MS) return false;
+      if (!w.doubtful || since(this.lookedAt.get(w.id), now) < RUNG2_MS) return false;
       return w.doubtful === "sentence" ? sentenceLeft(w, now) : rung2Due(w, now);
     }) ?? null;
   }
@@ -149,9 +152,11 @@ export class WatchService {
         await (how.look ? this.look(check) : this.check(check));
       } catch (error) {
         report(error);
-        try { check.fail("failed"); } catch (again) { report(again); }
+        // What could not be saved is no fault of the page.
+        try { if (!check.unsaved) check.unread("failed"); } catch (again) { report(again); }
       }
-      try { if (slot !== undefined && !check.wrote) this.giveBack(w, slot); } catch (error) { report(error); }
+      if (check.missed) this.lookedAt.set(w.id, this.d.now());
+      try { if (slot !== undefined && (!check.wrote || check.unsaved)) this.giveBack(w, slot); } catch (error) { report(error); }
       this.running = null;
       ended();
     };
@@ -179,7 +184,7 @@ export class WatchService {
 
   /** A check that came to nothing is not one; the watch is due again, a little later. */
   private giveBack(w: Watch, slot: number): void {
-    this.resting.set(w.id, this.d.now() + REST_MS);
+    this.resting.set(w.id, this.d.now());
     const now = this.d.store.get(w.id);
     if (!now?.enabled || now.lastSlot !== slot) return;
     this.d.store.change(w.id, (s) => {

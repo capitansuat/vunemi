@@ -1,18 +1,21 @@
 // The first reading of a watch that is being set up. It has to work before the user is asked anything; what it found is on the card.
 
 import { t } from "@vunemi/i18n";
-import type { WatchDeps } from "./check.js";
+import { askPrice } from "./ask.js";
+import { hashOf, report, type WatchDeps } from "./check.js";
+import { gtinKey, labelledCode } from "./codes.js";
 import { seenWith, titlesOf } from "./check-page.js";
 import { judgePrice } from "./conditions.js";
 import { items } from "./list.js";
 import { checkMail } from "./mail.js";
 import { findPrices } from "./money.js";
+import { nameOf } from "./place.js";
 import { placeOf, readPrice } from "./price.js";
 import { mainOffer, type Offer, type PageData } from "./product.js";
 import { mainText } from "./reading.js";
 import { priceText, readingText, shown, unreadText } from "./say.js";
 import { calibrate } from "./text.js";
-import type { Identity, Watch, WatchSpec } from "./types.js";
+import type { Identity, PriceReading, Watch, WatchSpec } from "./types.js";
 
 /** `now`: the value it has. `lines`: what the set-up card says of it. `patch`: what the watch is to be made with. */
 export type FirstReading = { ok: true; now: string; patch: Partial<Watch>; lines: string[] } | { ok: false; reason: string };
@@ -31,7 +34,7 @@ export async function firstReading(d: WatchDeps, spec: WatchSpec, signal: AbortS
   const r = await d.reader.read(spec.url, signal);
   if (signal.aborted) return refuse(unreadText("load"));
   if ("unread" in r) return refuse(unreadText(r.unread));
-  if (spec.kind === "price") return firstPrice(r.page, spec);
+  if (spec.kind === "price") return firstPrice(d, r.page, spec, signal);
   if (spec.kind === "list") return firstList(r.page, spec);
   await (d.wait ?? waited)(AGAIN_MS, signal);
   if (signal.aborted) return refuse(unreadText("load"));
@@ -54,30 +57,56 @@ function waited(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-function firstPrice(page: PageData, spec: Extract<WatchSpec, { kind: "price" }>): FirstReading {
+type PriceSpec = Extract<WatchSpec, { kind: "price" }>;
+
+async function firstPrice(d: WatchDeps, page: PageData, spec: PriceSpec, signal: AbortSignal): Promise<FirstReading> {
   const main = mainOffer(page, undefined, page.url);
   if (main && "variants" in main) return refuse(t("watches.refuse.variants", { list: main.variants.slice(0, MAX_VARIANTS).map(variantLine).join("\n") }));
   const r = readPrice(page, { home: page.url });
-  if ("doubt" in r) return refuse(t("watches.refuse.price"));
-  const { reading, identity } = r;
-  if (identity.told === "none") return refuse(t("watches.refuse.told"));
-  if (reading.price === null ? reading.stock !== "out" : reading.currency === "") return refuse(t("watches.refuse.price"));
+  // The page states no price of its product. What else is in doubt is not for words on the page to settle.
+  if ("doubt" in r) return r.doubt === "none" ? askedPrice(d, page, main, spec, signal) : refuse(t("watches.refuse.price"));
+  const place = placeIn(page, r.reading, r.identity);
+  return madePrice(page, spec, r.reading, r.identity, { ...(place !== null && { place }) });
+}
 
+/** The price the model finds on the page, as code bears it out. The user is there: it need not wait. */
+async function askedPrice(d: WatchDeps, page: PageData, main: Offer | null, spec: PriceSpec, signal: AbortSignal): Promise<FirstReading> {
+  const code = labelledCode(page.whole);
+  const identity: Identity = main ? { ...main.identity } : { name: nameOf(page) };
+  if (gtinKey(identity.gtin) === undefined && code !== null) identity.gtin = code;
+  if (identity.name.trim() === "" || identity.at !== undefined || identity.told !== undefined) return refuse(t("watches.refuse.price"));
+  const model = await d.model().catch((error: unknown) => { report(error); return null; });
+  if (!model) return refuse(t("watches.refuse.noModel"));
+  const text = mainText(page);
+  const answer = await askPrice({ model, signal }, { identity, text });
+  if (signal.aborted) return refuse(unreadText("load"));
+  if (answer?.kind !== "price" || answer.place === undefined) return refuse(t("watches.refuse.price"));
+  const { place } = answer;
+  const reading: PriceReading = main && main.stock !== "unknown" ? { ...answer.reading, stock: main.stock } : answer.reading;
+  return madePrice(page, spec, reading, { ...identity, currency: reading.currency }, { place, rung2: [{ hash: hashOf(text), read: reading }], rung2At: d.now() });
+}
+
+function madePrice(page: PageData, spec: PriceSpec, reading: PriceReading, identity: Identity, more: Partial<Watch>): FirstReading {
+  if (identity.told === "none") return refuse(t("watches.refuse.told"));
+  if (spec.condition.when === "back" && reading.stock === "unknown") return refuse(t("watches.refuse.stock"));
+  if (reading.price === null ? reading.stock !== "out" : reading.currency === "") return refuse(t("watches.refuse.price"));
+  // A price it can't be had at is told nowhere: in stock at it will be news.
+  const lastReported: PriceReading = reading.stock === "out" ? { ...reading, price: null } : reading;
   const { met } = judgePrice(spec.condition, reading, {});
   const now = readingText(reading);
-  const place = placeIn(page, reading, identity);
   return {
     ok: true,
     now,
     patch: {
-      spec: { ...spec, url: page.url }, identity, last: reading, lastReported: reading, met,
+      spec: { ...spec, url: page.url }, identity, last: reading, lastReported, met,
       ...(reading.price !== null && { known: { price: reading.price, currency: reading.currency } }),
-      ...(place !== null && { place }),
+      ...more,
     },
     lines: [
       t("watches.card.product", { name: shown(identity.name, NAME) }),
       t("watches.card.now", { now }),
       ...(identity.gtin ? [t("watches.card.code", { code: shown(identity.gtin) })] : []),
+      ...(more.rung2 ? [t("watches.card.model")] : []),
       ...(met ? [t("watches.card.met")] : []),
     ],
   };

@@ -33,7 +33,7 @@ export function priceText(price: number, currency: string): string {
 
 /** "£349.00 · in stock" */
 export function readingText(r: PriceReading): string {
-  const stock = r.gone ? t("watches.unread.gone") : r.stock === "in" ? t("watches.now.in") : r.stock === "out" ? t("watches.now.out") : "";
+  const stock = r.discontinued ? t("watches.now.discontinued") : r.gone ? t("watches.now.gone") : r.stock === "in" ? t("watches.now.in") : r.stock === "out" ? t("watches.now.out") : "";
   return [r.price === null ? "" : priceText(r.price, r.currency), stock].filter(Boolean).join(" · ");
 }
 

@@ -7,7 +7,7 @@ import type { MailAccount } from "@vunemi/mail";
 import type { PageReader } from "./reader.js";
 import { addressOf, unreadText } from "./say.js";
 import type { WatchStore } from "./store.js";
-import type { Found, Watch, WatchEvent, WatchSpec } from "./types.js";
+import type { Found, Rung2, Watch, WatchEvent, WatchSpec } from "./types.js";
 
 export interface WatchDeps {
   store: WatchStore;
@@ -44,9 +44,36 @@ function localDay(at: number): string {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 }
 
+/** A stamp further ahead than this was made by a clock that was wrong, and is none. */
+const SKEW = HOUR;
+export const sane = (at: number | undefined, now: number): number | undefined => (at !== undefined && at <= now + SKEW ? at : undefined);
+export const since = (at: number | undefined, now: number): number => now - (sane(at, now) ?? -Infinity);
+
 /** Whether the day's calls for the watch's sentence leave one more. */
 export const sentenceLeft = (w: Watch, now: number): boolean => w.sentenceCalls?.day !== localDay(now) || w.sentenceCalls.n < SENTENCES;
-export const rung2Due = (w: Watch, now: number): boolean => w.rung2At === undefined || now - w.rung2At >= RUNG2_MS;
+export const rung2Due = (w: Watch, now: number): boolean => since(w.rung2At, now) >= RUNG2_MS;
+export const sameDay = (at: number | undefined, now: number): boolean => at !== undefined && localDay(at) === localDay(now);
+
+/** The answers kept, with one more. */
+const MAX_ANSWERS = 8;
+export const withAnswer = (w: Watch, answer: Rung2): Rung2[] => [...(w.rung2 ?? []).filter((a) => a.hash !== answer.hash), answer].slice(-MAX_ANSWERS);
+export const answerOf = (w: Watch, hash: string): Rung2 | undefined => w.rung2?.find((a) => a.hash === hash);
+
+const MISSES = 3;
+/** One more time without an answer for this text; the third time that is the answer, so it is asked no more. */
+export function missedAnswer(w: Watch, hash: string): void {
+  const n = (w.rung2Missed?.hash === hash ? w.rung2Missed.n : 0) + 1;
+  if (n < MISSES) { w.rung2Missed = { hash, n }; return; }
+  delete w.rung2Missed;
+  w.rung2 = withAnswer(w, { hash });
+}
+
+/** The page was read: whatever run of failures there was, it is over. */
+function readable(w: Watch): void {
+  w.failures = 0;
+  delete w.unreadable;
+  delete w.toldUnreadable;
+}
 
 export interface CheckOptions {
   /** A second look at what is doubtful, out of schedule: a page that can't be read is not counted. */
@@ -61,6 +88,10 @@ export class Check {
   private readonly spec: string;
   private readonly wasOn: boolean;
   private written = false;
+  /** A save failed: what was found is for a later check. */
+  unsaved = false;
+  /** A question was put to the model and nothing came back. */
+  missed = false;
 
   constructor(readonly d: WatchDeps, w: Watch, private readonly options: CheckOptions) {
     this.id = w.id;
@@ -88,11 +119,17 @@ export class Check {
   /** Writes what the check found to the stored watch and tells the event, if it is still its watch. */
   write(edit: (w: Watch) => void, event?: WatchEvent): boolean {
     if (!this.watch()) return false;
-    const done = this.d.store.change(this.id, (w) => {
-      edit(w);
-      w.lastCheckAt = this.now;
-      if (event) w.events.push(event);
-    });
+    let done: boolean;
+    try {
+      done = this.d.store.change(this.id, (w) => {
+        edit(w);
+        w.lastCheckAt = this.now;
+        if (event) w.events.push(event);
+      });
+    } catch (error) {
+      this.unsaved = true;
+      throw error;
+    }
     if (!done) return false;
     this.written = true;
     const w = event && this.d.store.get(this.id);
@@ -105,9 +142,8 @@ export class Check {
   /** A good reading, with what else it found. */
   good(edit?: (w: Watch) => void, event?: WatchEvent): boolean {
     return this.write((w) => {
-      w.failures = 0;
-      delete w.unreadable;
-      delete w.toldUnreadable;
+      readable(w);
+      delete w.unjudged;
       delete w.doubtful;
       edit?.(w);
     }, event);
@@ -115,32 +151,42 @@ export class Check {
 
   /** Read, but to be judged by the model, which has to wait. */
   defer(why: string, edit?: (w: Watch) => void, event?: WatchEvent): boolean {
-    return this.write((w) => { w.doubtful = why; edit?.(w); }, event);
+    return this.write((w) => { readable(w); w.doubtful = why; edit?.(w); }, event);
   }
 
   /** Whether what could not be read now counts for nothing: the network is away, or only coming back. */
   blind(): boolean { return !this.d.online() || this.options.settling(); }
 
-  /** The source could not be read. */
-  unread(reason: string): void {
-    if (this.options.look || this.blind() || reason === "offline" || reason === "closed") return;
-    this.fail(reason);
-  }
+  get look(): boolean { return this.options.look; }
 
-  /** One unreadable check; the third in a row is told, once until it reads again. */
-  fail(reason: string, edit?: (w: Watch) => void): void {
+  /** The source could not be read; the third time in a row is told, once until it reads again. */
+  unread(reason: string): void {
+    if (this.look || this.blind() || reason === "offline" || reason === "closed") return;
     const w = this.watch();
     if (!w) return;
     const tell = w.failures + 1 >= FAILURES && !w.toldUnreadable;
     this.write((s) => {
       s.failures += 1;
       s.unreadable = reason;
+      delete s.moved; // not twice in a row
       if (tell) s.toldUnreadable = true;
-      edit?.(s);
     }, tell ? this.unreadable(w, reason) : undefined);
   }
 
-  unreadable(w: Watch, reason: string): WatchEvent {
+  /** Read, but nothing can be said of it; the third time without a judgement in between is told, once until there is one. */
+  unjudged(why: string, edit?: (w: Watch) => void): void {
+    const w = this.watch();
+    if (!w) return;
+    const n = (w.unjudged?.n ?? 0) + 1;
+    const tell = n >= FAILURES && !w.unjudged?.told;
+    this.write((s) => {
+      readable(s);
+      s.unjudged = { why, n, ...((tell || w.unjudged?.told) && { told: true }) };
+      edit?.(s);
+    }, tell ? this.unreadable(w, why) : undefined);
+  }
+
+  private unreadable(w: Watch, reason: string): WatchEvent {
     return { at: this.now, kind: "unreadable", text: t("watches.event.unreadable", { reason: unreadText(reason) }), url: addressOf(w) };
   }
 
@@ -152,10 +198,10 @@ export class Check {
   /** Whether the model may be started now. */
   free(): boolean { return this.d.idle() && !this.d.lowBattery(); }
 
-  /** Counts one call for the watch's sentence, before it is made. */
+  /** Counts one call for the watch's sentence, before it is made; until it is answered it is to be looked at again. */
   spendSentence(): boolean {
     const day = localDay(this.now);
-    return this.write((w) => { w.sentenceCalls = { day, n: (w.sentenceCalls?.day === day ? w.sentenceCalls.n : 0) + 1 }; });
+    return this.defer("sentence", (w) => { w.sentenceCalls = { day, n: (w.sentenceCalls?.day === day ? w.sentenceCalls.n : 0) + 1 }; });
   }
 }
 

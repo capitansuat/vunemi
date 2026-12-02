@@ -2,18 +2,18 @@
 
 import { t } from "@vunemi/i18n";
 import { askPrice } from "./ask.js";
-import { type Check, hashOf, report, rung2Due } from "./check.js";
+import { answerOf, type Check, hashOf, missedAnswer, report, rung2Due, sameDay, withAnswer } from "./check.js";
 import { gtinKey, foldName } from "./codes.js";
 import { judgePrice } from "./conditions.js";
 import { findPrices } from "./money.js";
+import { isStruck } from "./place.js";
 import { readPrice, type Doubt } from "./price.js";
-import type { PageData } from "./product.js";
+import { mainOffer, type PageData } from "./product.js";
 import type { ReadResult } from "./reader.js";
 import { mainText } from "./reading.js";
 import { priceEvent, priceText, readingText } from "./say.js";
 import type { Found, Identity, PriceReading, Watch, WatchEvent } from "./types.js";
 
-const DAY = 24 * 3_600_000;
 const OUT_TWICE = 2;
 const GONE_TOLD = 3;
 const NEAR = 600; // characters from the product's name to its price
@@ -32,7 +32,7 @@ export async function checkPrice(c: Check, r: ReadResult): Promise<void> {
     // A page that is not there says the product is gone, unless the network is only coming back.
     return c.blind() ? undefined : accept(c, missing(w));
   }
-  const result = readPrice(r.page, { identity: w.identity, place: w.place, last: w.last, known: w.known, home: w.spec.url });
+  const result = readPrice(r.page, { identity: w.identity, place: w.place, last: w.last, known: w.known, home: w.spec.url, stockOnly: w.spec.condition.when === "back" });
   return "doubt" in result ? doubt(c, r.page, result.doubt) : accept(c, result.reading, { identity: result.identity });
 }
 
@@ -45,10 +45,9 @@ async function accept(c: Check, reading: PriceReading, more: { identity?: Identi
   const out = isOut(reading);
   const gone = reading.gone === true;
   const verdict = judgePrice(w.spec.condition, reading, w);
-  // Gone for good is as silent as unreadable, and is told the same way.
-  const tellGone = gone && w.last?.gone === true && w.outStreak + 1 >= GONE_TOLD && !w.toldUnreadable;
-  const event = verdict.report ? priceEvent(w, w.spec.condition, reading, c.now) : tellGone ? c.unreadable(w, "gone") : undefined;
-  const toldBefore = w.toldUnreadable;
+  // Gone for good would be as silent as unreadable.
+  const tellGone = gone && w.last?.gone === true && w.outStreak + 1 >= GONE_TOLD && !w.toldGone;
+  const event = verdict.report ? priceEvent(w, w.spec.condition, reading, c.now) : tellGone ? goneEvent(c, w, reading) : undefined;
   const done = c.good((s) => {
     s.last = reading;
     s.met = verdict.met;
@@ -58,11 +57,17 @@ async function accept(c: Check, reading: PriceReading, more: { identity?: Identi
     if (more.place !== undefined) s.place = more.place;
     const identity = merged(s.identity, more.identity, reading);
     if (identity) s.identity = identity;
-    if (gone && (tellGone || toldBefore)) s.toldUnreadable = true;
+    if (!gone) delete s.toldGone;
+    else if (tellGone) s.toldGone = true;
+    delete s.toldDoubt;
+    delete s.moved;
     more.also?.(s);
   }, event);
   if (done && out) await elsewhere(c);
 }
+
+const goneEvent = (c: Check, w: Priced, r: PriceReading): WatchEvent =>
+  ({ at: c.now, kind: "unreadable", text: t(r.discontinued ? "watches.event.discontinued" : "watches.event.gone"), url: w.spec.url });
 
 /** What was known of it stays; a reading adds what was not, and the currency its price was accepted in. */
 function merged(stored: Identity | undefined, read: Identity | undefined, reading: PriceReading): Identity | undefined {
@@ -80,11 +85,12 @@ async function doubt(c: Check, page: PageData, why: Doubt): Promise<void> {
   if (!w) return;
   const id = w.identity;
   // What only its address or its stated codes tell from its siblings is not told by words on the page.
-  if (!id || id.at !== undefined || id.told !== undefined) return c.fail("price", settled);
+  if (!id || id.at !== undefined || id.told !== undefined) return unasked(c, page, why);
   const text = mainText(page);
   const hash = hashOf(text);
   // The same text gives the same answer: it is not asked again.
-  if (hash === w.rung2Hash) return w.rung2Read ? accept(c, w.rung2Read) : c.fail("price", settled);
+  const before = answerOf(w, hash);
+  if (before) return before.read && !contradicted(page, w, before.read) ? accept(c, before.read) : c.unjudged("price", settled);
   const model = await c.model();
   if (!watchOf(c)) return;
   if (!model) return unchecked(c, page, why);
@@ -92,33 +98,59 @@ async function doubt(c: Check, page: PageData, why: Doubt): Promise<void> {
   // Written first: whatever happens during the call, there is none for the next six hours.
   if (!c.defer(why, (s) => { s.rung2At = c.now; })) return;
   const last = w.known ?? (w.last && { price: w.last.price, currency: w.last.currency });
-  const answer = await askPrice({ model, signal: c.signal }, { identity: id, last, text });
+  let missed: "call" | "answer" | undefined;
+  const answer = await askPrice({ model, signal: c.signal, missed: (x) => { missed = x; } }, { identity: id, last, text });
   if (!watchOf(c)) return;
-  const answered = (read?: PriceReading) => (s: Watch) => {
-    s.rung2Hash = hash;
-    if (read) s.rung2Read = read;
-    else delete s.rung2Read;
-  };
-  if (!answer || answer.kind === "other") return c.fail("price", (s) => { settled(s); answered()(s); });
-  const read: PriceReading = answer.kind === "price" ? answer.reading : answer.kind === "gone" ? missing(w) : { price: null, currency: currencyOf(w), stock: "out" };
-  await accept(c, read, { ...(answer.kind === "price" && { place: answer.place }), also: answered(read) });
+  // No answer is none for the text: it is doubtful still, and asked of again.
+  if (missed !== undefined) return c.unjudged("price", (s) => { if (missed === "answer") missedAnswer(s, hash); });
+  const answered = (read?: PriceReading) => (s: Watch) => { s.rung2 = withAnswer(s, { hash, ...(read && { read }) }); };
+  let read: PriceReading | undefined;
+  if (answer?.kind === "price") read = answer.reading;
+  else if (answer?.kind === "out") read = { price: null, currency: currencyOf(w), stock: "out" };
+  else if (answer?.kind === "gone") read = { ...missing(w), discontinued: true };
+  if (!read || contradicted(page, w, read)) return c.unjudged("price", (s) => { settled(s); answered()(s); });
+  await accept(c, read, { ...(answer?.kind === "price" && { place: answer.place }), also: answered(read) });
+}
+
+/** Whether the page states of the product, in its structured data, what the model's answer is not. */
+function contradicted(page: PageData, w: Priced, read: PriceReading): boolean {
+  const offer = mainOffer(page, w.identity, w.spec.url);
+  if (!offer || "variants" in offer) return false;
+  if (isOut(read)) return offer.stock === "in";
+  return offer.price !== null && (Math.round(offer.price * 100) !== Math.round((read.price ?? 0) * 100) || (offer.currency !== null && offer.currency !== read.currency));
+}
+
+/** Of a variant the model is not asked of: a price doubtful only for its move is taken the second time running. */
+async function unasked(c: Check, page: PageData, why: Doubt): Promise<void> {
+  const w = watchOf(c);
+  if (!w) return;
+  const found = why === "move" ? readPrice(page, { identity: w.identity, place: w.place, home: w.spec.url }) : undefined;
+  const reading = found && "reading" in found && found.reading.price !== null ? found.reading : undefined;
+  if (reading && found && "identity" in found && w.moved?.price === reading.price && w.moved?.currency === reading.currency) return accept(c, reading, { identity: found.identity });
+  c.unjudged("price", (s) => {
+    settled(s);
+    if (reading && reading.price !== null) s.moved = { price: reading.price, currency: reading.currency };
+    else delete s.moved;
+  });
 }
 
 /** Judged, for what that was worth: nothing waits for the model any more. */
 function settled(w: Watch): void { delete w.doubtful; }
 
-/** No model to ask: what the page seems to show is told as not checked, once each; a page without a price could not be read. */
+/** No model to ask: what the page seems to show is told as not checked, once for the doubt and once more where it would meet the condition; a page without a price could not be read. */
 function unchecked(c: Check, page: PageData, why: Doubt): void {
   const w = watchOf(c);
   if (!w) return;
   const seen = seemingPrice(page, w);
-  if (!seen) return c.fail("price", settled);
+  if (!seen) return c.unjudged("price", settled);
   const key = `${seen.price} ${seen.currency}`;
   const is = (r: { price: number | null; currency: string } | undefined) => r !== undefined && r.price !== null && `${r.price} ${r.currency}` === key;
   if (is(w.known) || is(w.lastReported) || w.toldDoubts?.includes(key)) return void c.defer(why);
+  const { met } = judgePrice(w.spec.condition, { ...seen, stock: "unknown" }, { last: w.last, lastReported: w.lastReported, met: false });
+  if (w.toldDoubt && (w.toldDoubt.met || !met)) return void c.defer(why);
   const now = priceText(seen.price, seen.currency);
   const event: WatchEvent = { at: c.now, kind: "report", text: t("watches.event.doubt", { now }), ...(w.last && { was: readingText(w.last) }), now, url: w.spec.url };
-  c.defer(why, (s) => { s.toldDoubts = [...(s.toldDoubts ?? []), key].slice(-MAX_TOLD); }, event);
+  c.defer(why, (s) => { s.toldDoubts = [...(s.toldDoubts ?? []), key].slice(-MAX_TOLD); s.toldDoubt = { met }; }, event);
 }
 
 /** The price that only its move, or its currency, put in doubt; else the first after the product's name. */
@@ -133,7 +165,8 @@ function seemingPrice(page: PageData, w: Priced): { price: number; currency: str
     const line = lines[i] as string;
     if (!(name !== "" && foldName(line).includes(name)) && !(gtin !== undefined && line.includes(gtin))) continue;
     for (let j = i, room = NEAR; j < lines.length && room > 0; room -= (lines[j] as string).length + 1, j++) {
-      for (const { price } of findPrices(lines[j] as string, { currency })) if (price !== "doubt") return { price: price.amount, currency: price.currency };
+      const at = lines[j] as string;
+      for (const { start, price } of findPrices(at, { currency })) if (price !== "doubt" && !isStruck(at, start)) return { price: price.amount, currency: price.currency };
     }
   }
   return null;
@@ -145,7 +178,7 @@ function seemingPrice(page: PageData, w: Priced): { price: number; currency: str
 async function elsewhere(c: Check): Promise<void> {
   const w = watchOf(c);
   if (!w || !c.d.sellers || w.outStreak < OUT_TWICE || w.candidate) return;
-  if (w.rung3At !== undefined && c.now - w.rung3At < DAY) return;
+  if (sameDay(w.rung3At, c.now)) return;
   if (!c.write((s) => { s.rung3At = c.now; })) return;
   const given = watchOf(c);
   if (!given) return;
@@ -158,12 +191,12 @@ async function elsewhere(c: Check): Promise<void> {
 /** In stock elsewhere, for a watch that stays with its page: told once for an address. */
 function foundElsewhere(c: Check, offer: Extract<Found, { report: unknown }>["report"]): void {
   const w = watchOf(c);
-  if (!w || w.events.some((e) => e.kind === "report" && e.url === offer.url)) return;
+  if (!w || w.elsewhere?.includes(offer.url)) return;
   let seller = "";
   try { seller = new URL(offer.url).hostname.replace(/^www\./, ""); } catch { return; }
   const now = offer.price === null || !offer.currency ? "" : priceText(offer.price, offer.currency);
   const text = now === "" ? t("watches.event.elsewhereBare", { seller }) : t("watches.event.elsewhere", { seller, now });
-  c.write(() => {}, { at: c.now, kind: "report", text, ...(now !== "" && { now }), url: offer.url });
+  c.write((s) => { s.elsewhere = [...(s.elsewhere ?? []), offer.url].slice(-MAX_TOLD); }, { at: c.now, kind: "report", text, ...(now !== "" && { now }), url: offer.url });
 }
 
 /** Where a watch moves to another seller, or a candidate is kept for the user's answer. Task 10 fills this in. */

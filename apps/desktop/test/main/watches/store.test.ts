@@ -1,7 +1,7 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale, t } from "@vunemi/i18n";
 import { WatchStore } from "../../../src/main/watches/store.js";
 import type { NewWatch, Watch, WatchEvent } from "../../../src/main/watches/types.js";
@@ -144,5 +144,36 @@ describe("the watch store", () => {
     store.list()[0]!.events.push(event(1));
     store.get(w.id)!.refused.push("x");
     expect(store.get(w.id)).toMatchObject({ events: [], refused: [] });
+  });
+
+  it("is as it was when a save fails, whatever was changed", () => {
+    const store = new WatchStore(file);
+    const w = store.add(kettle, 1);
+    const onDisk = readFileSync(file, "utf8");
+    const heard: number[] = [];
+    store.onChange = () => void heard.push(1);
+    rmSync(`${file}.tmp`, { force: true, recursive: true });
+    mkdirSync(`${file}.tmp`); // the new file can't be written
+    expect(() => store.change(w.id, (x) => { x.title = "Other"; })).toThrow();
+    expect(() => store.add(kettle, 2)).toThrow();
+    expect(() => store.remove(w.id)).toThrow();
+    expect(() => store.restore({ ...w, id: "another" })).toThrow();
+    expect(() => store.clear()).toThrow();
+    expect(store.list()).toEqual([w]);
+    expect(readFileSync(file, "utf8")).toBe(onDisk);
+    expect(heard).toHaveLength(0);
+    rmSync(`${file}.tmp`, { recursive: true });
+    expect(store.change(w.id, (x) => { x.title = "Other"; })).toBe(true);
+    expect(new WatchStore(file).get(w.id)?.title).toBe("Other");
+  });
+
+  it("a write that worked counts though whoever is told of it fails", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const store = new WatchStore(file);
+    const w = store.add(kettle, 1);
+    store.onChange = () => { throw new Error("window closed"); };
+    expect(store.change(w.id, (x) => { x.title = "Other"; })).toBe(true);
+    expect(store.get(w.id)?.title).toBe("Other");
+    vi.restoreAllMocks();
   });
 });

@@ -21,7 +21,11 @@ export type WatchSpec =
   | { kind: "list" | "text"; url: string; condition: PageCondition }
   | { kind: "mail"; account: string; from?: string; words?: string };
 
-export interface PriceReading { price: number | null; currency: string; stock: "in" | "out" | "unknown"; gone?: true; place?: string }
+/** `discontinued`: gone because the page says so, not because there is no page. */
+export interface PriceReading { price: number | null; currency: string; stock: "in" | "out" | "unknown"; gone?: true; discontinued?: true; place?: string }
+
+/** The model's answer for a text: what it read of a price (nothing, where that was not taken), or whether the list is the same. */
+export interface Rung2 { hash: string; read?: PriceReading; same?: boolean }
 
 /** Another seller's page for the same product, waiting for the user's answer. */
 export interface Candidate { url: string; name: string; price: number; currency: string; why: "used" | "unstated" | "name" | "cheap" | "codes" | "recent"; differs?: string }
@@ -40,13 +44,25 @@ export interface Watch {
   seen?: string[]; lines?: string[]; noise?: string[]; failures: number; unreadable?: string; toldUnreadable?: boolean; doubtful?: string;
   /** Why it waits though it is on: its connection was switched off. In the user's words, kept up to date by the tick. */
   paused?: string;
-  /** What the model said of the text of `rung2Hash`, for that text read again: the price (or out, or gone), or that the list is the same. */
-  rung2Read?: PriceReading; rung2Same?: boolean;
+  /** Checks in a row that read the page but came to no judgement, and why; apart from `failures`, which a page that is read ends. */
+  unjudged?: { why: string; n: number; told?: boolean };
+  /** What the model said of the last few texts, oldest first, for one that is read again. */
+  rung2?: Rung2[];
+  /** A text it gave no answer to, and how often. */
+  rung2Missed?: { hash: string; n: number };
+  /** A page that is gone was told, until it reads again. */
+  toldGone?: boolean;
+  /** A doubtful price was told since the last reading, and whether the condition would hold at it. */
+  toldDoubt?: { met: boolean };
+  /** A price in doubt for its move, of a variant the model is not asked of: the same again is accepted. */
+  moved?: { price: number; currency: string };
+  /** Addresses told as having it in stock, newest last. */
+  elsewhere?: string[];
   /** Prices told as not checked, "349 GBP": each once. */
   toldDoubts?: string[];
-  /** How often a list's new items could not be judged by the model. */
+  /** How often the model gave no answer for the watch's sentence, in a row. */
   sentenceTries?: number;
-  outStreak: number; rung2At?: number; rung2Hash?: string; rung3At?: number; switchedAt?: number; sentenceCalls?: { day: string; n: number };
+  outStreak: number; rung2At?: number; rung3At?: number; switchedAt?: number; sentenceCalls?: { day: string; n: number };
   sources: { url: string; seller: string; identity: Identity; last?: PriceReading; checkedAt?: number }[]; refused: string[]; candidate?: Candidate; events: WatchEvent[];
 }
 

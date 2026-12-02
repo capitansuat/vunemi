@@ -2,7 +2,7 @@
 
 import { t } from "@vunemi/i18n";
 import { askList, askSentence } from "./ask.js";
-import { type Check, hashOf, rung2Due, sentenceLeft } from "./check.js";
+import { answerOf, type Check, hashOf, missedAnswer, rung2Due, sentenceLeft, withAnswer } from "./check.js";
 import { foldWords, items, listDoubt, newItems, withWords, type Item } from "./list.js";
 import { checkMail } from "./mail.js";
 import type { PageData } from "./product.js";
@@ -33,8 +33,8 @@ function askable(lines: string[]): number {
 }
 
 type Judged = { yes: boolean; words: string };
-/** `later`: the model has to wait. `failed`: why it could not be judged. */
-type Asked = Judged | { later: true } | { failed: "model" | "sentence" };
+/** `later`: the model has to wait. `failed`: there is none, or it gave no answer, and for the last time. */
+type Asked = Judged | { later: true } | { failed: "model" | "again" | "last" };
 
 /** The user's sentence put to the model, where one may be asked now; nothing new is nothing met. */
 async function sentence(c: Check, text: string, was: string[], now: string[]): Promise<Asked | null> {
@@ -47,7 +47,17 @@ async function sentence(c: Check, text: string, was: string[], now: string[]): P
   // Deferred until it is answered: an answer that never comes is asked for again.
   if (!c.spendSentence()) return null;
   const answer = await askSentence({ model, signal: c.signal }, { sentence: text, was, now });
-  return c.watch() ? (answer ?? { failed: "sentence" }) : null;
+  const then = c.watch();
+  if (!then) return null;
+  if (answer) return answer;
+  c.missed = true;
+  return { failed: (then.sentenceTries ?? 0) + 1 >= TRIES ? "last" : "again" };
+}
+
+/** Nothing came of it: without a model that is counted, and an answer that did not come is waited for. */
+function unanswered(c: Check, failed: "model" | "again"): void {
+  if (failed === "model") c.unjudged("model", (s) => { s.doubtful = "sentence"; });
+  else c.defer("sentence", (s) => { s.sentenceTries = (s.sentenceTries ?? 0) + 1; });
 }
 
 // ---- A list ----
@@ -71,7 +81,7 @@ export async function checkList(c: Check, page: PageData): Promise<void> {
     s.lines = titlesOf(list);
     delete s.sentenceTries;
   };
-  if (list.length === 0) return c.fail("list", settled);
+  if (list.length === 0) return c.look ? undefined : c.unjudged("list", settled);
   if (seen.length === 0) return void c.good((s) => take(s)); // nothing to compare with yet
   if (listDoubt(list, seen) && !(await stillTheList(c, list))) return;
   const before = c.watch();
@@ -90,19 +100,14 @@ export async function checkList(c: Check, page: PageData): Promise<void> {
   const answer = await sentence(c, condition.sentence, [], asked.map((i) => i.text));
   if (answer === null) return;
   if ("later" in answer) return void c.defer("sentence");
-  if ("failed" in answer) {
-    // Asked for three times in vain, they are let go: the next new ones get their turn.
-    return c.fail(answer.failed, (s) => {
-      settled(s);
-      if (answer.failed === "model") return;
-      s.sentenceTries = (s.sentenceTries ?? 0) + 1;
-      if (s.sentenceTries >= TRIES) take(s, rest);
-    });
-  }
-  c.good((s) => {
+  if ("failed" in answer && answer.failed !== "last") return unanswered(c, answer.failed);
+  const done = (s: Watch) => {
     take(s, rest);
     if (rest.length > 0) s.doubtful = "sentence";
-  }, answer.yes ? event(c, before, t("watches.event.sentence", { words: shown(answer.words) }), { now: shown(answer.words) }) : undefined);
+  };
+  // Asked for in vain, they are let go, but not without a word.
+  if ("failed" in answer) return void c.good(done, event(c, before, t("watches.event.listUnjudged", { count: asked.length }), { now: pieces(asked.map((i) => i.text)) }));
+  c.good(done, answer.yes ? event(c, before, t("watches.event.sentence", { words: shown(answer.words) }), { now: shown(answer.words) }) : undefined);
 }
 
 function settled(w: Watch): void { delete w.doubtful; }
@@ -112,19 +117,23 @@ async function stillTheList(c: Check, list: Item[]): Promise<boolean> {
   const hash = hashOf(list.map((i) => `${i.key} ${i.text}`).join("\n"));
   const w = c.watch();
   if (!w) return false;
-  if (hash === w.rung2Hash) {
-    if (!w.rung2Same) c.fail("list", settled);
-    return w.rung2Same === true;
+  const known = answerOf(w, hash);
+  if (known) {
+    if (!known.same && !c.look) c.unjudged("list", settled);
+    return known.same === true;
   }
   const model = await c.model();
   if (!c.watch()) return false;
-  if (!model) { c.fail("list", settled); return false; }
+  if (!model) { c.unjudged("list", settled); return false; }
   if (!c.free() || !rung2Due(w, c.now)) { c.defer("list"); return false; }
   if (!c.defer("list", (s) => { s.rung2At = c.now; })) return false;
-  const same = await askList({ model, signal: c.signal }, { title: w.title, before: w.lines ?? [], now: list.map((i) => i.text) });
+  let missed: "call" | "answer" | undefined;
+  const same = await askList({ model, signal: c.signal, missed: (x) => { missed = x; } }, { title: w.title, before: w.lines ?? [], now: list.map((i) => i.text) });
   if (!c.watch()) return false;
-  const answered = (s: Watch) => { s.rung2Hash = hash; s.rung2Same = same; };
-  if (!same) { c.fail("list", (s) => { settled(s); answered(s); }); return false; }
+  // No answer is none for these items: it is doubtful still, and asked of again.
+  if (missed !== undefined) { c.unjudged("list", (s) => { if (missed === "answer") missedAnswer(s, hash); }); return false; }
+  const answered = (s: Watch) => { s.rung2 = withAnswer(s, { hash, same }); };
+  if (!same) { c.unjudged("list", (s) => { settled(s); answered(s); }); return false; }
   return c.write(answered);
 }
 
@@ -156,11 +165,14 @@ export async function checkText(c: Check, page: PageData): Promise<void> {
   const answer = await sentence(c, condition.sentence, was, asked);
   if (answer === null) return;
   if ("later" in answer) return void c.defer("sentence");
-  if ("failed" in answer) return c.fail(answer.failed, settled);
-  c.good((s) => {
+  if ("failed" in answer && answer.failed !== "last") return unanswered(c, answer.failed);
+  const done = (s: Watch) => {
     s.lines = kept.filter((l) => !rest.has(l)); // what was not shown to the model is still new
+    delete s.sentenceTries;
     if (rest.size > 0) s.doubtful = "sentence";
-  }, answer.yes ? event(c, w, t("watches.event.sentence", { words: shown(answer.words) }), { was: pieces(was), now: shown(answer.words) }) : undefined);
+  };
+  if ("failed" in answer) return void c.good(done, event(c, w, t("watches.event.textUnjudged"), { was: pieces(was), now: pieces(asked) }));
+  c.good(done, answer.yes ? event(c, w, t("watches.event.sentence", { words: shown(answer.words) }), { was: pieces(was), now: shown(answer.words) }) : undefined);
 }
 
 function withAnyWord(lines: string[], condition: Extract<PageCondition, { when: "words" }>): string[] {

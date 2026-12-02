@@ -15,8 +15,11 @@ export type PriceResult = { reading: PriceReading; identity: Identity } | { doub
 
 const MOVE_TENTHS = 4; // 40%
 
-/** `home`: the watch's address, where its identity was read (a sku means nothing elsewhere). Without an identity it is the first reading. */
-export function readPrice(original: PageData, w: Pick<Watch, "identity" | "place" | "last" | "known"> & { home?: string }): PriceResult {
+/**
+ * `home`: the watch's address, where its identity was read (a sku means nothing elsewhere). Without an identity it is the first reading.
+ * `stockOnly`: the watch waits for the stock, so what states it is in stock is a reading though its price is in doubt.
+ */
+export function readPrice(original: PageData, w: Pick<Watch, "identity" | "place" | "last" | "known"> & { home?: string; stockOnly?: boolean }): PriceResult {
   const before = w.known ?? (w.last && w.last.price !== null ? { price: w.last.price, currency: w.last.currency } : undefined);
   const known = w.identity?.currency || before?.currency || w.last?.currency || undefined;
   const lent = known !== undefined && sameHost(w.home, original.url) ? known : undefined;
@@ -60,19 +63,22 @@ export function readPrice(original: PageData, w: Pick<Watch, "identity" | "place
     const settled = price && !tags.some((t) => differ(t.price, price)) ? settle(price, "out", identity) : undefined;
     return settled && "reading" in settled ? settled : { reading: { price: null, currency: known ?? offer.currency ?? "", stock: "out" }, identity };
   }
-  if (price) {
-    if (tags.some((t) => differ(t.price, price))) return { doubt: "two" };
-    if (offer.source !== "ld" && differ(placed(), price)) return { doubt: "two" };
-    return settle(price, stock, identity);
-  }
-  // No one price. Everything the page states of it must agree, before anything else is asked.
-  const stated = [...(offer.source === "ld" ? ldPrices(page, offer.identity) : []), ...tags.map((t) => t.price)];
-  const place = placed();
-  if (place === "two" || stated.some((x) => stated.some((y) => differ(x, y)) || differ(x, place))) return { doubt: "two" };
-  if (stated.includes("unclear")) return { doubt: "none" };
-  const tag = tags.find((t) => t.its && typeof t.price !== "string" && t.price.currency !== "" && (offer.currency === null || t.price.currency === offer.currency))?.price;
-  const found = typeof place !== "string" ? place : tag;
-  return found === undefined || typeof found === "string" ? { doubt: "none" } : settle(found, stock, identity);
+  const result = ((): PriceResult => {
+    if (price) {
+      if (tags.some((t) => differ(t.price, price))) return { doubt: "two" };
+      if (offer.source !== "ld" && differ(placed(), price)) return { doubt: "two" };
+      return settle(price, stock, identity);
+    }
+    // No one price. Everything the page states of it must agree, before anything else is asked.
+    const stated = [...(offer.source === "ld" ? ldPrices(page, offer.identity) : []), ...tags.map((t) => t.price)];
+    const place = placed();
+    if (place === "two" || stated.some((x) => stated.some((y) => differ(x, y)) || differ(x, place))) return { doubt: "two" };
+    if (stated.includes("unclear")) return { doubt: "none" };
+    const tag = tags.find((t) => t.its && typeof t.price !== "string" && t.price.currency !== "" && (offer.currency === null || t.price.currency === offer.currency))?.price;
+    const found = typeof place !== "string" ? place : tag;
+    return found === undefined || typeof found === "string" ? { doubt: "none" } : settle(found, stock, identity);
+  })();
+  return "doubt" in result && w.stockOnly && stock === "in" ? { reading: { price: null, currency: known ?? offer.currency ?? "", stock }, identity } : result;
 }
 
 const sameHost = (a: unknown, b: unknown) => hostOf(a) !== undefined && hostOf(a) === hostOf(b);
