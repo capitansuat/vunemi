@@ -234,6 +234,20 @@ describe("other sellers", () => {
     }
   });
 
+  it("when in doubt, asks: another currency beside a buy button, used in a name, a grade in a name", async () => {
+    for (const [whole, name, why] of [
+      ["Lumo Desk Lamp\n€599,00 · Add to basket", "Lumo Desk Lamp", "differs"], ["Lumo Desk Lamp\n€599,00 Order now", "Lumo Desk Lamp", "differs"],
+      ["", "Lumo Desk Lamp Used, like new", "used"], ["", "Lumo Desk Lamp gently used", "used"], ["", "Lumo Desk Lamp Grade B", "used"],
+    ]) {
+      found([A, sold(A, { whole, name })]);
+      expect([name, whole, await findSellers(watch(), deps())]).toEqual([name, whole, expect.objectContaining({ candidate: expect.objectContaining({ why: [why] }) })]);
+    }
+    for (const whole of ["Lumo Desk Lamp\n£520.00\nFree shipping from $20", "Lumo Desk Lamp\n£520.00\nDelivery over €50 is free"]) {
+      found([A, sold(A, { whole })]);
+      expect([whole, await findSellers(watch(), deps())]).toEqual([whole, expect.objectContaining({ switch: expect.anything() })]);
+    }
+  });
+
   it("used as a condition in the name, or a grade beside a condition, is used", async () => {
     for (const [whole, name] of [
       ["", "Lumo Desk Lamp (Used)"], ["", "Used - Lumo Desk Lamp"], ["", "Lumo Desk Lamp - used"], ["", "Lumo desk lamp, used"], ["", "Lumo Desk Lamp [usato]"],
