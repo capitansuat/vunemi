@@ -9,6 +9,7 @@ import { askSame } from "./ask.js";
 import { currencyOf, sameDay } from "./check.js";
 import { brandKey, foldName, gtinKey, labelledCodes, mpnKey, nameWords, sameGtin } from "./codes.js";
 import { judgePrice } from "./conditions.js";
+import { findPrices } from "./money.js";
 import { cents } from "./place.js";
 import { readPrice } from "./price.js";
 import { mainOffer, sameProduct, type Offer, type PageData } from "./product.js";
@@ -195,20 +196,62 @@ const ASIAN = "中古|整備済|リファービッシュ|중고|리퍼|二手|�
 const USED_TEXT = new RegExp(`${AROUND}(?:${NOT_NEW})${AFTER}|${ASIAN}|${AROUND}(?:condition|zustand|état|estado|condizione|condição|durum|состояние)\\s*[:：-]\\s*(?:used|usad[oa]|usat[oa]|occasion|kullanılmış)${AFTER}`, "iu");
 const USED_NAME = new RegExp(`${AROUND}(?:${NOT_NEW}|used|usad[oa]|usat[oa]|occasion|kullanılmış)${AFTER}|${ASIAN}`, "iu");
 
-/** Whether the offer's name, or the product's own text (from its name on), says it is not new, whatever its structured data says. */
-function saysUsed(page: PageData, offer: Offer): boolean {
-  if (USED_NAME.test(offer.identity.name)) return true;
+/** The product's own text: from the first line with its name or GTIN on; where neither is to be found, the whole text speaks for it. */
+function blockOf(page: PageData, offer: Offer): string {
   const text = mainText(page);
   const name = foldName(offer.identity.name);
   const gtin = offer.identity.gtin;
-  let at = -1;
   let i = 0;
   for (const line of text.split("\n")) {
-    if ((name !== "" && foldName(line).includes(name)) || (gtin !== undefined && line.includes(gtin))) { at = i; break; }
+    if ((name !== "" && foldName(line).includes(name)) || (gtin !== undefined && line.includes(gtin))) return text.slice(i, i + BLOCK_CHARS);
     i += line.length + 1;
   }
-  // Where its name is not to be found, the whole text speaks for it.
-  return USED_TEXT.test(at < 0 ? text : text.slice(at, at + BLOCK_CHARS));
+  return text;
+}
+
+/** Whether the offer's name or description, the product's, or its own text says it is not new, whatever its condition says. */
+function saysUsed(page: PageData, offer: Offer, block: string): boolean {
+  return USED_NAME.test(offer.identity.name) || descriptionsOf(page, offer).some((d) => USED_NAME.test(d)) || USED_TEXT.test(block);
+}
+
+/** A price near the product in another currency: the page may sell it in that one, whatever its structured data says. */
+function otherCurrency(block: string, offer: Offer): boolean {
+  return findPrices(block).some((s) => s.price !== "doubt" && s.price.currency !== "" && s.price.currency !== offer.currency);
+}
+
+const MAX_LD = 2_000_000; // characters of structured data looked through
+const MAX_NODES = 20_000;
+const MAX_DESCRIPTION = 5_000;
+const GTIN_KEYS = ["gtin", "gtin8", "gtin12", "gtin13", "gtin14", "ean", "upc"];
+type Node = Record<string, unknown>;
+const isNode = (x: unknown): x is Node => typeof x === "object" && x !== null && !Array.isArray(x);
+const many = (x: unknown): unknown[] => (Array.isArray(x) ? x : x === undefined || x === null ? [] : [x]);
+const typed = (n: Node, re: RegExp) => many(n["@type"]).some((t) => typeof t === "string" && re.test(t.replace(/^.*[/:]/, "")));
+
+/** The descriptions the page's structured data gives this product and its offers; another product's say nothing of it. */
+function descriptionsOf(page: PageData, offer: Offer): string[] {
+  const name = foldName(offer.identity.name);
+  const gtin = gtinKey(offer.identity.gtin);
+  const out: string[] = [];
+  let left = MAX_LD;
+  let nodes = MAX_NODES;
+  const text = (x: unknown) => many(x).filter((d): d is string => typeof d === "string").map((d) => d.slice(0, MAX_DESCRIPTION));
+  const isOurs = (n: Node) => (gtin !== undefined && GTIN_KEYS.some((k) => many(n[k]).some((v) => gtinKey(String(v)) === gtin))) || (name !== "" && many(n["name"]).some((v) => foldName(v) === name));
+  const walk = (x: unknown, depth: number): void => {
+    if (depth > 40 || --nodes < 0) return;
+    if (Array.isArray(x)) { for (const y of x) walk(y, depth + 1); return; }
+    if (!isNode(x)) return;
+    if (typed(x, /^(?:Product|ProductModel|IndividualProduct)$/i) && isOurs(x)) {
+      out.push(...text(x["description"]));
+      for (const o of many(x["offers"])) if (isNode(o)) out.push(...text(o["description"]));
+    }
+    for (const v of Object.values(x)) if (typeof v === "object") walk(v, depth + 1);
+  };
+  for (const block of page.ld) {
+    if (typeof block !== "string" || (left -= block.length) < 0) break;
+    try { walk(JSON.parse(block), 0); } catch { /* not JSON: nothing said */ }
+  }
+  return out;
 }
 
 async function judged(w: Priced, identity: Identity, url: string, page: PageData, d: SellerDeps, asks: { left: number }): Promise<Found | null> {
@@ -243,8 +286,11 @@ async function judged(w: Priced, identity: Identity, url: string, page: PageData
     } else if (byName) return null;
     else why.push("mpn");
   }
+  const block = blockOf(page, offer);
+  // Its page shows prices in another currency than it states: which one it is sold in, the user says.
+  if (!why.includes("differs") && otherCurrency(block, offer)) why.push("differs");
   if (twoCodes(page, identity, offer)) why.push("codes");
-  if (offer.condition === "used" || saysUsed(page, offer)) why.push("used");
+  if (offer.condition === "used" || saysUsed(page, offer, block)) why.push("used");
   else if (offer.condition === "unstated") why.push("unstated");
   const known = w.known && w.known.currency === offer.currency ? cents(w.known.price) : undefined;
   if (known === undefined || cents(offer.price) * 2 < known) why.push("cheap");

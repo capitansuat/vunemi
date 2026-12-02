@@ -224,6 +224,30 @@ describe("other sellers", () => {
     expect(await findSellers(watch(), deps())).toHaveProperty("switch");
   });
 
+  it("prices near the product in another currency are asked about", async () => {
+    found([A, sold(A, { whole: "Lumo Desk Lamp\n€599,00\nPrices in EUR" })]);
+    expect(await findSellers(watch(), deps())).toMatchObject({ candidate: { why: ["differs"] } });
+    found([A, sold(A, { whole: "Lumo Desk Lamp\n£520.00\nAdd to basket" })]);
+    expect(await findSellers(watch(), deps())).toHaveProperty("switch");
+  });
+
+  it("used or refurbished in the product's or the offer's description is used", async () => {
+    const described = (product: string, offer: string) => page({ url: A, ld: [JSON.stringify({ "@type": "Product", name: "Lumo Desk Lamp", gtin13: GTIN, ...(product && { description: product }),
+      offers: { "@type": "Offer", price: 520, priceCurrency: "GBP", availability: "https://schema.org/InStock", itemCondition: "https://schema.org/NewCondition", ...(offer && { description: offer }) } })] });
+    found([A, described("", "Used - like new")]);
+    expect(await findSellers(watch(), deps())).toMatchObject({ candidate: { why: ["used"] } });
+    found([A, described("Refurbished by the maker, with a year's warranty.", "")]);
+    expect(await findSellers(watch(), deps())).toMatchObject({ candidate: { why: ["used"] } });
+    found([A, described("Ein generalüberholtes Gerät.", "")]);
+    expect(await findSellers(watch(), deps())).toMatchObject({ candidate: { why: ["used"] } });
+    found([A, described("A brass desk lamp, brand new in its box.", "Ships in two days")]);
+    expect(await findSellers(watch(), deps())).toHaveProperty("switch");
+    // Another product's description on the page says nothing of this one.
+    found([A, page({ url: A, ld: [JSON.stringify({ "@type": "Product", name: "Lumo Desk Lamp", gtin13: GTIN, offers: { "@type": "Offer", price: 520, priceCurrency: "GBP", availability: "https://schema.org/InStock", itemCondition: "https://schema.org/NewCondition" } }),
+      JSON.stringify({ "@type": "Product", name: "Lumo Floor Lamp", gtin13: THIRD_GTIN, description: "Refurbished", offers: { "@type": "Offer", price: 90, priceCurrency: "GBP" } })] })]);
+    expect(await findSellers(watch(), deps())).toHaveProperty("switch");
+  });
+
   it("every reason that applies is given", async () => {
     found([A, sold(A, { gtin: "", name: "Lumo desk lamp", condition: "RefurbishedCondition", price: 100 })]);
     says = { differs: "", same: "unsure" };
