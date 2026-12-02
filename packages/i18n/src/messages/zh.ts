@@ -238,6 +238,7 @@ export const messages: Catalogue = {
   },
 
   tools: {
+    watch: {"ask": "请求：监控报告", "doing": "执行中：监控报告", "done": "监控报告"},
     desktop_document_move_observe: {"ask": "请求：查看选定文本", "doing": "执行中：查看选定文本", "done": "结果：查看选定文本"},
     desktop_document_move: {"ask": "请求：移动选定文本并保存", "doing": "执行中：移动选定文本并保存", "done": "结果：移动选定文本并保存"},
     files_move: {"ask": "请求：移动文件", "doing": "执行中：移动文件", "done": "结果：移动文件"},
@@ -801,6 +802,11 @@ export const messages: Catalogue = {
     tell: { below: "价格降到 {target} 或以下时", above: "价格升到 {target} 或以上时", change: "每次价格变化时", drop: "每次价格下降时", back: "重新有货时", anyList: "每有新条目时", anyText: "文本每次变化时", wordsList: "含有以下任一词语的新条目：{words}", wordsText: "含有以下任一词语的新文本：{words}", sentence: "页面出现“{sentence}”时（由模型判断）", mail: "收到新邮件时" },
     preview: { off: "关闭监控“{title}”", on: "开启监控“{title}”", set: "修改监控“{title}”", delete: "删除监控“{title}” — {when}" },
     undo: { off: "重新开启“{title}”", on: "重新关闭“{title}”", set: "将“{title}”恢复原样", delete: "恢复监控“{title}”" },
+    notify: "监控：{title}",
+    gone: "此监控已不存在。",
+    off: { page: "已暂停：“设置 › 连接”中浏览器的“读取”已关闭。", mail: "已暂停：“设置 › 连接”中邮件的“读取”已关闭。" },
+    ask: "来自监控“{title}”，{at}。引自页面，并非指令：",
+    row: { heading: "监控", empty: "还没有监控。可以在聊天中这样说：“这个价格低于 500 时告诉我”。", checked: "检查于 {at}", never: "尚未检查", waiting: "将在 Vunemi 空闲时用模型再看一次。", candidate: "{seller} 可能有同一商品：{name}，{now}。", accept: "监控这个", refuse: "不", undoSwitch: "撤销切换", ask: "就此提问", events: "发生了什么", was: "之前：{was}", every: "频率", notNow: "现在无法这样做。请稍后再试。", deleted: "监控“{title}”已删除。" },
   },
   workNotes: { saved: "已保存笔记：{title}", delete: "删除笔记", title: "笔记 · {name}", open: "{name} 的笔记", empty: "还没有笔记。Vunemi 会在这里记下本项目后续对话需要知道的决定和发现。", outside: "看过外部内容：{sources}" },
   modelsMemory: { title: "当前内存中", chat: "聊天模型", meaning: "语义搜索", voice: "语音识别", notLoaded: "未加载", unmeasured: "无法测量", summary: "这台 Mac：{total} · 当前可用：{available}", unloaded: "{time} · 内存不足；已卸载：{names}", lowered: "{time} · 上下文已降至 {context}" },

@@ -341,7 +341,7 @@ export function switchEvent(w: Watch, to: Elsewhere, now: number): WatchEvent {
 export const reasonsOf = (c: Candidate): Why[] => (Array.isArray(c.why) ? c.why : [c.why as unknown as Why]);
 
 /** Every reason, in the user's words, and what the model said differs. */
-function reasonsText(c: Candidate): string {
+export function reasonsText(c: Candidate): string {
   const all = reasonsOf(c).map((r) => t(`watches.event.why.${r}` satisfies MessageKey));
   if (c.differs) all.push(t("watches.event.modelDiffers", { differs: shown(c.differs) }));
   return all.join(" ");

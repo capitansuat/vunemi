@@ -2,7 +2,7 @@ import type {NativeRecipesSnapshot} from '../shared/native-recipes.js';
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from "electron";
 import type { AgentEvent } from "@vunemi/agent-core";
 import type { OutboxEvent } from "@vunemi/mail";
-import { CH, type TaskPermissionsSnapshot, type ActivityEntry, type AddonView, type ArtefactView, type AutomationView, type EmbeddedState, type EngineView, type LockState, type MeetingLine, type MeetingStatusView, type MemorySearchStatus, type SpeakersView, type VunemiApi, type QueuedMessage, type SessionList, type UpdateStatus, type VoiceStatus } from "../shared/ipc.js";
+import { CH, type TaskPermissionsSnapshot, type ActivityEntry, type AddonView, type ArtefactView, type AutomationView, type EmbeddedState, type EngineView, type LockState, type MeetingLine, type MeetingStatusView, type MemorySearchStatus, type SpeakersView, type VunemiApi, type WatchView, type QueuedMessage, type SessionList, type UpdateStatus, type VoiceStatus } from "../shared/ipc.js";
 import type { Locale } from "@vunemi/i18n";
 
 const api: VunemiApi = {
@@ -260,6 +260,26 @@ const api: VunemiApi = {
     ipcRenderer.on(CH.automationsChanged, handler);
     return () => ipcRenderer.removeListener(CH.automationsChanged, handler);
   },
+  listWatches: () => ipcRenderer.invoke(CH.watchesList),
+  setWatchEnabled: (id, enabled) => ipcRenderer.invoke(CH.watchesSet, id, enabled),
+  setWatchEvery: (id, schedule) => ipcRenderer.invoke(CH.watchesEvery, id, schedule),
+  deleteWatch: (id) => ipcRenderer.invoke(CH.watchesDelete, id),
+  undoDeleteWatch: () => ipcRenderer.invoke(CH.watchesUndoDelete),
+  runWatch: (id) => ipcRenderer.invoke(CH.watchesRun, id),
+  acceptWatchCandidate: (id, url) => ipcRenderer.invoke(CH.watchesAccept, id, url),
+  refuseWatchCandidate: (id, url) => ipcRenderer.invoke(CH.watchesRefuse, id, url),
+  undoWatchSwitch: (id) => ipcRenderer.invoke(CH.watchesUndoSwitch, id),
+  onWatches: (listener) => {
+    const handler = (_e: IpcRendererEvent, rows: WatchView[]) => listener(rows);
+    ipcRenderer.on(CH.watchesChanged, handler);
+    return () => ipcRenderer.removeListener(CH.watchesChanged, handler);
+  },
+  onWatchOpen: (listener) => {
+    const handler = (_e: IpcRendererEvent, id: string) => listener(id);
+    ipcRenderer.on(CH.watchesOpen, handler);
+    return () => ipcRenderer.removeListener(CH.watchesOpen, handler);
+  },
+  sendBattery: (level) => ipcRenderer.send(CH.watchesBattery, level),
   onArtefacts: (listener) => {
     const handler = (_e: IpcRendererEvent, rows: ArtefactView[]) => listener(rows);
     ipcRenderer.on(CH.artefactsChanged, handler);

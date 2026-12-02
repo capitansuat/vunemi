@@ -167,6 +167,7 @@ export class Check {
 
   /** The source could not be read; the third time in a row is told, once until it reads again. */
   unread(reason: string): void {
+    if (reason === "closed" && !this.look) return this.closed();
     if (this.look || this.blind() || reason === "offline" || reason === "closed") return;
     const w = this.watch();
     if (!w) return;
@@ -177,6 +178,16 @@ export class Check {
       delete s.moved; // not twice in a row
       if (tell) s.toldUnreadable = true;
     }, tell ? this.unreadable(w, reason) : undefined);
+  }
+
+  /**
+   * The Mac's Mail is not open: no failure, and no check (the slot is given back), but its row says so until a
+   * search is made. Written beside the check, so it neither counts nor is told.
+   */
+  private closed(): void {
+    const w = this.watch();
+    if (!w || w.unreadable === "closed") return;
+    this.d.store.change(this.id, (s) => { s.unreadable = "closed"; });
   }
 
   /** Read, but nothing can be said of it; the third time without a judgement in between is told, once until there is one. */

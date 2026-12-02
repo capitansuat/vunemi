@@ -65,6 +65,8 @@ export interface CatalogueOptions {
   onMcpTools?: (id: string, tools: McpTool[]) => void;
   mailAccounts?: StoredMailAccount[];
   saveMailAccounts?: (accounts: StoredMailAccount[]) => void;
+  /** The connected mailboxes, given by a caller that reads them too (a mail watch); else the connection's own. */
+  mailBoxes?: MailAccounts;
   /** The Vault process's client. Mail runs there; MCP secrets are fetched from it when a server starts. */
   vault?: VaultClient;
   /** Settles once the Vault process first answered; the outbox is restored after it. */
@@ -556,7 +558,7 @@ export function mailProviderOptions(clients: OAuthClients) {
  * Mail app accounts hold no secret: they run here, through Apple Events.
  */
 export function mailConnector(opts: CatalogueOptions): Connector {
-  const accounts = new MailAccounts();
+  const accounts = opts.mailBoxes ?? new MailAccounts();
   const outbox = opts.mailOutbox ?? new Outbox();
   let saved = [...(opts.mailAccounts ?? [])];
   const secretName = (id: string) => `mail.${id}`;

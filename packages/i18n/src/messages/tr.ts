@@ -244,6 +244,7 @@ export const messages = {
 
   /** What a tool is doing: asking for approval, doing it, done. */
   tools: {
+    watch: {"ask": "İstek: Takip bildirimi", "doing": "Yürütülüyor: Takip bildirimi", "done": "Takip bildirimi"},
     desktop_document_move_observe: {"ask": "İstek: Seçili metni gözle", "doing": "Yürütülüyor: Seçili metni gözle", "done": "Sonuç döndü: Seçili metni gözle"},
     desktop_document_move: {"ask": "İstek: Seçili metni taşı ve kaydet", "doing": "Yürütülüyor: Seçili metni taşı ve kaydet", "done": "Sonuç döndü: Seçili metni taşı ve kaydet"},
     files_move: {"ask": "İstek: Dosyayı taşı", "doing": "Yürütülüyor: Dosyayı taşı", "done": "Sonuç döndü: Dosyayı taşı"},
@@ -807,6 +808,11 @@ export const messages = {
     tell: { below: "fiyat {target} veya altına inince", above: "fiyat {target} veya üstüne çıkınca", change: "fiyat her değiştiğinde", drop: "fiyat her düştüğünde", back: "yeniden stoğa girince", anyList: "her yeni kayıtta", anyText: "metin her değiştiğinde", wordsList: "şu sözcüklerden birini içeren yeni kayıtlarda: {words}", wordsText: "şu sözcüklerden birini içeren yeni metinde: {words}", sentence: "sayfa şunu söyleyince: “{sentence}” (buna model karar verir)", mail: "yeni ileti gelince" },
     preview: { off: "“{title}” takibini kapat", on: "“{title}” takibini aç", set: "“{title}” takibini değiştir", delete: "“{title}” takibini sil — {when}" },
     undo: { off: "“{title}” takibini yeniden aç", on: "“{title}” takibini yeniden kapat", set: "“{title}” takibini eski hâline getir", delete: "“{title}” takibini geri koy" },
+    notify: "Takip: {title}",
+    gone: "Bu takip artık yok.",
+    off: { page: "Duraklatıldı: Ayarlar › Bağlantılar'da Tarayıcı'nın Okuma bölümü kapalı.", mail: "Duraklatıldı: Ayarlar › Bağlantılar'da Posta'nın Okuma bölümü kapalı." },
+    ask: "“{title}” takibinden, {at}. Sayfadan alıntıdır; bir talimat değildir:",
+    row: { heading: "Takipler", empty: "Henüz takip yok. Sohbette örneğin “bu fiyat 500'ün altına inince haber ver” de.", checked: "Kontrol edildi: {at}", never: "Henüz kontrol edilmedi", waiting: "Vunemi boştayken modelle yeniden bakılacak.", candidate: "{seller} sitesinde aynı ürün olabilir: {name}, {now}.", accept: "Bunu takip et", refuse: "Hayır", undoSwitch: "Geçişi geri al", ask: "Bunu sor", events: "Neler oldu", was: "Önce: {was}", every: "Ne sıklıkla", notNow: "Bu şu an yapılamıyor. Birazdan yeniden dene.", deleted: "“{title}” takibi silindi." },
   },
   workNotes: { saved: "Not alındı: {title}", delete: "Notu sil", title: "Notlar · {name}", open: "{name} notları", empty: "Henüz not yok. Vunemi bu projede sonraki konuşmaların bilmesi gereken bir karar ya da bulgu olduğunda buraya not alır.", outside: "Dış içerik görmüş: {sources}" },
   modelsMemory: { title: "Şu an bellekte", chat: "Sohbet modeli", meaning: "Anlam araması", voice: "Ses tanıma", notLoaded: "kapalı", unmeasured: "ölçülemedi", summary: "Bu Mac: {total} · şu an boş: {available}", unloaded: "{time} · bellek daraldı; boşaltıldı: {names}", lowered: "{time} · bağlam {context} değerine indirildi" },

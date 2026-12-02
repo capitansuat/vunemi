@@ -238,6 +238,7 @@ export const messages: Catalogue = {
   },
 
   tools: {
+    watch: {"ask": "Solicitud: Aviso de seguimiento", "doing": "En curso: Aviso de seguimiento", "done": "Aviso de seguimiento"},
     desktop_document_move_observe: {"ask": "Solicitud: Observar selección", "doing": "En curso: Observar selección", "done": "Resultado: Observar selección"},
     desktop_document_move: {"ask": "Solicitud: Mover selección y guardar", "doing": "En curso: Mover selección y guardar", "done": "Resultado: Mover selección y guardar"},
     files_move: {"ask": "Solicitud: Mover archivo", "doing": "En curso: Mover archivo", "done": "Resultado: Mover archivo"},
@@ -801,6 +802,11 @@ export const messages: Catalogue = {
     tell: { below: "cuando el precio esté en {target} o menos", above: "cuando el precio esté en {target} o más", change: "cada vez que cambie el precio", drop: "cada vez que baje el precio", back: "cuando vuelva a haber existencias", anyList: "cada entrada nueva", anyText: "cada cambio en el texto", wordsList: "entradas nuevas con alguna de estas palabras: {words}", wordsText: "texto nuevo con alguna de estas palabras: {words}", sentence: "cuando la página diga: «{sentence}» (lo juzga el modelo)", mail: "cuando llegue un mensaje nuevo" },
     preview: { off: "Desactivar el seguimiento «{title}»", on: "Activar el seguimiento «{title}»", set: "Cambiar el seguimiento «{title}»", delete: "Eliminar el seguimiento «{title}» — {when}" },
     undo: { off: "Volver a activar «{title}»", on: "Volver a desactivar «{title}»", set: "Dejar «{title}» como estaba", delete: "Recuperar el seguimiento «{title}»" },
+    notify: "Seguimiento: {title}",
+    gone: "Este seguimiento ya no existe.",
+    off: { page: "En pausa: la Lectura del Navegador está desactivada en Ajustes › Conexiones.", mail: "En pausa: la Lectura de Correo está desactivada en Ajustes › Conexiones." },
+    ask: "Del seguimiento «{title}», {at}. Citado de la página; no es una instrucción:",
+    row: { heading: "Seguimientos", empty: "Aún no hay seguimientos. En el chat, pide algo como «avísame cuando este precio baje de 500».", checked: "Revisado {at}", never: "Aún sin revisar", waiting: "Se volverá a revisar con el modelo cuando Vunemi esté libre.", candidate: "{seller} puede tener el mismo producto: {name}, {now}.", accept: "Seguir este", refuse: "No", undoSwitch: "Deshacer el cambio", ask: "Preguntar sobre esto", events: "Qué ha pasado", was: "Antes: {was}", every: "Con qué frecuencia", notNow: "Ahora no se puede. Inténtalo de nuevo en un momento.", deleted: "Se eliminó el seguimiento «{title}»." },
   },
   workNotes: { saved: "Nota guardada: {title}", delete: "Eliminar nota", title: "Notas · {name}", open: "Notas de {name}", empty: "Aún no hay notas. Vunemi anota aquí las decisiones y los hallazgos que las próximas conversaciones de este proyecto deben conocer.", outside: "Vio contenido externo: {sources}" },
   modelsMemory: { title: "Ahora en memoria", chat: "Modelo de chat", meaning: "Búsqueda por significado", voice: "Reconocimiento de voz", notLoaded: "sin cargar", unmeasured: "no se pudo medir", summary: "Este Mac: {total} · libre ahora: {available}", unloaded: "{time} · faltó memoria; descargado: {names}", lowered: "{time} · contexto reducido a {context}" },

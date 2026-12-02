@@ -77,6 +77,17 @@ export class PageReader {
     });
   }
 
+  /**
+   * Forgets what the pages left behind: cookies, storage, cache and sign-in answers. For "Forget everything", and when
+   * no watch reads pages any more (R22). A read under way finds the partition empty; nothing breaks.
+   */
+  async clearData(): Promise<void> {
+    const ses = session.fromPartition(PARTITION);
+    await ses.clearStorageData();
+    await ses.clearCache();
+    await ses.clearAuthCache();
+  }
+
   /** Never rejects. A read that was aborted comes back as "load": the caller's signal says it was. */
   read(url: string, signal: AbortSignal): Promise<ReadResult> {
     if (signal.aborted) return Promise.resolve({ unread: "load" });

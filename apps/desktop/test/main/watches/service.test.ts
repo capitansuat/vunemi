@@ -518,6 +518,24 @@ describe("what happens while a page is read", () => {
     expect(notices).toHaveLength(0);
   });
 
+  it("settle ends the read of a watch paused or deleted meanwhile, at once", async () => {
+    for (const change of [(id: string) => store.change(id, (s) => { s.enabled = false; }), (id: string) => store.remove(id)]) {
+      const id = addPrice();
+      let aborted = false;
+      answer = (signal) => new Promise((resolve) => signal.addEventListener("abort", () => { aborted = true; resolve(unread("load")); }));
+      now += HOUR;
+      service.tick();
+      service.settle();
+      expect(aborted).toBe(false);
+      change(id);
+      service.settle();
+      expect(aborted).toBe(true);
+      await quiet();
+      expect(notices).toHaveLength(0);
+      store.remove(id);
+    }
+  });
+
   it("deleted or paused while the model is asked", async () => {
     const id = addPrice();
     says = () => { store.change(id, (s) => { s.enabled = false; }); return priceSaid("£300.00", 300); };
@@ -951,10 +969,14 @@ describe("mail", () => {
     state.mail = account(() => (error ? new Error("401") : []), () => running);
     const id = store.add({ title: "M", spec: { kind: "mail", account: "a", words: "x" }, schedule: { kind: "hourly", every: 12 }, seen: [] }, T0).id;
     await pass(12 * HOUR);
-    expect(w(id)).toMatchObject({ failures: 0 });
+    // Its row says why (R46), with nothing counted, told or checked.
+    expect(w(id)).toMatchObject({ failures: 0, unreadable: "closed" });
+    expect(w(id).lastCheckAt).toBeUndefined();
+    expect([notices.length, logs.length]).toEqual([0, 0]);
     running = true;
     await pass(10 * MIN);
     expect(w(id).lastSlot).toBe(T0 + 12 * HOUR);
+    expect(w(id).unreadable).toBeUndefined();
     error = true;
     await pass(12 * HOUR);
     expect(w(id)).toMatchObject({ failures: 1, unreadable: "mail" });

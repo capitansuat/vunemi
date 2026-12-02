@@ -207,6 +207,46 @@ export interface AutomationView {
   lastStatus?: "done" | "stopped" | "error" | "missed" | "noModel";
 }
 
+/** One thing a watch told or did, newest first on its row. All of it is plain text; some of it is a page's. */
+export interface WatchEventView {
+  at: number;
+  kind: "report" | "switch" | "candidate" | "unreadable" | "undo";
+  text: string;
+  was?: string;
+  now?: string;
+  url: string;
+}
+
+/**
+ * A watch as the Automations page shows it, made in the main process (watches/view.ts). Every text is already in
+ * the user's language and is shown as text only: what came from a page is never markup.
+ */
+export interface WatchView {
+  id: string;
+  title: string;
+  kind: "price" | "list" | "text" | "mail";
+  url?: string;
+  /** The shop it is watched at, for a price. */
+  seller?: string;
+  when: string;
+  /** As the frequency picker sets it. */
+  schedule: { kind: "hourly"; every: number } | { kind: "daily"; time: string; days?: number[] };
+  enabled: boolean;
+  /** The current value: a price and stock, how many entries or lines. */
+  now?: string;
+  lastCheckAt?: number;
+  /** Why it waits or could not be read. */
+  problem?: string;
+  /** Kept to be looked at when Vunemi is idle. */
+  doubtful?: string;
+  /** Another seller waiting for the user's answer; `url` is what "Watch this one" and "No" send back. */
+  candidate?: { url: string; seller: string; name: string; now: string; why: string };
+  /** The latest move to another seller can still be taken back. */
+  canUndoSwitch: boolean;
+  /** Newest first. */
+  events: WatchEventView[];
+}
+
 /** What the user is shown before a scheduled task is set up, from the gallery or from chat. */
 export interface SetupView {
   title: string;
@@ -979,6 +1019,27 @@ export interface VunemiApi {
   adjustAutomation(args: unknown, when: { time?: string; days?: number[] },callId:string,owner:ResolutionOwner): Promise<boolean>;
   onAutomations(listener: (rows: AutomationView[]) => void): () => void;
 
+  listWatches(): Promise<WatchView[]>;
+  /** Pause or go on; a check of it that is running ends. */
+  setWatchEnabled(id: string, enabled: boolean): Promise<WatchView[]>;
+  /** How often: hourly or daily, as automations have; never once. */
+  setWatchEvery(id: string, schedule: WatchView["schedule"]): Promise<WatchView[]>;
+  deleteWatch(id: string): Promise<WatchView[]>;
+  /** Puts back the watch deleted last from the list, if there is one. */
+  undoDeleteWatch(): Promise<WatchView[]>;
+  /** False when it can't be checked now (another check runs, Vunemi is locked or offline, its connection is off). */
+  runWatch(id: string): Promise<boolean>;
+  /** The candidate at this address, the one shown; false when it is no longer the one waiting. */
+  acceptWatchCandidate(id: string, url: string): Promise<WatchView[] | false>;
+  refuseWatchCandidate(id: string, url: string): Promise<WatchView[] | false>;
+  /** Takes back the latest move to another seller; false when it can no longer be. */
+  undoWatchSwitch(id: string): Promise<WatchView[] | false>;
+  onWatches(listener: (rows: WatchView[]) => void): () => void;
+  /** A watch's notification was clicked: show it. */
+  onWatchOpen(listener: (id: string) => void): () => void;
+  /** The battery's level, 0 to 1, from navigator.getBattery(); null when unknown. Model calls wait below 20% on battery. */
+  sendBattery(level: number | null): void;
+
   listArtefacts(): Promise<ArtefactView[]>;
   openArtefact(id: string): Promise<void>;
   /** A page Vunemi made, beside the chat, cut off from the internet. Returns the file's name. */
@@ -1236,6 +1297,18 @@ export const CH = {
   automationsSummarize: "automations:summarize",
   automationsAdjust: "automations:adjust",
   automationsChanged: "automations:changed",
+  watchesList: "watches:list",
+  watchesSet: "watches:set",
+  watchesDelete: "watches:delete",
+  watchesUndoDelete: "watches:undo-delete",
+  watchesRun: "watches:run",
+  watchesAccept: "watches:accept",
+  watchesRefuse: "watches:refuse",
+  watchesUndoSwitch: "watches:undo-switch",
+  watchesEvery: "watches:every",
+  watchesChanged: "watches:changed",
+  watchesOpen: "watches:open",
+  watchesBattery: "watches:battery",
   readImage: "artifact:image",
   voiceStatus: "voice:status",
   voiceDownload: "voice:download",

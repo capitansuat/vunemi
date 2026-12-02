@@ -68,6 +68,12 @@ export class WatchService {
   /** Ends the running check, which then counts for nothing: on quit, or where everything is forgotten. */
   stop(): void { this.running?.check?.abort(); }
 
+  /** After any change to the store: a check whose watch was deleted, paused or changed meanwhile ends now, not at the next tick. */
+  settle(): void {
+    const { check } = this.running ?? {};
+    if (check && !check.signal.aborted && !check.watch()) check.abort();
+  }
+
   /** "Run now": out of schedule, and no slot is spent. False where it can't be done now. */
   async checkNow(id: string): Promise<boolean> {
     const w = this.d.store.get(id);

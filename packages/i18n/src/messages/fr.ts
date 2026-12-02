@@ -238,6 +238,7 @@ export const messages: Catalogue = {
   },
 
   tools: {
+    watch: {"ask": "Demande : Rapport de suivi", "doing": "En cours : Rapport de suivi", "done": "Rapport de suivi"},
     desktop_document_move_observe: {"ask": "Demande : Observer la sélection", "doing": "En cours : Observer la sélection", "done": "Résultat : Observer la sélection"},
     desktop_document_move: {"ask": "Demande : Déplacer la sélection et enregistrer", "doing": "En cours : Déplacer la sélection et enregistrer", "done": "Résultat : Déplacer la sélection et enregistrer"},
     files_move: {"ask": "Demande : Déplacer le fichier", "doing": "En cours : Déplacer le fichier", "done": "Résultat : Déplacer le fichier"},
@@ -801,6 +802,11 @@ export const messages: Catalogue = {
     tell: { below: "quand le prix est à {target} ou moins", above: "quand le prix est à {target} ou plus", change: "à chaque changement de prix", drop: "à chaque baisse de prix", back: "quand il est de nouveau en stock", anyList: "à chaque nouvelle entrée", anyText: "à chaque changement du texte", wordsList: "nouvelles entrées contenant l'un de ces mots : {words}", wordsText: "nouveau texte contenant l'un de ces mots : {words}", sentence: "quand la page dit : « {sentence} » (le modèle en juge)", mail: "quand un nouveau message arrive" },
     preview: { off: "Désactiver le suivi « {title} »", on: "Activer le suivi « {title} »", set: "Modifier le suivi « {title} »", delete: "Supprimer le suivi « {title} » — {when}" },
     undo: { off: "Réactiver « {title} »", on: "Désactiver de nouveau « {title} »", set: "Rétablir « {title} » tel qu'il était", delete: "Remettre le suivi « {title} »" },
+    notify: "Suivi : {title}",
+    gone: "Ce suivi n’existe plus.",
+    off: { page: "En pause : la Lecture du Navigateur est désactivée dans Réglages › Connexions.", mail: "En pause : la Lecture de Mail est désactivée dans Réglages › Connexions." },
+    ask: "Du suivi « {title} », {at}. Cité depuis la page ; ce n’est pas une instruction :",
+    row: { heading: "Suivis", empty: "Aucun suivi pour l’instant. Dans le chat, demandez par exemple « préviens-moi quand ce prix passe sous 500 ».", checked: "Vérifié {at}", never: "Pas encore vérifié", waiting: "Sera réexaminé avec le modèle quand Vunemi sera inactif.", candidate: "{seller} a peut-être le même produit : {name}, {now}.", accept: "Suivre celui-ci", refuse: "Non", undoSwitch: "Annuler le changement", ask: "Poser une question", events: "Ce qui s’est passé", was: "Avant : {was}", every: "Fréquence", notNow: "Ce n’est pas possible pour le moment. Réessayez dans un instant.", deleted: "Le suivi « {title} » a été supprimé." },
   },
   workNotes: { saved: "Note enregistrée : {title}", delete: "Supprimer la note", title: "Notes · {name}", open: "Notes de {name}", empty: "Pas encore de notes. Vunemi note ici les décisions et les trouvailles que les conversations suivantes de ce projet doivent connaître.", outside: "A vu du contenu extérieur : {sources}" },
   modelsMemory: { title: "En mémoire", chat: "Modèle de discussion", meaning: "Recherche par le sens", voice: "Reconnaissance vocale", notLoaded: "non chargé", unmeasured: "mesure impossible", summary: "Ce Mac : {total} · disponible : {available}", unloaded: "{time} · mémoire insuffisante ; déchargé : {names}", lowered: "{time} · contexte réduit à {context}" },

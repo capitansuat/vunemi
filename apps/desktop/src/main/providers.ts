@@ -120,3 +120,38 @@ export async function probeProviders(
     ? [{ kind: "vunemi", baseUrl: "", reachable: true, models: vunemiSpecs }, ...local]
     : local;
 }
+
+/**
+ * Whether this model is loaded now and may be asked without loading it: the
+ * built-in engine running it and not busy loading or testing; Ollama listing it
+ * among the models in memory (/api/ps); LM Studio's own list saying "loaded";
+ * llama.cpp listing it, as loaded where it says. Asking is all this does: a
+ * model that is not loaded stays so, and anything unclear is false.
+ */
+export async function modelLoaded(spec: string, settings: LocalModelSettings, engine: { endpoint: VunemiEndpoint; busy(): boolean }): Promise<boolean> {
+  let parsed: { kind: string; model: string };
+  try { parsed = parseModelSpec(spec); } catch { return false; }
+  const { kind, model } = parsed;
+  if (kind === "vunemi") return engine.endpoint(spec) !== null && !engine.busy();
+  if (!LOCAL.includes(kind as LocalKind)) return false;
+  const base = settings.endpoints[kind as LocalKind];
+  const get = async (url: string): Promise<unknown> => {
+    const res = await fetch(url, { signal: AbortSignal.timeout(2_000) });
+    return res.ok ? await res.json() : null;
+  };
+  const same = (a: unknown) => typeof a === "string" && (a === model || a === `${model}:latest` || `${a}:latest` === model);
+  try {
+    if (kind === "ollama") {
+      const ps = (await get(`${base}/api/ps`)) as { models?: { name?: unknown; model?: unknown }[] } | null;
+      return Array.isArray(ps?.models) && ps.models.some((m) => same(m?.name) || same(m?.model));
+    }
+    if (kind === "lmstudio") {
+      const list = (await get(`${new URL(base).origin}/api/v0/models`)) as { data?: { id?: unknown; state?: unknown }[] } | null;
+      return Array.isArray(list?.data) && list.data.some((m) => m?.id === model && m.state === "loaded");
+    }
+    const list = (await get(`${base}/models`)) as { data?: { id?: unknown; status?: { value?: unknown } }[] } | null;
+    return Array.isArray(list?.data) && list.data.some((m) => m?.id === model && (m.status === undefined || m.status?.value === "loaded"));
+  } catch {
+    return false;
+  }
+}

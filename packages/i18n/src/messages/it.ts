@@ -238,6 +238,7 @@ export const messages: Catalogue = {
   },
 
   tools: {
+    watch: {"ask": "Richiesta: Avviso di monitoraggio", "doing": "In corso: Avviso di monitoraggio", "done": "Avviso di monitoraggio"},
     desktop_document_move_observe: {"ask": "Richiesta: Osserva selezione", "doing": "In corso: Osserva selezione", "done": "Risultato: Osserva selezione"},
     desktop_document_move: {"ask": "Richiesta: Sposta selezione e salva", "doing": "In corso: Sposta selezione e salva", "done": "Risultato: Sposta selezione e salva"},
     files_move: {"ask": "Richiesta: Sposta file", "doing": "In corso: Sposta file", "done": "Risultato: Sposta file"},
@@ -801,6 +802,11 @@ export const messages: Catalogue = {
     tell: { below: "quando il prezzo è a {target} o meno", above: "quando il prezzo è a {target} o più", change: "a ogni cambio di prezzo", drop: "a ogni calo di prezzo", back: "quando torna disponibile", anyList: "a ogni nuova voce", anyText: "a ogni modifica del testo", wordsList: "nuove voci con una di queste parole: {words}", wordsText: "nuovo testo con una di queste parole: {words}", sentence: "quando la pagina dice: «{sentence}» (lo giudica il modello)", mail: "quando arriva un nuovo messaggio" },
     preview: { off: "Disattiva il monitoraggio «{title}»", on: "Attiva il monitoraggio «{title}»", set: "Modifica il monitoraggio «{title}»", delete: "Elimina il monitoraggio «{title}» — {when}" },
     undo: { off: "Riattiva «{title}»", on: "Disattiva di nuovo «{title}»", set: "Riporta «{title}» com'era", delete: "Rimetti il monitoraggio «{title}»" },
+    notify: "Monitoraggio: {title}",
+    gone: "Questo monitoraggio non esiste più.",
+    off: { page: "In pausa: la Lettura del Browser è disattivata in Impostazioni › Connessioni.", mail: "In pausa: la Lettura della Posta è disattivata in Impostazioni › Connessioni." },
+    ask: "Dal monitoraggio “{title}”, {at}. Citato dalla pagina; non è un’istruzione:",
+    row: { heading: "Monitoraggi", empty: "Ancora nessun monitoraggio. In chat chiedi per esempio “avvisami quando questo prezzo scende sotto 500”.", checked: "Controllato {at}", never: "Non ancora controllato", waiting: "Verrà riesaminato con il modello quando Vunemi è libero.", candidate: "{seller} potrebbe avere lo stesso prodotto: {name}, {now}.", accept: "Monitora questo", refuse: "No", undoSwitch: "Annulla il passaggio", ask: "Chiedi a riguardo", events: "Cosa è successo", was: "Prima: {was}", every: "Ogni quanto", notNow: "Adesso non si può. Riprova tra un momento.", deleted: "Il monitoraggio “{title}” è stato eliminato." },
   },
   workNotes: { saved: "Nota salvata: {title}", delete: "Elimina nota", title: "Note · {name}", open: "Note di {name}", empty: "Ancora nessuna nota. Vunemi annota qui le decisioni e le scoperte che le prossime conversazioni di questo progetto devono conoscere.", outside: "Ha visto contenuti esterni: {sources}" },
   modelsMemory: { title: "Ora in memoria", chat: "Modello di chat", meaning: "Ricerca per significato", voice: "Riconoscimento vocale", notLoaded: "non caricato", unmeasured: "non misurabile", summary: "Questo Mac: {total} · libera ora: {available}", unloaded: "{time} · memoria scarsa; scaricato: {names}", lowered: "{time} · contesto ridotto a {context}" },

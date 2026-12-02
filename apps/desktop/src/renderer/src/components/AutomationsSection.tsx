@@ -5,6 +5,7 @@ import { formatDate, t } from "@vunemi/i18n";
 import type { AutomationView } from "../../../shared/ipc.js";
 import { useStore } from "../store.js";
 import { Switch } from "./ConnectionsView.js";
+import { Watches } from "./WatchRow.js";
 
 /** What Vunemi offers to schedule; the main process adds the task itself (automations.ts SUGGESTIONS). */
 const SUGGESTED = [
@@ -148,6 +149,7 @@ export function AutomationsSection() {
         </div>
       )}
       {error && <p role="alert" className="mt-3 text-[12px] text-danger">{error}</p>}
+      <Watches heading="text-[13px] font-medium text-fg" />
     </div>
   );
 }

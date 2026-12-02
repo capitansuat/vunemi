@@ -123,4 +123,14 @@ describe("ActivityLog", () => {
     expect(await new ActivityLog(dir).list()).toEqual([]);
     await expect(log.undo("c1")).rejects.toThrow();
   });
+
+  it("a note of its own run and goal stays apart from the task that is running", async () => {
+    const log = new ActivityLog(dir);
+    for (const e of call("c1")) log.record(e);
+    log.note({ tool: "watch", actionClass: "read", preview: "The price fell.", runId: "watch-w1", goal: "Watch: Lamp" });
+    const [note] = await log.list();
+    expect(note).toMatchObject({ tool: "watch", runId: "watch-w1", goal: "Watch: Lamp", status: "ok", preview: "The price fell." });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(readFileSync(join(dir, "activity.jsonl"), "utf8")).toContain('"tool":"watch"');
+  });
 });

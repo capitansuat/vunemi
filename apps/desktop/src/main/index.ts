@@ -25,7 +25,7 @@ import { type StandingGrant, TaskPermissionStore, taskProgressTool, choiceTools,
 import { BrowserController, checkNavigation, trustableHost } from "@vunemi/browser";
 import { defaultRoots, projectFolderProblem, Roots, type KnownFolders } from "@vunemi/files";
 import { Helper, scheduledApp } from "@vunemi/mac";
-import { HOLD_MS, Outbox, type OutboxEvent, type StoredSend } from "@vunemi/mail";
+import { HOLD_MS, MailAccounts, Outbox, type OutboxEvent, type StoredSend } from "@vunemi/mail";
 import { CH, emergencyStopAccelerator, type AddonId, type MeetingsSharedView, type SpeakersView, type Appearance, type ArtefactView, type AutomationView, type ContextInfo, type DownloadRequest, type LocalModelSettings, type LockAttempt, type LockState, type MailAccountInput, type MailAppAccount, type NewMcpServer, type PaneBounds, type PermissionSettings, type SessionList, type StartRunRequest, type TrustedSiteResult, type UpdateStatus, type VaultStatus, type WorkNoteView } from "../shared/ipc.js";
 import { createMcpConnector, type McpServerConfig, type McpTool } from "@vunemi/mcp";
 import { Sentinel } from "@vunemi/sentinel";
@@ -56,7 +56,12 @@ import { createDemoTools } from "./demo-tools.js";
 import { MAX_TRUSTED_SITES, SettingsStore, validPolicy } from "./settings.js";
 import { migrateMcpSecrets, removeMcpSecrets, sealMcpServer, unsealed } from "./mcp-secrets.js";
 import { vaultMcpIO } from "./remote-mcp.js";
-import { checkAgentModel, modelConfig, probeProviders } from "./providers.js";
+import { checkAgentModel, modelConfig, modelLoaded, probeProviders } from "./providers.js";
+import { onLastPageWatch, watchWindow } from "./watches/ipc.js";
+import { PageReader } from "./watches/reader.js";
+import { WatchService } from "./watches/service.js";
+import { WatchStore } from "./watches/store.js";
+import { watchNote, watchNotice } from "./watches/view.js";
 import { forgetOldPictures, loadImage, loadImageWith, readImageText } from "./images.js";
 import type { AgentSession, SessionOptions } from "./session.js";
 import { SessionCoordinatorHost } from "./session-coordinator-host.js";
@@ -731,9 +736,94 @@ async function askTopic(runId: string, request: string | undefined): Promise<voi
   record({ type: "topic.suggested", runId, topic: ask.topic, at: Date.now() });
 }
 
+// ---- Watches: a price, a page or a mailbox, told only when it changes (watches/). ----
+
+const watchPreload = join(here, "../preload/watch-page.cjs");
+// Without it the reader opens no page (each read fails); said where it can be seen.
+if (!existsSync(watchPreload)) console.error("[vunemi] watches: the pages' preload is missing; no page can be read:", watchPreload);
+/** Hosts closed to the agent, given to Sentinel and to the watches alike; none in this build. */
+const blockedHosts: readonly string[] = [];
+/** As Sentinel matches them: the host and its subdomains, with "www." aside. */
+const blockedHost = (host: string): boolean => {
+  const bare = host.toLowerCase().replace(/^www\./, "");
+  return blockedHosts.some((b) => bare === b || bare.endsWith(`.${b}`));
+};
+/** The mailboxes the Mail connection holds; a mail watch searches the same ones. */
+const mailBoxes = new MailAccounts();
+const watchStore = new WatchStore(join(app.getPath("userData"), "watches.json"));
+const watchReader = new PageReader({ trusted: trustedSites, blockedHosts: () => blockedHosts, online: () => net.isOnline(), preload: watchPreload });
+/** The battery's level as the window last read it, 0 to 1; null while unknown, which is not low. */
+let batteryLevel: number | null = null;
+/** No task, queue, recording or summary: what tendTopics waits for too. */
+const nothingRuns = (): boolean => !session.running && session.queued.length === 0 && !meetings.isRecording && !meetings.summarising;
+
+/**
+ * The model scheduled tasks use, only while it is loaded and free: a watch
+ * never loads one or starts a server (R44). Asked again at every question.
+ */
+async function watchModel(): Promise<ChatModel | null> {
+  const spec = automations.model;
+  if (!spec || !(await modelLoaded(spec, settings.modelSettings, { endpoint: (s) => engine.endpoint(s), busy: () => engine.busy() }))) return null;
+  return createModel(spec, modelConfig(spec, settings.modelSettings, (s) => engine.endpoint(s)));
+}
+
+const watchService: WatchService = new WatchService({
+  store: watchStore,
+  reader: watchReader,
+  mail: (id) => mailBoxes.all().find((entry) => entry.id === id)?.account,
+  model: watchModel,
+  idle: nothingRuns,
+  lowBattery: () => powerMonitor.onBatteryPower && batteryLevel !== null && batteryLevel < 0.2,
+  locked: () => appLock.isLocked,
+  online: () => net.isOnline(),
+  // Page watches read as the Browser's reading does, mail watches as Mail's; off, they wait and say why.
+  allowed: (kind) => {
+    const [id, key] = kind === "mail" ? (["mail", "watches.off.mail"] as const) : (["browser", "watches.off.page"] as const);
+    return connectors.isOn(id) && connectors.isPartOn(id, "read") ? null : t(key);
+  },
+  notify(w, e) {
+    const notice = watchNotice(w, e, { locked: appLock.isLocked, userMade: watchActions.answering });
+    if (!notice || !Notification.isSupported()) return;
+    const shown = new Notification(notice);
+    shown.on("click", () => openWatch(w.id));
+    shown.show();
+  },
+  log: (w, e) => void activity.note(watchNote(w, e)),
+  now: Date.now,
+  blocked: blockedHost,
+});
+const watchActions = watchWindow({ store: watchStore, service: watchService, now: Date.now });
+const lastPageWatch = onLastPageWatch(watchStore, () => watchReader.clearData());
+// Whoever changed it (the window, a check, a tool): a check of a watch paused or deleted ends, the rows follow.
+watchStore.onChange = () => {
+  watchService.settle();
+  send(CH.watchesChanged, watchActions.list());
+  lastPageWatch();
+};
+
+/** A watch's notification was clicked: the window, on its row. */
+function openWatch(id: string): void {
+  showWindow();
+  const wc = win?.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  // A window opened just now hears it once its page is there.
+  if (wc.isLoading()) wc.once("did-finish-load", () => send(CH.watchesOpen, id));
+  else send(CH.watchesOpen, id);
+}
+
 const connectors = buildConnectors({
   move: nativeMove(platform, helper, { packaged: app.isPackaged, resourcesPath: process.resourcesPath, home: homedir() }),
   automations,
+  watches: {
+    store: watchStore,
+    service: watchService,
+    blocked: blockedHost,
+    // By id or label, or the only one when none is named.
+    mailbox: (name) => {
+      try { const { id, label } = mailBoxes.pick(name); return { id, label }; } catch { return null; }
+    },
+  },
+  mailBoxes,
   ...(findings && { findingTools: findings.tools }),
   // Set up further down, beside the scope lookup it needs; a tool asks for it only when it is called.
   automationGrants: () => automationGrants,
@@ -907,7 +997,7 @@ const presence = new Presence(
 
 // The single authority on what may run. The loop only asks and reports.
 const grants = new Set<string>();
-const sentinel = new Sentinel({ policy: settings.policy, grants });
+const sentinel = new Sentinel({ policy: settings.policy, grants, blockedHosts });
 let nativeRecipesRuntime:ReturnType<typeof installNativeRecipes>|undefined;
 let invalidateRemotePermissions: ((reason: Parameters<TaskPermissionStore["expire"]>[0], epoch: typeof taskPermissionEpoch) => void) | undefined;
 const taskPermissionEpoch={registration:0,policy:0,task:0};
@@ -1447,6 +1537,22 @@ handle(CH.automationsRun, (_e, id: string) => scheduler.runNow(String(id)));
 handle(CH.automationsRevoke, (_e, id: string, what: { bundleId?: unknown; file?: unknown }) => {
   automations.revoke(String(id), { ...(typeof what?.bundleId === "string" && { bundleId: what.bundleId }), ...(typeof what?.file === "string" && { file: what.file }) });
   return automationViews();
+});
+
+// The watches' rows; every argument is checked in watches/ipc.ts, and nothing of it reaches a model.
+handle(CH.watchesList, () => watchActions.list());
+handle(CH.watchesSet, (_e, id: unknown, enabled: unknown) => watchActions.set(id, enabled));
+handle(CH.watchesEvery, (_e, id: unknown, schedule: unknown) => watchActions.every(id, schedule));
+handle(CH.watchesDelete, (_e, id: unknown) => watchActions.remove(id));
+handle(CH.watchesUndoDelete, () => watchActions.undoDelete());
+handle(CH.watchesRun, (_e, id: unknown) => watchActions.run(id));
+handle(CH.watchesAccept, (_e, id: unknown, url: unknown) => watchActions.accept(id, url));
+handle(CH.watchesRefuse, (_e, id: unknown, url: unknown) => watchActions.refuse(id, url));
+handle(CH.watchesUndoSwitch, (_e, id: unknown) => watchActions.undoSwitch(id));
+// navigator.getBattery() lives in the window; a level is a number from 0 to 1, anything else is unknown.
+ipcMain.on(CH.watchesBattery, (e, level: unknown) => {
+  if (e.sender !== win?.webContents) return;
+  batteryLevel = typeof level === "number" && Number.isFinite(level) && level >= 0 && level <= 1 ? level : null;
 });
 
 /**
@@ -2004,7 +2110,7 @@ function tendTopics(): void {
   if (topicsRetry) clearTimeout(topicsRetry);
   topicsRetry = null;
   if (!topicMeaning) return;
-  const idle = (): boolean => !session.running && session.queued.length === 0 && !meetings.isRecording && !meetings.summarising;
+  const idle = nothingRuns;
   const again = (how: CatchUp | "busy"): void => {
     if (how === "done") topicsFailures = 0;
     if (how === "failed") topicsFailures++;
@@ -2255,6 +2361,10 @@ handle(CH.forgetEverything, async () => {
     throw new Error(t("main.stopAndSettleFirst"));
   }
   await embedded.clearData();
+  // The watches, what they kept and what their pages left (R22).
+  watchService.stop();
+  watchStore.clear();
+  await watchReader.clearData();
   await activity.clear();
   await artefacts.clear();
   await vault.clear();
@@ -2272,7 +2382,7 @@ handle(CH.forgetEverything, async () => {
   await engine.dispose();
   await meaning.stop();
   // work.db too: when it could not be opened this launch, work?.clear() above did nothing.
-  const names = ["shots", "shadow", "models", "engine", "meetings", "updates", "projects.json", "preferences.json", "preferences.json.bak"];
+  const names = ["shots", "shadow", "models", "engine", "meetings", "updates", "projects.json", "preferences.json", "preferences.json.bak", "watches.json", "watches.json.tmp", "watches.json.unreadable"];
   if (!work) names.push("work.db", "work.db-journal");
   for (const name of names) {
     rmSync(join(app.getPath("userData"), name), { recursive: true, force: true });
@@ -2694,6 +2804,10 @@ void app.whenReady().then(async () => {
   setInterval(() => scheduler.tick(), 30_000);
   powerMonitor.on("resume", () => scheduler.tick());
   scheduler.tick();
+  // Watches on the same half minute; a check that slept through the night counts for nothing.
+  setInterval(() => watchService.tick(), 30_000);
+  powerMonitor.on("resume", () => watchService.woke());
+  watchService.tick();
   // A few minutes after launch, then hourly to see whether a day has passed.
   if (updates) {
     setTimeout(() => updates.tick(), 3 * 60_000);
@@ -2734,6 +2848,8 @@ app.on("before-quit", (e) => {
   // Let go of the pages cleanly before the window goes.
   quitting = true;
   e.preventDefault();
+  // A watch's page read now would be cut off: it counts for nothing.
+  watchService.stop();
   // The recorder keeps what it wrote; the next launch finishes the meeting.
   meetings.dispose();
   const steps = Promise.allSettled([session.stop().catch(()=>undefined).then(()=>nativeExecutionHost.settle()), browser.dispose(), mailOutbox.settle(), engine.dispose(), meaning.stop()]);
@@ -2758,5 +2874,7 @@ app.on("before-quit", (e) => {
 app.on("will-quit", releaseHelpers);
 
 app.on("window-all-closed", () => {
+  // Windows and Linux quit with the window: a watch's read under way ends first (R21).
+  if (platform.id !== "darwin") watchService.stop();
   if (process.platform !== "darwin") app.quit();
 });
