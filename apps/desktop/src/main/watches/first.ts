@@ -27,7 +27,7 @@ const NAME = 120; // characters of a name shown
 
 const refuse = (reason: string): FirstReading => ({ ok: false, reason });
 /** One whole address and nothing else. */
-const ADDRESS = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
+export const ADDRESS = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 
 export async function firstReading(d: WatchDeps, spec: WatchSpec, signal: AbortSignal): Promise<FirstReading> {
   if (spec.kind === "mail") return firstMail(d, spec, signal);
