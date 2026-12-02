@@ -502,6 +502,61 @@ describe("previews, instructions and ephemeral outputs", () => {
     expect(events.find((e) => e.type === "approval.required")).toMatchObject({ preview: "Click button #7" });
   });
 
+  it("a tool whose preview depends on its check: the card is made after a passing check, and is what is approved", async () => {
+    const order: string[] = [];
+    let checked = false;
+    const registry = new ToolRegistry().register<{ n: number }>({
+      name: "watch",
+      description: "",
+      parameters: { type: "object", properties: {} },
+      actionClass: "write-local",
+      alwaysAsk: true,
+      previewAfterCheck: true,
+      check: async (a) => { order.push("check"); if (a.n === 0) return "Refused."; checked = true; return null; },
+      preview: async () => { order.push("preview"); return checked ? "Read: £549" : "nothing read"; },
+      run: async () => "ok",
+    });
+    const events: AgentEvent[] = [];
+    const approvals: string[] = [];
+    await runAgent({
+      goal: "g",
+      model: scripted([{ calls: [{ name: "watch", argumentsText: '{"n":0}' }] }, { calls: [{ name: "watch", argumentsText: '{"n":1}' }] }, { text: "done" }]).model,
+      tools: registry,
+      emit: (e) => events.push(e),
+      requestApproval: async (r) => { approvals.push(r.callId); return { kind: "approve" }; },
+    });
+    // Refused: no preview made, no card.
+    expect(order).toEqual(["check", "check", "preview"]);
+    expect(approvals).toHaveLength(1);
+    const proposed = events.filter((e) => e.type === "tool.proposed");
+    expect(proposed.map((e) => ("preview" in e ? e.preview : undefined))).toEqual([undefined, undefined]);
+    expect(events.filter((e) => e.type === "approval.required")).toEqual([expect.objectContaining({ preview: "Read: £549" })]);
+  });
+
+  it("other tools keep their preview before the check, on the proposal and the card", async () => {
+    const order: string[] = [];
+    const registry = new ToolRegistry().register({
+      name: "click",
+      description: "",
+      parameters: { type: "object", properties: {} },
+      actionClass: "outbound",
+      check: async () => { order.push("check"); return null; },
+      preview: async () => { order.push("preview"); return "Click"; },
+      run: async () => "ok",
+    });
+    const events: AgentEvent[] = [];
+    await runAgent({
+      goal: "g",
+      model: scripted([{ calls: [{ name: "click", argumentsText: "{}" }] }, { text: "done" }]).model,
+      tools: registry,
+      emit: (e) => events.push(e),
+      requestApproval: async () => ({ kind: "approve" }),
+    });
+    expect(order).toEqual(["preview", "check"]);
+    expect(events.find((e) => e.type === "tool.proposed")).toMatchObject({ preview: "Click" });
+    expect(events.find((e) => e.type === "approval.required")).toMatchObject({ preview: "Click" });
+  });
+
   it("appends instructions to the system prompt", async () => {
     const { model, seen } = scripted([{ text: "ok" }]);
     await run({ model, instructions: "Use the browser carefully." }).promise;

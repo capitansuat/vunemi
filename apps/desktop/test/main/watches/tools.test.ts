@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { ChatModel, ToolDef } from "@vunemi/agent-core";
+import { runAgent, ToolRegistry, type AgentEvent, type ChatModel, type ToolDef } from "@vunemi/agent-core";
 import { setLocale } from "@vunemi/i18n";
 import type { MailAccount } from "@vunemi/mail";
 import { toolAreas } from "../../../src/main/areas.js";
@@ -70,6 +70,30 @@ function make(): ToolDef[] {
   return createWatchTools({ store, service, now: () => now, blocked: (host) => host === "closed.example" || host.endsWith(".closed.example"), mailbox: (name) => (name === undefined || name === "box1" ? { id: "box1", label: "Work mail" } : null) });
 }
 const tool = (name: string): ToolDef => tools.find((x) => x.name === name)!;
+/** One watch_create call through agent-core, as a conversation makes it; `approve` runs while the card waits. */
+async function propose(args: object, approve: () => void = () => {}): Promise<{ proposed?: string; card?: string; asked: boolean; ok?: boolean; output?: string }> {
+  const registry = new ToolRegistry();
+  for (const x of tools) registry.register(x);
+  const events: AgentEvent[] = [];
+  let turn = 0;
+  const chat: ChatModel = {
+    id: "fake:chat",
+    async chat() {
+      turn++;
+      return { text: turn === 1 ? "" : "Done.", toolCalls: turn === 1 ? [{ id: "c1", name: "watch_create", argumentsText: JSON.stringify(args) }] : [], usage };
+    },
+  };
+  await runAgent({ goal: "Tell me when the desk lamp is under £500", model: chat, tools: registry, emit: (e) => events.push(e), requestApproval: async () => { approve(); return { kind: "approve" }; } }).catch(() => undefined);
+  const proposed = events.find((e) => e.type === "tool.proposed");
+  const required = events.find((e) => e.type === "approval.required");
+  const finished = events.find((e) => e.type === "tool.finished");
+  return {
+    ...(proposed && "preview" in proposed && proposed.preview !== undefined && { proposed: proposed.preview }),
+    ...(required && "preview" in required && required.preview !== undefined && { card: required.preview }),
+    asked: required !== undefined,
+    ...(finished && finished.type === "tool.finished" && { ok: finished.ok, output: finished.output }),
+  };
+}
 const ctx = () => ({ signal: new AbortController().signal, offerUndo: (_label: string, undo: () => Promise<void>) => void undos.push(undo) }) as never;
 const hourly = { kind: "hourly", every: 3 };
 const lampArgs = (condition: object = { when: "below", target: 500 }) => ({ title: "Desk lamp price", kind: "price", url: "https://shop.example/go", condition, schedule: hourly });
@@ -89,61 +113,108 @@ beforeEach(() => {
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); setLocale("tr"); });
 
 describe("watch_create", () => {
-  it("reads the page before the card; the card is made in code from that reading", async () => {
-    const create = tool("watch_create");
-    expect(create.alwaysAsk).toBe(true);
-    expect(await create.check!(lampArgs())).toBeNull();
-    expect(reads).toEqual(["https://shop.example/go"]);
-    const card = await create.preview!(lampArgs());
-    expect(card.split("\n")).toEqual([
-      "Watch: Desk lamp price",
-      "Source: shop.example/p/lamp",
-      "When: every 3 hours, while Vunemi is open",
-      "Tell me: when the price is at or below £500.00",
-      "Product: Lumo Desk Lamp",
-      "Now: £549.00 · in stock",
-      `Product code: ${GTIN}`,
-      "If it runs out, it searches other sellers; the product name and code go to a search site.",
-      "Exact code match: it switches by itself; otherwise it asks.",
-    ]);
-    expect(reads).toHaveLength(1); // the preview reads nothing
-    // What the model adds is not on the card.
-    expect(await create.preview!({ ...lampArgs(), lines: ["Now: £1.00"], now: "£1.00" })).not.toContain("£1.00");
-  });
+  const lampCard = (price = "£549.00") => [
+    "Watch: Desk lamp price",
+    "Source: shop.example/p/lamp",
+    "When: every 3 hours, while Vunemi is open",
+    "Tell me: when the price is at or below £500.00",
+    "Product: Lumo Desk Lamp",
+    `Now: ${price} · in stock`,
+    `Product code: ${GTIN}`,
+    "If it runs out, it searches other sellers; the product name and code go to a search site.",
+    "Exact code match: it switches by itself; otherwise it asks.",
+  ].join("\n");
 
-  it("creates the watch from the reading on the card: its address after redirects, and nothing on the card told again", async () => {
-    const create = tool("watch_create");
-    await create.check!(lampArgs());
-    const said = await create.run(lampArgs(), ctx());
-    expect(reads).toHaveLength(1);
-    expect(said).toContain("Desk lamp price");
-    const [w] = store.list();
-    expect(w).toMatchObject({
+  it("in agent-core's order: the page is read, the card made in code from that reading is the one approved, then the watch is made", async () => {
+    expect(tool("watch_create").alwaysAsk).toBe(true);
+    const r = await propose(lampArgs());
+    expect(r.proposed).toBeUndefined();
+    expect(r.card).toBe(lampCard());
+    expect(reads).toEqual(["https://shop.example/go"]);
+    expect(r.ok).toBe(true);
+    expect(r.output).toContain("Desk lamp price");
+    // Its address after redirects, and nothing on the card told again.
+    expect(store.list()).toEqual([expect.objectContaining({
       title: "Desk lamp price", schedule: hourly, enabled: true, createdAt: T0,
       spec: { kind: "price", url: URL_, condition: { when: "below", target: 500 } },
-      identity: { name: "Lumo Desk Lamp", gtin: GTIN }, lastReported: { price: 549, currency: "GBP", stock: "in" }, met: false,
-    });
+      identity: expect.objectContaining({ name: "Lumo Desk Lamp", gtin: GTIN }), lastReported: { price: 549, currency: "GBP", stock: "in" }, met: false,
+    })]);
   });
 
-  it("reads again where the reading is older than ten minutes", async () => {
+  it("fails closed: no card shown for this exact proposal, no watch", async () => {
     const create = tool("watch_create");
-    await create.check!(lampArgs());
-    now += 11 * MIN;
-    answer = stated(529);
+    expect(await create.check!(lampArgs())).toBeNull();
+    await expect(create.run(lampArgs(), ctx())).rejects.toThrow(/No card was shown/);
+    await create.preview!(lampArgs());
+    // What a model might add is not on the card (agent-core refuses unknown arguments before that).
+    expect(await create.preview!({ ...lampArgs(), lines: ["Now: £1.00"], now: "£1.00" })).toBe(lampCard());
+    await expect(create.run(lampArgs({ when: "below", target: 400 }), ctx())).rejects.toThrow(/No card was shown/);
+    expect(store.list()).toEqual([]);
+    // The card it showed is the one made.
     await create.run(lampArgs(), ctx());
+    expect(store.list()).toHaveLength(1);
+  });
+
+  it("approved after ten minutes, the page is read again: the same card is made, a changed one is shown first", async () => {
+    // The same: made from the new reading.
+    let r = await propose(lampArgs(), () => { now += 11 * MIN; });
+    expect(r.ok).toBe(true);
+    expect(reads).toHaveLength(2);
+    expect(store.list()).toHaveLength(1);
+    store.clear();
+
+    // Changed: nothing is made, the new lines are said, and the next card shows them without reading again.
+    reads = [];
+    r = await propose(lampArgs(), () => { now += 11 * MIN; answer = stated(529); });
+    expect(r.ok).toBe(false);
+    expect(r.output).toContain("The page changed since the card was shown. Nothing was set up.");
+    expect(r.output).toContain("Now: £529.00 · in stock");
+    expect(store.list()).toEqual([]);
+    r = await propose(lampArgs());
+    expect(r.card).toBe(lampCard("£529.00"));
     expect(reads).toHaveLength(2);
     expect(store.list()[0]!.last).toMatchObject({ price: 529 });
-    // A reading the user approved but that can no longer be had creates nothing.
-    now += 11 * MIN;
-    answer = { unread: "challenge" };
-    await expect(create.run(lampArgs({ when: "drop" }), ctx())).rejects.toThrow(/a person is visiting/);
-    expect(store.list()).toHaveLength(1);
+
+    // A page that can no longer be read at the approval makes nothing.
+    store.clear();
+    r = await propose(lampArgs({ when: "drop" }), () => { now += 11 * MIN; answer = { unread: "challenge" }; });
+    expect(r.output).toMatch(/a person is visiting/);
+    expect(store.list()).toEqual([]);
   });
 
   it("refuses an unreadable page with the reason, and shows no card", async () => {
     answer = { unread: "signin" };
-    expect(await tool("watch_create").check!(lampArgs())).toBe("The page asks to sign in.");
-    await expect(tool("watch_create").preview!(lampArgs())).rejects.toThrow();
+    const r = await propose(lampArgs());
+    expect(r.asked).toBe(false);
+    expect(r.output).toContain("The page asks to sign in.");
+    expect(store.list()).toEqual([]);
+  });
+
+  it("the same watch twice is refused, also where only its first address differs; a twenty-first before reading", async () => {
+    expect((await propose(lampArgs())).ok).toBe(true);
+    for (const url of ["https://shop.example/go", URL_]) {
+      const again = await propose({ ...lampArgs(), title: "Lamp again", url });
+      expect(again.asked, url).toBe(false);
+      expect(again.output).toContain("There is already a watch for this, checked as often: “Desk lamp price”.");
+    }
+    expect(store.list()).toHaveLength(1);
+    reads = [];
+    for (let i = 1; i < 20; i++) store.add({ title: `W${i}`, spec: { kind: "list", url: `https://jobs.example/${i}`, condition: { when: "any" } }, schedule: { kind: "hourly", every: 1 } }, T0);
+    expect(await tool("watch_create").check!(lampArgs({ when: "drop" }))).toBe("You can keep up to 20 watches. Delete one first.");
+    expect(reads).toEqual([]);
+  });
+
+  it("a stock watch's card says an exact match elsewhere is only told", async () => {
+    await tool("watch_create").check!(lampArgs({ when: "back" }));
+    const card = await tool("watch_create").preview!(lampArgs({ when: "back" }));
+    expect(card).toContain("An exact code match elsewhere is told once; it doesn't switch.");
+    expect(card).not.toContain("switches by itself");
+  });
+
+  it("shows a port in the source", async () => {
+    answer = stated(549, { url: "https://shop.example:8443/p/lamp" });
+    await tool("watch_create").check!(lampArgs());
+    expect(await tool("watch_create").preview!(lampArgs())).toContain("Source: shop.example:8443/p/lamp");
   });
 
   it("refuses a page of variants, naming each with its price and address", async () => {
@@ -211,7 +282,7 @@ describe("watch_create", () => {
   it("a mail watch: one whole sender address or words, a known mailbox, Mail on", async () => {
     const create = tool("watch_create");
     const args = (more: object) => ({ title: "Invoices", kind: "mail", schedule: hourly, ...more });
-    for (const more of [{}, { from: " " }, { from: "Ada Lane <ada@post.example>" }, { from: "ada@post.example, bo@post.example" }, { words: "w".repeat(101) }]) {
+    for (const more of [{}, { from: " " }, { from: "Ada Lane <ada@post.example>" }, { from: "ada@post.example, bo@post.example" }, { words: "w".repeat(101) }, { from: `${"a".repeat(243)}@post.example` }, { account: "b".repeat(201), from: "ada@post.example" }]) {
       expect(await create.check!(args(more)), JSON.stringify(more)).toBeTruthy();
     }
     expect(await create.check!(args({ account: "other", from: "ada@post.example" }))).toBeTruthy();
@@ -222,7 +293,7 @@ describe("watch_create", () => {
     expect(await create.check!(args({ from: "ada@post.example", words: "invoice" }))).toBeNull();
     const card = await create.preview!(args({ from: "ada@post.example", words: "invoice" }));
     expect(card).toContain("Source: Work mail · from ada@post.example · with: invoice");
-    expect(card).toContain("Now: watching for new messages from now on");
+    expect(card).toContain("Now: only messages that arrive after this are watched");
     expect(card).not.toMatch(/other sellers/);
     await create.run(args({ from: "ada@post.example", words: "invoice" }), ctx());
     expect(store.list()[0]).toMatchObject({ spec: { kind: "mail", account: "box1", from: "ada@post.example", words: "invoice" }, seen: [] });
@@ -239,6 +310,7 @@ describe("watch_create", () => {
 describe("watch_list, watch_set, watch_delete", () => {
   async function made(): Promise<string> {
     await tool("watch_create").check!(lampArgs());
+    await tool("watch_create").preview!(lampArgs());
     await tool("watch_create").run(lampArgs(), ctx());
     return store.list()[0]!.id;
   }
@@ -289,6 +361,11 @@ describe("watch_list, watch_set, watch_delete", () => {
     await undos.pop()!();
     expect(store.get(id)).toEqual(before);
     await expect(remove.run({ id: "nope" }, ctx())).rejects.toThrow(/Nothing was changed/);
+    // Put back only where there is room for it.
+    await remove.run({ id }, ctx());
+    for (let i = 0; i < 20; i++) store.add({ title: `W${i}`, spec: { kind: "list", url: `https://jobs.example/${i}`, condition: { when: "any" } }, schedule: { kind: "hourly", every: 1 } }, T0);
+    await expect(undos.pop()!()).rejects.toThrow("You can keep up to 20 watches. Delete one first.");
+    expect(store.get(id)).toBeUndefined();
   });
 });
 

@@ -246,6 +246,12 @@ export interface ToolDef<Args = Record<string, unknown>> {
    * on approval cards instead of raw arguments ("Click: button 'Add to cart'").
    */
   preview?(args: Args): Promise<string>;
+  /**
+   * The preview depends on what `check` found (a watch's card is made from the
+   * page that check read): it is made only after a passing check, and that is
+   * the card shown and approved. The proposal then carries none.
+   */
+  previewAfterCheck?: true;
   run(args: Args, ctx: ToolContext): Promise<string>;
 }
 

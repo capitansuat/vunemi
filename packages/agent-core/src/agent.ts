@@ -1651,8 +1651,9 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     const redact = redactText;
     const singlePressBlocked = backgroundMutation(call.name, toolGoal) && singleBackgroundPress(toolGoal)
       && trackedTasks.find(task => task.activeRunId === runId)?.operations.some(op => backgroundMutation(op.tool, toolGoal) && ['completed','unknown'].includes(op.status));
-    const rawPreview = !singlePressBlocked && !backgroundFallback(call.name, toolGoal) && tool?.preview && parsed.ok ? await safePreview(tool, parsed.value) : undefined;
-    const preview = rawPreview === undefined ? undefined : await redact(rawPreview);
+    const previewable = !singlePressBlocked && !backgroundFallback(call.name, toolGoal) && tool?.preview !== undefined && parsed.ok;
+    const rawPreview = previewable && !tool!.previewAfterCheck ? await safePreview(tool!, parsed.value) : undefined;
+    let preview = rawPreview === undefined ? undefined : await redact(rawPreview);
     const actionClass = tool && parsed.ok ? classOf(tool, parsed.value) : (tool?.actionClass ?? "read");
 
     const outcomeRequestHash=parsed.ok&&["calendar_create","calendar_update","mail_draft"].includes(call.name)?await mutationRequestFingerprint(call.name,parsed.value as Record<string,unknown>):undefined;
@@ -1763,6 +1764,11 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       if(!registrationValid() || (!offer && tools.isSwitchedOff(tool.name)))
         return fail(call,"The connection changed while validating this action. Nothing was done; no card was shown.",false);
       if (why) return fail(call, `${why} Nothing was done; no card was shown.`, false, !backgroundMutation(call.name, toolGoal));
+    }
+    // Made from what the check found: only now is there something true to show.
+    if (previewable && tool.previewAfterCheck) {
+      const late = await safePreview(tool, parsed.value);
+      preview = late === undefined ? undefined : await redact(late);
     }
 
     if (tool.name === "system_run" && (parsed.value as {command?:string}).command === "qlmanage" &&

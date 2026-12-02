@@ -35,6 +35,8 @@ const WORDS = 10;
 const WORD = 60;
 const SENTENCE = 200;
 const MAIL_WORDS = 100;
+const FROM = 254; // characters of an address
+const ACCOUNT = 200;
 const SOURCE = 60; // characters of an address on the card
 
 type Proposal = { title: string; spec: WatchSpec; schedule: Schedule; label?: string };
@@ -93,12 +95,20 @@ function scheduleOf(raw: unknown): Schedule {
 
 export function createWatchTools(d: WatchToolDeps): ToolDef[] {
   const now = d.now ?? Date.now;
-  const kept = new Map<string, { at: number; reading: Read }>();
+  /** By proposal: its first reading, and the card made from it once that was shown. */
+  const kept = new Map<string, { at: number; reading: Read; card?: string }>();
+  const fresh = (k: { at: number }): boolean => now() - k.at <= FRESH_MS && now() >= k.at;
 
-  /** Only the readings of the last ten minutes, and only a few. */
+  /** Readings of the last ten minutes, and the cards shown, while the user may still answer them; only a few. */
   function prune(): void {
-    for (const [key, k] of kept) if (now() - k.at > FRESH_MS || now() < k.at) kept.delete(key);
+    for (const [key, k] of kept) if (!k.card && !fresh(k)) kept.delete(key);
     while (kept.size > KEPT) kept.delete(kept.keys().next().value as string);
+  }
+
+  /** A watch with this source, condition and schedule, if there is one already. */
+  function twin(spec: WatchSpec, schedule: Schedule): Watch | undefined {
+    const same = canonical({ spec, schedule });
+    return d.store.list().find((w) => canonical({ spec: w.spec, schedule: w.schedule }) === same);
   }
 
   /** An address the watch may read: public http(s) only, and no host closed to the agent. */
@@ -116,9 +126,10 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
     const words = typeof a.words === "string" ? a.words.trim() : "";
     if ((a.from !== undefined && typeof a.from !== "string") || (a.words !== undefined && typeof a.words !== "string")) throw new Error("from and words must be text.");
     if (from === "" && words === "") throw new Error(t("watches.refuse.mail"));
-    if (from !== "" && !ADDRESS.test(from)) throw new Error(t("watches.refuse.mail"));
+    if (from !== "" && (from.length > FROM || !ADDRESS.test(from))) throw new Error(t("watches.refuse.mail"));
     if (words.length > MAIL_WORDS) throw new Error(`words must be at most ${MAIL_WORDS} characters.`);
     const named = typeof a.account === "string" && a.account.trim() !== "" ? a.account.trim() : undefined;
+    if (named !== undefined && named.length > ACCOUNT) throw new Error(`account must be at most ${ACCOUNT} characters.`);
     let box: { id: string; label: string } | null;
     if (d.mailbox) box = d.mailbox(named);
     else box = named === undefined ? null : { id: named, label: named };
@@ -141,15 +152,32 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
     return { title, spec: { kind, url: address(a.url), condition: pageCondition(a.condition) }, schedule };
   }
 
-  /** The first reading for these arguments: kept, or taken now. A refusal is the plain reason. */
+  /** Why this proposal can't become a watch whatever the page says, or null. */
+  function refused(p: Proposal): string | null {
+    if (d.store.list().length >= MAX_WATCHES) return t("watches.full", { max: MAX_WATCHES });
+    const other = twin(p.spec, p.schedule);
+    return other ? t("watches.refuse.same", { title: shown(other.title, TITLE) }) : null;
+  }
+
+  /** A first reading taken now. A refusal is the plain reason. */
+  async function read(p: Proposal, signal: AbortSignal): Promise<Read | string> {
+    const why = refused(p);
+    if (why !== null) return why;
+    const r = await d.service.first(p.spec, signal, p.schedule);
+    if (!r.ok) return r.reason;
+    // Its address may have led to one already watched.
+    const other = twin({ ...p.spec, ...r.patch.spec } as WatchSpec, p.schedule);
+    return other ? t("watches.refuse.same", { title: shown(other.title, TITLE) }) : r;
+  }
+
+  /** The reading a card will be made from: a fresh one kept, or one taken now. */
   async function reading(p: Proposal, signal: AbortSignal): Promise<Read | string> {
     prune();
     const key = canonical(p);
     const have = kept.get(key);
-    if (have) return have.reading;
-    if (d.store.list().length >= MAX_WATCHES) return t("watches.full", { max: MAX_WATCHES });
-    const r = await d.service.first(p.spec, signal, p.schedule);
-    if (!r.ok) return r.reason;
+    if (have && fresh(have)) return have.reading;
+    const r = await read(p, signal);
+    if (typeof r === "string") return r;
     kept.set(key, { at: now(), reading: r });
     prune();
     return r;
@@ -165,7 +193,8 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
       t("watches.card.when", { when: describeSchedule(p.schedule) }),
       t("watches.card.tell", { condition: conditionText(spec, currency) }),
       ...(spec.kind === "mail" ? [t("watches.card.fromNow")] : r.lines),
-      ...(spec.kind === "price" ? [t("watches.card.sellers"), t("watches.card.exact")] : []),
+      // A watch for stock never switches seller: an exact match elsewhere is only told.
+      ...(spec.kind === "price" ? [t("watches.card.sellers"), t(spec.condition.when === "back" ? "watches.card.exactBack" : "watches.card.exact")] : []),
     ].join("\n");
   }
 
@@ -199,7 +228,7 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
     {
       name: "watch_create",
       avoidFor: IN_SCHEDULED_RUN,
-      description: "Tell the user when a price, stock, page or mail changes. Only when asked; the user approves a card.",
+      description: "Tell the user when a price, stock, page or mail changes.",
       parameters: {
         type: "object",
         properties: {
@@ -223,20 +252,40 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
         const r = await reading(p, context?.signal ?? new AbortController().signal);
         return typeof r === "string" ? r : null;
       },
-      // Only from the kept reading: the card shows what was read, never what the model said.
+      // Made after the check (agent-core waits for it), only from the reading it kept: what was read, never what the model said.
+      previewAfterCheck: true,
       preview: async (a) => {
         const p = proposal(a);
         prune();
-        const r = kept.get(canonical(p));
-        if (!r) throw new Error("No reading.");
-        return card(p, r.reading);
+        const k = kept.get(canonical(p));
+        if (!k || !fresh(k)) throw new Error("No reading.");
+        k.card = card(p, k.reading);
+        return k.card;
       },
+      // Only what a card showed is set up: without one nothing is, and a page that changed since is shown again first.
       async run(a, ctx) {
         const p = proposal(a);
-        const r = await reading(p, ctx.signal);
-        if (typeof r === "string") throw new Error(r);
+        const key = canonical(p);
+        prune();
+        const k = kept.get(key);
+        if (!k?.card) throw new Error("No card was shown for this watch, so nothing was set up. Call watch_create again.");
+        let r = k.reading;
+        if (!fresh(k)) {
+          const again = await read(p, ctx.signal);
+          if (typeof again === "string") throw new Error(again);
+          const newCard = card(p, again);
+          if (newCard !== k.card) {
+            // Kept for the next card; this approval was for the old one.
+            kept.set(key, { at: now(), reading: again });
+            throw new Error(`The page changed since the card was shown. Nothing was set up. Now it reads:\n${newCard}\nCall watch_create again so the user sees this card.`);
+          }
+          r = again;
+        }
+        const other = twin({ ...p.spec, ...r.patch.spec } as WatchSpec, p.schedule);
+        const why = refused(p) ?? (other ? t("watches.refuse.same", { title: shown(other.title, TITLE) }) : null);
+        if (why !== null) throw new Error(why);
         const w = d.store.add({ title: p.title, spec: p.spec, schedule: p.schedule, ...r.patch }, now());
-        kept.delete(canonical(p));
+        kept.delete(key);
         return `Watching "${w.title}" (${w.spec.kind}). Now: ${r.now}. Checked ${JSON.stringify(w.schedule)} while Vunemi is open; the user is told by a notification only when the condition is met, and finds it on the Automations page. It only reads. Setting it up was the whole request: don't check anything now, just tell the user.`;
       },
     },
@@ -338,7 +387,10 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
         const w = known(a.id);
         const removed = d.store.remove(w.id);
         if (!removed) throw new Error("No watch has that id; watch_list shows them. Nothing was changed.");
-        ctx.offerUndo(t("watches.undo.delete", { title: w.title }), async () => d.store.restore(removed));
+        ctx.offerUndo(t("watches.undo.delete", { title: w.title }), async () => {
+          if (d.store.list().length >= MAX_WATCHES) throw new Error(t("watches.full", { max: MAX_WATCHES }));
+          d.store.restore(removed);
+        });
         return `Deleted the watch "${w.title}". The user can put it back from the activity log.`;
       },
     },
@@ -357,7 +409,7 @@ function sourceOf(spec: WatchSpec, label?: string): string {
   try {
     const url = new URL(spec.url);
     const path = url.pathname === "/" && !url.search ? "" : `${url.pathname}${url.search}`;
-    return shown(`${url.hostname.replace(/^www\./, "")}${path}`, SOURCE);
+    return shown(`${url.host.replace(/^www\./, "")}${path}`, SOURCE);
   } catch {
     return shown(spec.url, SOURCE);
   }
@@ -377,7 +429,7 @@ function conditionText(spec: WatchSpec, currency: string): string {
 }
 
 export const WATCH_INSTRUCTIONS = `Watches:
-- Only when the user asks to be told of a change (a price falls, back in stock, a new entry on a list, a page says something, a mail arrives), call watch_create once for that request; never on your own initiative.
+- Only when the user asks to be told of a change, call watch_create once for that request; never on your own initiative. The user approves a card made from Vunemi's own reading.
 - url: for a price, the product's own page. Use an address the user gave or you read; never invent one, nor a target price: ask. account: only when several mailboxes are connected.
-- Refused with a list of options: ask the user which one, then call it again with its address. Refused otherwise: tell the user why.
+- Refused with a list of options: ask the user which one, then call it again with its address.
 - A watch only reads and tells; it never buys, sends or fills in anything.`;

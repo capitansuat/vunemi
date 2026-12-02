@@ -47,10 +47,10 @@ const LIMITS = {
    * web_finding_add (24 Nov): on with the browser, it keeps a lookup's
    * matching items, so old pages can leave a small window without losing
    * them; about 110 tokens, paid back by the first page that leaves.
-   * 43,738 with watches (2 Dec): four tools and their guide, about 600
+   * 43,621 with watches (2 Dec): four tools and their guide, about 570
    * tokens, on with scheduled tasks.
    */
-  total: 43_750,
+  total: 43_650,
   /**
    * With areas: a conversation's first prompt with one area picked, the
    * largest (13,171, browser). Was 11,743 before the browser's rule on
@@ -63,11 +63,11 @@ const LIMITS = {
    * add-ons: each one downloaded is an area, and an area is a line in every
    * request (about ten tokens each; measured with all seven downloaded). A
    * new add-on will not fit: that is the moment to decide what its line costs.
-   * 16,041 with watches (2 Dec): "tell me when it's back in stock" is asked in
+   * 15,924 with watches (2 Dec): "tell me when it's back in stock" is asked in
    * passing, as a schedule is, so watch_create and its guide are in every
-   * conversation beside automation_create (about 370 tokens).
+   * conversation beside automation_create (about 340 tokens).
    */
-  oneArea: 16_050,
+  oneArea: 15_950,
 };
 
 async function compose() {
