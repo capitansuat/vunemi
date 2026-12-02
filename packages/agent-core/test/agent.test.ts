@@ -533,6 +533,41 @@ describe("previews, instructions and ephemeral outputs", () => {
     expect(events.filter((e) => e.type === "approval.required")).toEqual([expect.objectContaining({ preview: "Read: £549" })]);
   });
 
+  it("a tool whose card depends on its check: run is told the card approved for this call, and without a card nothing is asked or run", async () => {
+    const seen: (string | undefined)[] = [];
+    let card: string | undefined = "Card one";
+    const registry = new ToolRegistry().register({
+      name: "watch",
+      description: "",
+      parameters: { type: "object", properties: {} },
+      actionClass: "write-local",
+      alwaysAsk: true,
+      previewAfterCheck: true,
+      check: async () => null,
+      preview: async () => { if (card === undefined) throw new Error("No reading."); return card; },
+      run: async (_a, ctx) => { seen.push(ctx.approvedPreview); return "ok"; },
+    });
+    const events: AgentEvent[] = [];
+    let asked = 0;
+    const go = () => runAgent({
+      goal: "g",
+      model: scripted([{ calls: [{ name: "watch", argumentsText: "{}" }] }, { text: "done" }]).model,
+      tools: registry,
+      emit: (e) => events.push(e),
+      requestApproval: async () => { asked++; return { kind: "approve" }; },
+    });
+    await go();
+    expect(seen).toEqual(["Card one"]);
+    for (const none of [undefined, "", "  "]) {
+      card = none;
+      events.length = 0;
+      await go();
+      expect(asked).toBe(1);
+      expect(events.find((e) => e.type === "tool.finished")).toMatchObject({ ok: false, output: expect.stringContaining("no card was shown") });
+    }
+    expect(seen).toHaveLength(1);
+  });
+
   it("other tools keep their preview before the check, on the proposal and the card", async () => {
     const order: string[] = [];
     const registry = new ToolRegistry().register({

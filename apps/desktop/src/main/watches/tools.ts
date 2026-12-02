@@ -95,13 +95,13 @@ function scheduleOf(raw: unknown): Schedule {
 
 export function createWatchTools(d: WatchToolDeps): ToolDef[] {
   const now = d.now ?? Date.now;
-  /** By proposal: its first reading, and the card made from it once that was shown. */
-  const kept = new Map<string, { at: number; reading: Read; card?: string }>();
+  /** By proposal: its first reading, which a card is made from. */
+  const kept = new Map<string, { at: number; reading: Read }>();
   const fresh = (k: { at: number }): boolean => now() - k.at <= FRESH_MS && now() >= k.at;
 
-  /** Readings of the last ten minutes, and the cards shown, while the user may still answer them; only a few. */
+  /** Readings of the last ten minutes, only a few. */
   function prune(): void {
-    for (const [key, k] of kept) if (!k.card && !fresh(k)) kept.delete(key);
+    for (const [key, k] of kept) if (!fresh(k)) kept.delete(key);
     while (kept.size > KEPT) kept.delete(kept.keys().next().value as string);
   }
 
@@ -259,22 +259,23 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
         prune();
         const k = kept.get(canonical(p));
         if (!k || !fresh(k)) throw new Error("No reading.");
-        k.card = card(p, k.reading);
-        return k.card;
+        return card(p, k.reading);
       },
-      // Only what a card showed is set up: without one nothing is, and a page that changed since is shown again first.
+      // Only the card approved for this call is set up: without one nothing is, and a page that changed since is shown again first.
       async run(a, ctx) {
         const p = proposal(a);
+        const shownCard = ctx.approvedPreview;
+        if (!shownCard) throw new Error("No card was shown for this watch, so nothing was set up. Call watch_create again.");
         const key = canonical(p);
         prune();
         const k = kept.get(key);
-        if (!k?.card) throw new Error("No card was shown for this watch, so nothing was set up. Call watch_create again.");
-        let r = k.reading;
-        if (!fresh(k)) {
+        let r: Read;
+        if (k && card(p, k.reading) === shownCard) r = k.reading;
+        else {
           const again = await read(p, ctx.signal);
           if (typeof again === "string") throw new Error(again);
           const newCard = card(p, again);
-          if (newCard !== k.card) {
+          if (newCard !== shownCard) {
             // Kept for the next card; this approval was for the old one.
             kept.set(key, { at: now(), reading: again });
             throw new Error(`The page changed since the card was shown. Nothing was set up. Now it reads:\n${newCard}\nCall watch_create again so the user sees this card.`);

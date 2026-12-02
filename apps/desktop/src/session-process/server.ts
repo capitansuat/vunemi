@@ -31,7 +31,7 @@ export function serveSessionCoordinator(port:SessionWorkerPort):()=>void{
   const handle=(args:object)=>{let v=handles.get(args);if(!v){v={id:randomUUID(),modelOutputs:new Map()};handles.set(args,v);}return v;};
   const argsFor=(args:object,goal?:string)=>[meta.definition.name,handle(args).id,args,goal];
   const proxy:ToolDef={...meta.definition,...(meta.wantedFor&&{wantedFor:new RegExp(meta.wantedFor.source,meta.wantedFor.flags)}),...(meta.avoidFor&&{avoidFor:new RegExp(meta.avoidFor.source,meta.avoidFor.flags)}),
-   preview:async args=>{const h=handle(args);if(!h.prepared)h.prepared=await rpc('tool.prepare',argsFor(args));return h.prepared.preview;},
+   preview:async args=>{const h=handle(args);if(!h.prepared)h.prepared=await rpc('tool.prepare',argsFor(args));if(meta.definition.previewAfterCheck)return (await rpc('tool.preview',argsFor(args)))??undefined;return h.prepared.preview;},
    classify:args=>{const p=handle(args).prepared;if(!p)throw Error('Tool not prepared.');return p.actionClass;},alwaysAskWhen:args=>handle(args).prepared?.alwaysAsk===true,approvalScope:args=>handle(args).prepared?.scope,resolveFile:args=>{const path=handle(args).prepared?.path;if(path)return path;const access=FILE_ACCESS[meta.definition.name];if(!access||!fileRoots)throw Error('File not prepared.');return fileRoots.resolve(String(args.path??''),access);},
    approveAll:async args=>await rpc('tool.approveAll',argsFor(args)) as ApproveAllCover|null,
    check:async(args,c)=>{if(!handle(args).prepared)handle(args).prepared=await rpc('tool.prepare',argsFor(args),c?.signal);return rpc('tool.check',argsFor(args,c?.userGoal),c?.signal);},

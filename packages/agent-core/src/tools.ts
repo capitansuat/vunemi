@@ -83,6 +83,8 @@ export interface ToolContext {
    * change has been made, with everything needed to reverse it captured.
    */
   offerUndo(label: string, undo: () => Promise<void>): void;
+  /** For a tool that makes its card after its check (previewAfterCheck): the card made for this call, which the user approved. */
+  approvedPreview?: string;
   /**
    * Hands the UI something to show — a screenshot, say. The model never sees
    * it; this is for the person watching.

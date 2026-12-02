@@ -42,6 +42,15 @@ describe("ActivityLog", () => {
     });
   });
 
+  it("takes a card made after the tool's check, which only the approval carries", async () => {
+    const log = new ActivityLog(dir);
+    log.record({ type: "run.started", runId: "r", goal: "tell me when it is cheaper", model: "m", at: 1 });
+    log.record({ type: "tool.proposed", runId: "r", stepId: "s", callId: "c1", tool: "watch_create", args: {}, actionClass: "write-local" });
+    log.record({ type: "approval.required", runId: "r", stepId: "s", callId: "c1", tool: "watch_create", args: {}, actionClass: "write-local", reason: "", preview: "Watch: Lamp" });
+    log.record(finished("c1"));
+    expect((await log.list())[0]).toMatchObject({ id: "c1", preview: "Watch: Lamp", status: "ok" });
+  });
+
   it("marks refusals and failures, and keeps the newest first", async () => {
     const log = new ActivityLog(dir);
     for (const e of call("c1")) log.record(e);

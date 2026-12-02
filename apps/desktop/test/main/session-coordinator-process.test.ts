@@ -98,3 +98,24 @@ it('Ask again empties it in the real worker and a stale run id changes nothing',
  hold!(undefined);await vi.waitFor(()=>expect(cards()).toHaveLength(2),{timeout:10000});expect(effect).toHaveBeenCalledOnce();expect(f.events.filter(e=>e.type==='approval.all_ended')).toHaveLength(1);
  const second=cards()[1]!;await f.host.resolveApproval(second.callId,{kind:'reject'},{runId:second.runId,requestId:second.requestId!});await started;expect(effect).toHaveBeenCalledOnce();
 },15000);
+it('real child: a tool whose card depends on its check is previewed in main after the check, and run is told the card approved for this call',async()=>{
+ let checked=false;const order:string[]=[];let approved:unknown='unset';
+ const tools=new ToolRegistry().register<{n:number}>({name:'probe_watch',description:'probe',parameters:{type:'object',properties:{n:{type:'number'}}},actionClass:'write-local',alwaysAsk:true,previewAfterCheck:true,
+  check:async a=>{order.push('check');if(a.n===0)return 'Refused here.';checked=true;return null;},
+  preview:async()=>{order.push('preview');if(!checked)throw Error('No reading.');return 'CARD FROM READING';},
+  run:async(_a,ctx)=>{approved=ctx.approvedPreview;return 'made';}});
+ let calls=0;
+ const f=setup(async req=>{calls++;const tool=req.messages.filter(m=>m.role==='tool').length;if(tool>=2)return result('done');return{...result(''),toolCalls:[{id:'p'+calls,name:'probe_watch',argumentsText:tool===0?'{"n":0}':'{"n":1}'}]};},tools);
+ f.options.authorize=(req:any)=>req.alwaysAsk?{kind:'ask',reason:'ask'} as never:{kind:'allow'};
+ const started=f.host.start('probe','synthetic:model');
+ await vi.waitFor(()=>expect(f.events.some(e=>e.type==='approval.required')).toBe(true),{timeout:10000});
+ const offer=f.events.find(e=>e.type==='approval.required') as any;
+ expect(order).toEqual(['check','check','preview']);
+ expect(f.events.filter(e=>e.type==='tool.proposed').map(e=>(e as any).preview)).toEqual([undefined,undefined]);
+ expect(offer.preview).toBe('CARD FROM READING');
+ await f.host.resolveApproval(offer.callId,{kind:'approve'} as any,{runId:offer.runId,requestId:offer.requestId!});
+ await vi.waitFor(()=>expect(f.events.some(e=>e.type==='run.finished')).toBe(true),{timeout:10000});
+ await started.catch(()=>{});
+ expect(approved).toBe('CARD FROM READING');
+ expect(f.events.filter(e=>e.type==='tool.finished').map(e=>(e as any).ok)).toEqual([false,true]);
+},15000);

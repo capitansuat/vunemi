@@ -145,6 +145,12 @@ export class ActivityLog {
         this.add(entry);
         return;
       }
+      case "approval.required": {
+        // A card made after the tool's check comes only with the approval.
+        const entry = this.open.get(event.callId);
+        if (entry && event.preview !== undefined && entry.preview === undefined) this.update(entry, { preview: event.preview });
+        return;
+      }
       case "approval.resolved": {
         if (event.decision.kind !== "reject") return;
         const entry = this.open.get(event.callId);

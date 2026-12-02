@@ -1766,9 +1766,13 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       if (why) return fail(call, `${why} Nothing was done; no card was shown.`, false, !backgroundMutation(call.name, toolGoal));
     }
     // Made from what the check found: only now is there something true to show.
+    // Without it there is nothing true to show: refused, never a card without one.
+    let approvedPreview: string | undefined;
     if (previewable && tool.previewAfterCheck) {
       const late = await safePreview(tool, parsed.value);
-      preview = late === undefined ? undefined : await redact(late);
+      if (late === undefined || late.trim() === "") return fail(call, "The card for this action couldn't be made. Nothing was done; no card was shown.", false);
+      approvedPreview = late;
+      preview = await redact(late);
     }
 
     if (tool.name === "system_run" && (parsed.value as {command?:string}).command === "qlmanage" &&
@@ -1937,7 +1941,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       const raw = await redact(await tool.run(parsed.value as Record<string, unknown>, { signal, callId:call.id, recordOutcomeEvidence, recordDesktopEvidence, recordDesktopAppendIntent:()=>{if(tool.name!=='desktop_background_document')throw Error('Invalid document intent source.');emit({type:'desktop.append-intent',runId,callId:call.id,at:now()});}, desktopDocumentState:()=>{
         const operations=trackedTasks.find(t=>t.activeRunId===runId)?.operations??[];
         return {receipts:operations.filter(o=>o.status==='completed'&&o.desktopEvidence).map(o=>o.desktopEvidence!),uncertain:operations.some(o=>o.status==='unknown'&&(o.tool!=='desktop_background_document'||o.desktopAppendPending)&&!operations.some(r=>r.parentCallId===o.callId&&r.desktopEvidence?.kind==='verified-append'))};
-      }, assertToolActive:()=>{if(permissionTicket)opts.taskPermissions!.store.assert(permissionTicket);if(signal.aborted)throw signal.reason ?? new Error("Stopped.");if(!registrationValid() || (!offer && tools.isSwitchedOff(tool.name)))throw new Error("Tool connector changed; no further action sent.");}, userGoal: toolGoal, runId, updateTask, taskReceipts, handoff, offerUndo, attach, gallery, produced, openTools: opened }));
+      }, assertToolActive:()=>{if(permissionTicket)opts.taskPermissions!.store.assert(permissionTicket);if(signal.aborted)throw signal.reason ?? new Error("Stopped.");if(!registrationValid() || (!offer && tools.isSwitchedOff(tool.name)))throw new Error("Tool connector changed; no further action sent.");}, userGoal: toolGoal, runId, updateTask, taskReceipts, handoff, offerUndo, attach, gallery, produced, openTools: opened, ...(approvedPreview !== undefined && { approvedPreview }) }));
       if(permissionTicket){
         opts.taskPermissions!.store.assert(permissionTicket);
         if(!await tool.taskPermission!.revalidate(parsed.value as never,scoped!.descriptor,{runId,signal,userGoal:toolGoal,assertToolActive:()=>{opts.taskPermissions!.store.assert(permissionTicket!);if(signal.aborted||!registrationValid())throw new Error('Read no longer active.');}}))throw new Error('Read target changed; result discarded.');

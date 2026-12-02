@@ -94,7 +94,8 @@ async function propose(args: object, approve: () => void = () => {}): Promise<{ 
     ...(finished && finished.type === "tool.finished" && { ok: finished.ok, output: finished.output }),
   };
 }
-const ctx = () => ({ signal: new AbortController().signal, offerUndo: (_label: string, undo: () => Promise<void>) => void undos.push(undo) }) as never;
+/** A tool context; `approvedPreview` is the card agent-core showed and the user approved for this call. */
+const ctx = (approvedPreview?: string) => ({ signal: new AbortController().signal, offerUndo: (_label: string, undo: () => Promise<void>) => void undos.push(undo), ...(approvedPreview !== undefined && { approvedPreview }) }) as never;
 const hourly = { kind: "hourly", every: 3 };
 const lampArgs = (condition: object = { when: "below", target: 500 }) => ({ title: "Desk lamp price", kind: "price", url: "https://shop.example/go", condition, schedule: hourly });
 
@@ -141,17 +142,18 @@ describe("watch_create", () => {
     })]);
   });
 
-  it("fails closed: no card shown for this exact proposal, no watch", async () => {
+  it("fails closed: only the card approved for this call is set up", async () => {
     const create = tool("watch_create");
     expect(await create.check!(lampArgs())).toBeNull();
-    await expect(create.run(lampArgs(), ctx())).rejects.toThrow(/No card was shown/);
-    await create.preview!(lampArgs());
+    const card = await create.preview!(lampArgs());
     // What a model might add is not on the card (agent-core refuses unknown arguments before that).
-    expect(await create.preview!({ ...lampArgs(), lines: ["Now: £1.00"], now: "£1.00" })).toBe(lampCard());
-    await expect(create.run(lampArgs({ when: "below", target: 400 }), ctx())).rejects.toThrow(/No card was shown/);
+    expect(await create.preview!({ ...lampArgs(), lines: ["Now: £1.00"], now: "£1.00" })).toBe(card);
+    await expect(create.run(lampArgs(), ctx())).rejects.toThrow(/No card was shown/);
+    // A card approved for another proposal, or one the reading doesn't make, sets up nothing.
+    await expect(create.run(lampArgs({ when: "below", target: 400 }), ctx(card))).rejects.toThrow(/The page changed since the card was shown/);
+    await expect(create.run(lampArgs(), ctx(card.replace("£549.00", "£1.00")))).rejects.toThrow(/The page changed since the card was shown/);
     expect(store.list()).toEqual([]);
-    // The card it showed is the one made.
-    await create.run(lampArgs(), ctx());
+    await create.run(lampArgs(), ctx(card));
     expect(store.list()).toHaveLength(1);
   });
 
@@ -295,7 +297,7 @@ describe("watch_create", () => {
     expect(card).toContain("Source: Work mail · from ada@post.example · with: invoice");
     expect(card).toContain("Now: only messages that arrive after this are watched");
     expect(card).not.toMatch(/other sellers/);
-    await create.run(args({ from: "ada@post.example", words: "invoice" }), ctx());
+    await create.run(args({ from: "ada@post.example", words: "invoice" }), ctx(card));
     expect(store.list()[0]).toMatchObject({ spec: { kind: "mail", account: "box1", from: "ada@post.example", words: "invoice" }, seen: [] });
   });
 
@@ -310,8 +312,7 @@ describe("watch_create", () => {
 describe("watch_list, watch_set, watch_delete", () => {
   async function made(): Promise<string> {
     await tool("watch_create").check!(lampArgs());
-    await tool("watch_create").preview!(lampArgs());
-    await tool("watch_create").run(lampArgs(), ctx());
+    await tool("watch_create").run(lampArgs(), ctx(await tool("watch_create").preview!(lampArgs())));
     return store.list()[0]!.id;
   }
 
