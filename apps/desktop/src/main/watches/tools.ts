@@ -25,6 +25,8 @@ export interface WatchToolDeps {
   blocked?(host: string): boolean;
   /** The mailbox a mail watch names, by id or label; the only one when none is named. Null when there is no such. */
   mailbox?(name: string | undefined): { id: string; label: string } | null;
+  /** What Sentinel says to page_goto opening this address: a watch reads only where the agent may. */
+  gate?(url: string): { kind: "allow" } | { kind: "ask" | "deny"; reason: string };
 }
 
 /** A reading is shown on the card and used by the approval for this long; after it the page is read again. */
@@ -159,9 +161,17 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
     return other ? t("watches.refuse.same", { title: shown(other.title, TITLE) }) : null;
   }
 
+  /** Why the page may not be read now, as page_goto would be told; null when it may. Nobody can be asked before the card, so "ask" is a no. */
+  function closed(spec: WatchSpec): string | null {
+    if (spec.kind === "mail" || !d.gate) return null;
+    const verdict = d.gate(spec.url);
+    if (verdict.kind === "allow") return null;
+    return verdict.kind === "deny" ? verdict.reason : t("watches.refuse.askRead");
+  }
+
   /** A first reading taken now. A refusal is the plain reason. */
   async function read(p: Proposal, signal: AbortSignal): Promise<Read | string> {
-    const why = refused(p);
+    const why = refused(p) ?? closed(p.spec);
     if (why !== null) return why;
     const r = await d.service.first(p.spec, signal, p.schedule);
     if (!r.ok) return r.reason;

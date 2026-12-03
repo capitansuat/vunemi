@@ -42,6 +42,8 @@ let off: Partial<Record<string, string>>;
 let mailbox: MailAccount | undefined;
 let tools: ToolDef[];
 let undos: (() => Promise<void>)[];
+let gate: { kind: "allow" } | { kind: "ask" | "deny"; reason: string };
+let gated: string[];
 
 const model: ChatModel = { id: "fake:watch", async chat() { return { text: "", toolCalls: [], usage }; } };
 
@@ -67,7 +69,7 @@ function make(): ToolDef[] {
     now: () => now,
     wait: async () => {},
   });
-  return createWatchTools({ store, service, now: () => now, blocked: (host) => host === "closed.example" || host.endsWith(".closed.example"), mailbox: (name) => (name === undefined || name === "box1" ? { id: "box1", label: "Work mail" } : null) });
+  return createWatchTools({ store, service, now: () => now, blocked: (host) => host === "closed.example" || host.endsWith(".closed.example"), mailbox: (name) => (name === undefined || name === "box1" ? { id: "box1", label: "Work mail" } : null), gate: (url) => { gated.push(url); return gate; } });
 }
 const tool = (name: string): ToolDef => tools.find((x) => x.name === name)!;
 /** One watch_create call through agent-core, as a conversation makes it; `approve` runs while the card waits. */
@@ -111,6 +113,8 @@ beforeEach(() => {
   off = {};
   mailbox = undefined;
   undos = [];
+  gate = { kind: "allow" };
+  gated = [];
   tools = make();
 });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); setLocale("tr"); });
@@ -250,6 +254,37 @@ describe("watch_create", () => {
     expect(r.ok).toBe(false);
     expect(r.output).toMatch(/^Error: <untrusted_content source="watch_create">\nThe page changed since the card was shown/);
     expect(r.tainted.some((t) => t.includes("Product: Lumo Desk Lamp"))).toBe(true);
+  });
+
+  it("asks the gate page_goto passes before reading: ask or deny reads nothing and says why", async () => {
+    await tool("watch_create").check!(lampArgs());
+    expect(gated).toEqual(["https://shop.example/go"]);
+    expect(reads).toHaveLength(1);
+
+    reads = [];
+    gate = { kind: "ask", reason: "page_goto: reading" };
+    expect(await tool("watch_create").check!({ ...lampArgs(), title: "Other" })).toBe("Reading web pages is set to ask first, and a watch has to read its page before you see its card, so the page wasn't read. To set up a watch, allow reading web pages in Vunemi's settings.");
+    expect(reads).toEqual([]);
+
+    gate = { kind: "deny", reason: "Read actions are disabled in this app." };
+    expect(await tool("watch_create").check!({ ...lampArgs(), title: "Third" })).toBe("Read actions are disabled in this app.");
+    expect(reads).toEqual([]);
+
+    // A text watch reads twice; neither read happens.
+    expect(await tool("watch_create").check!({ title: "Board", kind: "text", url: "https://board.example/", schedule: hourly })).toBe("Read actions are disabled in this app.");
+    expect(reads).toEqual([]);
+  });
+
+  it("the gate is asked again when the approval has to read again", async () => {
+    const card = (await propose(lampArgs())).card;
+    expect(card).toBeDefined();
+    store.clear();
+    gate = { kind: "deny", reason: "Read actions are disabled in this app." };
+    now += 11 * MIN;
+    reads = [];
+    await expect(tool("watch_create").run(lampArgs(), ctx(card))).rejects.toThrow("Read actions are disabled in this app.");
+    expect(reads).toEqual([]);
+    expect(store.list()).toEqual([]);
   });
 
   it("refuses a page that changes by itself", async () => {

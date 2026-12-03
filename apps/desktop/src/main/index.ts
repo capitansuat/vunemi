@@ -828,6 +828,8 @@ const connectors = buildConnectors({
     store: watchStore,
     service: watchService,
     blocked: blockedHost,
+    // As page_goto is gated: a set-up reads the page before any card, so a read that would ask or is off reads nothing.
+    gate: (url) => sentinel.check({ tool: "page_goto", actionClass: "read", args: { url }, url }),
     // By id or label, or the only one when none is named.
     mailbox: (name) => {
       try { const { id, label } = mailBoxes.pick(name); return { id, label }; } catch { return null; }
