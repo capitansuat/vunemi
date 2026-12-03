@@ -1711,3 +1711,18 @@ describe("first readings and checks at once", () => {
     await quiet();
   });
 });
+
+describe("the main window closing", () => {
+  it("on Windows and Linux ends a read under way (the reader's own window would keep Vunemi open); on a Mac it doesn't", async () => {
+    const { EventEmitter } = await import("node:events");
+    const { stopWithWindow } = await import("../../../src/main/watches/service.js");
+    for (const [id, stops] of [["win32", 1], ["linux", 1], ["darwin", 0]] as const) {
+      const win = new EventEmitter();
+      let stopped = 0;
+      stopWithWindow(win, id, { stop: () => { stopped++; } });
+      expect(stopped).toBe(0);
+      win.emit("closed");
+      expect(stopped).toBe(stops);
+    }
+  });
+});

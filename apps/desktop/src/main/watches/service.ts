@@ -244,3 +244,12 @@ export class WatchService {
     });
   }
 }
+
+/**
+ * Windows and Linux quit with the main window; the reader's hidden window would keep Vunemi running until its read
+ * ends, so a read under way ends when the main window closes (R21). On a Mac closing it only hides it.
+ */
+export function stopWithWindow(window: { once(event: "closed", listener: () => void): unknown }, platformId: string, service: Pick<WatchService, "stop">): void {
+  if (platformId === "darwin") return;
+  window.once("closed", () => service.stop());
+}

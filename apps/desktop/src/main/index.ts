@@ -59,7 +59,7 @@ import { vaultMcpIO } from "./remote-mcp.js";
 import { checkAgentModel, modelConfig, modelLoaded, probeProviders } from "./providers.js";
 import { onLastPageWatch, watchWindow } from "./watches/ipc.js";
 import { PageReader } from "./watches/reader.js";
-import { WatchService } from "./watches/service.js";
+import { stopWithWindow, WatchService } from "./watches/service.js";
 import { WatchStore } from "./watches/store.js";
 import { watchNote, watchNotice, watchQuoteText } from "./watches/view.js";
 import { forgetOldPictures, loadImage, loadImageWith, readImageText } from "./images.js";
@@ -1263,6 +1263,7 @@ function createWindow(): void {
   win.on("closed", () => {
     win = null;
   });
+  stopWithWindow(win, platform.id, watchService);
 
   // The microphone, and nothing else: this window asks for no other device,
   // and the agent's own pages live in a different session that denies
@@ -2887,7 +2888,7 @@ app.on("before-quit", (e) => {
 app.on("will-quit", releaseHelpers);
 
 app.on("window-all-closed", () => {
-  // Windows and Linux quit with the window: a watch's read under way ends first (R21).
+  // Windows and Linux quit with the window; a read under way ended when it closed (stopWithWindow), this is the same once more.
   if (platform.id !== "darwin") watchService.stop();
   if (process.platform !== "darwin") app.quit();
 });
