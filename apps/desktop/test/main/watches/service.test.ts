@@ -1116,13 +1116,13 @@ describe("the first reading", () => {
     expect(await first({ kind: "mail", account: "a", words: "invoice" })).toMatchObject({ ok: false });
   });
 
-  it("waits for the check that runs, and goes before the next", async () => {
-    addPrice();
+  it("waits for a check the user started, and goes before the next", async () => {
+    const id = addPrice();
     addPrice({ when: "change" }, { spec: { kind: "price", url: "https://b.example/", condition: { when: "change" } } });
     let let_go = (_r: ReadResult): void => {};
     answer = () => new Promise((r) => { let_go = r; });
     now += HOUR;
-    service.tick();
+    void service.checkNow(id);
     const r = price();
     answer = stated(549);
     let_go({ page: stated(549) });
@@ -1131,6 +1131,22 @@ describe("the first reading", () => {
     expect(service.busy).toBe(false);
     await tick();
     expect(reads).toHaveLength(3);
+  });
+
+  it("stops a check the tick started, which gives its slot back and counts for nothing", async () => {
+    const id = addPrice();
+    let stopped = false;
+    answer = (signal) => new Promise((r) => signal.addEventListener("abort", () => { stopped = true; r(unread("load")); }, { once: true }));
+    now += HOUR;
+    service.tick();
+    expect(service.busy).toBe(true);
+    answer = stated(549);
+    expect(await price()).toMatchObject({ ok: true });
+    expect(stopped).toBe(true);
+    await quiet();
+    expect(w(id)).toMatchObject({ failures: 0 });
+    expect(w(id).lastSlot).toBeUndefined();
+    expect(notices).toEqual([]);
   });
 });
 

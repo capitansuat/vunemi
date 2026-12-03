@@ -28,7 +28,8 @@ const AFTER_WAKE_MS = 60_000;
 const REST_MS = 5 * 60_000;
 
 export class WatchService {
-  private running: { check?: Check; done: Promise<void> } | null = null;
+  /** `ticked`: started by the tick, not by the user; a first reading may end it. */
+  private running: { check?: Check; done: Promise<void>; ticked?: boolean } | null = null;
   /** First readings waiting for the check that runs; they come before the next one. */
   private waiting = 0;
   private wokeAt: number | undefined;
@@ -49,10 +50,10 @@ export class WatchService {
       const open = watches.filter((w) => this.open(w));
       if (this.running || this.waiting > 0 || this.d.locked() || !this.d.online() || this.settling()) return;
       const due = this.due(open);
-      if (due) void this.start(due.w, { slot: due.slot });
+      if (due) void this.start(due.w, { slot: due.slot, ticked: true });
       else {
         const doubtful = this.doubtful(open);
-        if (doubtful) void this.start(doubtful, { look: true });
+        if (doubtful) void this.start(doubtful, { look: true, ticked: true });
       }
     } catch (error) {
       report(error);
@@ -130,6 +131,8 @@ export class WatchService {
     signal.addEventListener("abort", stop, { once: true });
     this.waiting++;
     try {
+      // The user is waiting for the card: a check the tick started (minutes, with other sellers) ends and gives its slot back.
+      if (this.running?.ticked) this.running.check?.abort();
       while (this.running && !signal.aborted) await Promise.race([this.running.done, aborted]);
     } finally {
       this.waiting--;
@@ -186,14 +189,14 @@ export class WatchService {
   }
 
   /** Never rejects. */
-  private start(w: Watch, how: { slot?: number; look?: boolean }): Promise<void> {
+  private start(w: Watch, how: { slot?: number; look?: boolean; ticked?: boolean }): Promise<void> {
     const options: CheckOptions = { look: how.look === true, settling: () => this.settling() };
     const check = new Check(this.d, w, options);
     const { slot } = how;
     if (slot !== undefined) this.d.store.change(w.id, (s) => { s.lastSlot = slot; });
     let ended = (): void => {};
     const done = new Promise<void>((resolve) => { ended = resolve; });
-    this.running = { check, done };
+    this.running = { check, done, ...(how.ticked && { ticked: true }) };
     const run = async (): Promise<void> => {
       try {
         await (how.look ? this.look(check) : this.check(check));
