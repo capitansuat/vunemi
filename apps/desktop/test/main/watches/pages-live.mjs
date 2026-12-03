@@ -87,7 +87,7 @@ async function measure() {
   const { PageReader } = await import("./reader.mjs");
   const { mainOffer } = await import("./product.mjs");
   const { mainText } = await import("./reading.mjs");
-  const reader = new PageReader({ trusted: () => new Set(), blockedHosts: () => [], online: () => true, preload: join(app.getAppPath(), "out/preload/watch-page.cjs") });
+  const reader = new PageReader({ blockedHosts: () => [], online: () => true, preload: join(app.getAppPath(), "out/preload/watch-page.cjs") });
   const urls = readFileSync(process.env.VUNEMI_PAGES_URLS, "utf8").split("\n").map((u) => u.trim()).filter(Boolean);
   console.log(`${app.getName()} ${app.getVersion()}, Electron ${process.versions.electron}, packaged: ${app.isPackaged}`);
   const read = async (url, pass) => {

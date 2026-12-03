@@ -751,7 +751,7 @@ const blockedHost = (host: string): boolean => {
 /** The mailboxes the Mail connection holds; a mail watch searches the same ones. */
 const mailBoxes = new MailAccounts();
 const watchStore = new WatchStore(join(app.getPath("userData"), "watches.json"));
-const watchReader = new PageReader({ trusted: trustedSites, blockedHosts: () => blockedHosts, online: () => net.isOnline(), preload: watchPreload });
+const watchReader = new PageReader({ blockedHosts: () => blockedHosts, online: () => net.isOnline(), preload: watchPreload });
 /** The battery's level as the window last read it, 0 to 1; null while unknown, which is not low. */
 let batteryLevel: number | null = null;
 /** No task, queue, recording or summary: what tendTopics waits for too. */

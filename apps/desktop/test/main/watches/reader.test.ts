@@ -19,7 +19,7 @@ const { PageReader, pageData } = await import("../../../src/main/watches/reader.
 
 const never = new AbortController().signal;
 const reader = (more: Partial<ConstructorParameters<typeof PageReader>[0]> = {}) =>
-  new PageReader({ trusted: () => new Set(), blockedHosts: () => [], online: () => true, preload: "", ...more });
+  new PageReader({ blockedHosts: () => [], online: () => true, preload: "", ...more });
 
 beforeEach(() => { made.length = 0; windows = false; });
 
@@ -29,6 +29,13 @@ describe("PageReader, before anything is opened", () => {
     "file:///etc/hosts", "about:blank", "javascript:alert(1)", "data:text/html,x", "https://user:pass@shop.example/", "shop.example",
   ])("refuses %s", async (url) => {
     expect(await reader().read(url, never)).toEqual({ unread: "refused" });
+    expect(made).toEqual([]);
+  });
+
+  it("never follows the user's trusted intranet sites: a watch reads only the public web", async () => {
+    // Sites the user trusts for the Browser are not the watches' to read (or to be redirected to).
+    const r = reader({ trusted: () => new Set(["nas.local", "192.168.0.1"]) } as never);
+    for (const url of ["http://nas.local/", "http://192.168.0.1/"]) expect(await r.read(url, never)).toEqual({ unread: "refused" });
     expect(made).toEqual([]);
   });
 

@@ -170,7 +170,7 @@ async function main({ app, BrowserWindow, session, webContents }, dir) {
     res.end(`<!doctype html><html><body>${pages[path] ?? "<h1>Not here</h1>"}</body></html>`);
   });
 
-  const reader = new PageReader({ trusted: () => new Set(), blockedHosts: () => [], online: () => true, preload: join(dir, "watch-page.cjs"), allow: (url) => [`127.0.0.1:${port}`, `localhost:${port}`].includes(new URL(url).host) });
+  const reader = new PageReader({ blockedHosts: () => [], online: () => true, preload: join(dir, "watch-page.cjs"), allow: (url) => [`127.0.0.1:${port}`, `localhost:${port}`].includes(new URL(url).host) });
   const at = (path) => `http://127.0.0.1:${port}${path}`;
   const read = (path, signal = new AbortController().signal) => reader.read(at(path), signal);
   const closed = async () => {
@@ -258,7 +258,7 @@ async function main({ app, BrowserWindow, session, webContents }, dir) {
     assert.ok((await read("/reaches-inside")).page);
     await new Promise((r) => setTimeout(r, 1_000));
     assert.deepEqual([private_, connections], [[], 0]);
-    const shut = new PageReader({ trusted: () => new Set(), blockedHosts: () => [], online: () => true });
+    const shut = new PageReader({ blockedHosts: () => [], online: () => true });
     assert.deepEqual(await shut.read(at("/plain"), new AbortController().signal), { unread: "refused" });
   });
 

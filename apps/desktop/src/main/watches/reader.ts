@@ -52,9 +52,11 @@ const NETWORK_AWAY = new Set([-21, -106, -331]);
 export type Unread = "offline" | "load" | "timeout" | "refused" | "http" | "challenge" | "signin" | "empty" | "gone";
 export type ReadResult = { page: PageData } | { unread: Unread };
 
+/** None: the user's trusted intranet sites are for the Browser they watch, never for a watch read unseen, nor redirected to. */
+const NO_TRUSTED: TrustedSites = new Set<string>();
+const noTrusted = (): TrustedSites => NO_TRUSTED;
+
 export interface PageReaderOptions {
-  /** The user's list of private-network sites pages may open. */
-  trusted: () => TrustedSites;
   /** Hosts that stay closed to the agent, with their subdomains. */
   blockedHosts: () => readonly string[];
   online: () => boolean;
@@ -118,7 +120,7 @@ export class PageReader {
     const host = safeHost(url);
     if (host === null) return "Only http and https pages are read.";
     if (this.blocked(host)) return `${host} is closed to this agent.`;
-    return this.opts.allow?.(url) ? null : checkNavigation(url, this.opts.trusted());
+    return this.opts.allow?.(url) ? null : checkNavigation(url, NO_TRUSTED);
   }
 
   /** As Sentinel matches them. */
@@ -142,7 +144,7 @@ export class PageReader {
     if (this.ses) return this.ses;
     const ses = session.fromPartition(PARTITION);
     secureWebSession(ses, {
-      trusted: this.opts.trusted,
+      trusted: noTrusted,
       refuse: (details) => this.refuseRequest(details),
       refused: (details) => {
         if (details.webContentsId === this.reading?.id) this.reading?.finish({ unread: "refused" });

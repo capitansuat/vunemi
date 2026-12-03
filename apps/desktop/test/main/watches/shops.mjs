@@ -228,7 +228,7 @@ async function main(app, dir) {
   const shopOf = (url) => { try { return new URL(url).hostname.replace(/\.example$/, ""); } catch { return ""; } };
 
   const pageReader = new PageReader({
-    trusted: () => new Set(), blockedHosts: () => [], online: () => true, preload: join(dir, "watch-page.cjs"),
+    blockedHosts: () => [], online: () => true, preload: join(dir, "watch-page.cjs"),
     // Only this server, in this test.
     allow: (url) => { const u = new URL(url); return u.hostname.endsWith(".example") && u.port === String(port); },
   });
