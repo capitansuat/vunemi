@@ -145,6 +145,20 @@ Details worth telling:
   loaded when a task runs on schedule. Tasks can be switched off, run now or
   deleted at any time. They run while Vunemi is open.
 
+### Watches
+
+- Set up in chat, e.g. "tell me when this drops under 50"; a card shows what
+  the first reading found, and the watch starts only if approved. It appears
+  with the scheduled tasks, where it can be run now, paused or deleted.
+- A watch looks at a web page or a mailbox on a schedule and tells the user
+  only when something changed. Most checks are plain code with no model call.
+- When a product is gone, other sellers are searched; Vunemi switches by
+  itself only when the product code matches exactly and the offer is new and
+  in stock, otherwise it asks. It never buys or sends.
+- Some shops block automated reading; an unreadable page is never reported as
+  a change. Results with the model depend on the model. Runs while Vunemi is
+  open, on Mac, Windows and Linux. Scheduled tasks work without it.
+
 ### Safety and control
 
 - **Permissions:** four presets (Watch and suggest · Plan and propose · Act
