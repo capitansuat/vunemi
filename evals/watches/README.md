@@ -92,37 +92,37 @@ olarak yalnız bu ölçümü alır; asar bütünlük özeti güncellenir ve kopy
 imzalanır (imzasız derleme Apple silicon'da açılmıyor: sigortalar çerçeveyi
 bağlamadan sonra değiştiriyor). Sayfaları paketin kendi Electron'u, kendi
 sigortalarıyla, uygulamanın adıyla ve asar içindeki preload ile okur; CSP
-sandbox başlığı ve WebRTC'nin kaldırılması gönderildiği gibidir. Okuyucunun
+sandbox başlığı ve WebRTC'nin kaldırılması aynı commit'in kaynağından geldiği için gönderilenle aynıdır. Okuyucunun
 kendisi bu çalışma kopyasının kaynağından paketlenir, çünkü uygulamanın ana
 paketi onu dışa vermez. Profil, karalama klasöründe atılacak bir klasördür;
 kullanıcının profili, verisi ve anahtar zinciri kullanılmaz (bu derlemede
 çerez şifrelemesi kapalı; ayrıca `use-mock-keychain`).
 
-Adresler depoda değildir (alışveriş sayfaları); sayfalar aşağıda site ve
-türüyle anılır.
+Adresler depoda değildir (alışveriş sayfaları); sayfalar aşağıda yalnız
+site türüyle anılır.
 
 | Sayfa | 30 Kas, geliştirme Electron'u (iki okuma) | 3 Ara, paketlenmiş, 1. okuma | Süre | Not |
 |---|---|---|---|---|
-| Argos ürün | okundu | okundu | 6,2 s | 299,99 GBP (JSON-LD) |
-| John Lewis ürün | okundu | okundu | 5,2 s | 298 GBP, stokta (JSON-LD) |
-| Currys Business ürün | okundu | okundu | 3,9 s | yapısal veride fiyat yok |
-| Amazon UK ürün | okundu | okundu | 11,4 s | yapısal veri yok |
-| IKEA ürün | okundu | okundu | 3,5 s | 55 GBP, stokta (JSON-LD) |
-| Sony mağaza ürün | okundu | okundu | 8,8 s | yapısal veri yok |
-| Apple mağaza ürün | okundu | okundu | 3,6 s | 219 GBP (JSON-LD) |
-| eBay arama | okundu | okundu | 4,6 s | liste |
-| Trendyol kategori | okunmadı (yalnız çerez duvarı) | okunmadı: `empty` | 3,2 s | |
-| Hepsiburada kategori | okundu | okundu | 4,7 s | liste |
-| Vatan kategori | okunmadı (403) | okunmadı: `http` | 3,1 s | |
-| NHS Jobs arama | okundu (ilk okuma zaman aşımı, ikincisi okudu) | okundu | 3,2 s | ilk okumada zaman aşımı yok |
-| DWP Find a job arama | okunmadı (zaman aşımı) | okunmadı: `http` | 3,0 s | artık 400 üstü durum dönüyor |
-| GitHub sürümler | okundu | okundu | 4,3 s | |
-| BBC News | okundu | okundu | 3,2 s | |
+| İngiliz mağaza A, ürün | okundu | okundu | 6,2 s | fiyat JSON-LD'de |
+| İngiliz mağaza B, ürün | okundu | okundu | 5,2 s | fiyat ve stok JSON-LD'de |
+| İngiliz mağaza C, ürün | okundu | okundu | 3,9 s | yapısal veride fiyat yok |
+| Büyük pazar yeri, ürün | okundu | okundu | 11,4 s | yapısal veri yok |
+| Mobilya mağazası, ürün | okundu | okundu | 3,5 s | fiyat ve stok JSON-LD'de |
+| Üretici mağazası A, ürün | okundu | okundu | 8,8 s | yapısal veri yok |
+| Üretici mağazası B, ürün | okundu | okundu | 3,6 s | fiyat JSON-LD'de |
+| Açık artırma sitesi, arama | okundu | okundu | 4,6 s | liste |
+| Türk pazar yeri A, kategori | okunmadı (yalnız çerez duvarı) | okunmadı: `empty` | 3,2 s | |
+| Türk pazar yeri B, kategori | okundu | okundu | 4,7 s | liste |
+| Türk elektronik mağazası, kategori | okunmadı (403) | okunmadı: `http` | 3,1 s | |
+| İş ilanı sitesi A, arama | okundu (ilk okuma zaman aşımı, ikincisi okudu) | okundu | 3,2 s | ilk okumada zaman aşımı yok |
+| İş ilanı sitesi B, arama | okunmadı (zaman aşımı) | okunmadı: `http` | 3,0 s | artık 400 üstü durum dönüyor |
+| Kod barındırma, sürümler sayfası | okundu | okundu | 4,3 s | |
+| Haber sitesi | okundu | okundu | 3,2 s | |
 
 **15 sayfadan 12'si ilk okumada okundu** (30 Kasım: ilk okumada 11, ikinci
-okumayla 12). Yarının üstünde. NHS Jobs'ın 30 Kasım'daki ilk okuma zaman
+okumayla 12). Yarının üstünde. İş ilanı sitesi A'nın 30 Kasım'daki ilk okuma zaman
 aşımı bu kez görülmedi: ilk okumada 3,2 s'de okundu, ikinci okumaya gerek
 kalmadı. CSP sandbox başlığı ve WebRTC'nin kaldırılması paketlenmiş uygulamada
 hiçbir sayfayı okunmaz yapmadı: okunmayan üçü 30 Kasım'da da okunmamıştı.
-DWP'nin nedeni zaman aşımından `http` durumuna döndü; okuyucuda bunu
+İş ilanı sitesi B'nin nedeni zaman aşımından `http` durumuna döndü; okuyucuda bunu
 açıklayacak bir değişiklik yok, sitenin cevabı değişmiş.
