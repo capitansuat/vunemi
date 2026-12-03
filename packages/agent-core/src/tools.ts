@@ -200,6 +200,12 @@ export interface ToolDef<Args = Record<string, unknown>> {
    */
   untrustedOutput?: boolean;
   /**
+   * Its check's refusal and its run's error may quote what it read (a page's
+   * variant names, a card made from a page): they are fenced as untrusted and
+   * taint the conversation, as untrusted output is.
+   */
+  untrustedRefusals?: true;
+  /**
    * Output is a record of the past (an earlier conversation, a meeting):
    * an answer that says "the launch was moved" after reading one repeats
    * the record, and is not taken for a claim that the assistant moved it.

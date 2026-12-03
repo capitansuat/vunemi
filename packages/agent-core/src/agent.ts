@@ -1763,7 +1763,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       if(signal.aborted)throw signal.reason ?? new Error("Stopped.");
       if(!registrationValid() || (!offer && tools.isSwitchedOff(tool.name)))
         return fail(call,"The connection changed while validating this action. Nothing was done; no card was shown.",false);
-      if (why) return fail(call, `${why} Nothing was done; no card was shown.`, false, !backgroundMutation(call.name, toolGoal));
+      if (why) return fail(call, `${quoted(tool, why)} Nothing was done; no card was shown.`, false, !backgroundMutation(call.name, toolGoal));
     }
     // Made from what the check found: only now is there something true to show.
     // Without it there is nothing true to show: refused, never a card without one.
@@ -2056,7 +2056,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
         calendarReadSucceeded = false;
         calendarReadError = message;
       }
-      const output = `Error: ${message}`;
+      const output = `Error: ${quoted(tool, message)}`;
       const deliveryUnknown=err instanceof Error&&'deliveryUnknown' in err&&err.deliveryUnknown===true;
       if (deliveryUnknown && opts.standingGrant) { opts.standingGrant.onUncertain?.(); stopForGrant(t("agent.grantUncertain", { tool: call.name })); }
       // What happened is unknown, so whatever comes next is the user's call again.
@@ -2233,6 +2233,14 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       if(scope && !alert) { grants.add(scope); freshResumeScopes.add(scope); }
     } : undefined);
     return null;
+  }
+
+  /** A refusal or error that may quote what the tool read: fenced, noted if it reads as instructions, and the conversation tainted. */
+  function quoted(tool: ToolDef, text: string): string {
+    if (!tool.untrustedRefusals) return text;
+    opts.onUntrustedOutput?.(text, tool.name);
+    const fenced = shapeOutput(text, { name: tool.name, untrustedOutput: true }, maxOut);
+    return suspectInstructions(text) ? `${fenced}\n${GUARD_NOTE}\n` : `${fenced}\n`;
   }
 
   function fail(call: ToolCall, output: string, ran = true, retryable = false): string {

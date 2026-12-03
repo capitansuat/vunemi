@@ -254,6 +254,8 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
       },
       // Made after the check (agent-core waits for it), only from the reading it kept: what was read, never what the model said.
       previewAfterCheck: true,
+      // Its refusals quote the page (variant names, addresses, a new card): fenced as untrusted, as page text is.
+      untrustedRefusals: true,
       preview: async (a) => {
         const p = proposal(a);
         prune();
