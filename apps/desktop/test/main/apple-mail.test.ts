@@ -159,3 +159,13 @@ describe("the Mail scripts", () => {
     }
   });
 });
+
+describe("Mail running", () => {
+  it("asks without starting Mail and says no when the question fails", async () => {
+    const yes = fake({ MAIL_RUNNING: { running: true } });
+    expect(await new AppleMailAccount(yes.run, ENTRY).running()).toBe(true);
+    expect(yes.calls[0]!.template).not.toContain("MAIL_SEARCH");
+    expect(await new AppleMailAccount(fake({ MAIL_RUNNING: { running: false } }).run, ENTRY).running()).toBe(false);
+    expect(await new AppleMailAccount(fake({ MAIL_RUNNING: new Error("boom") }).run, ENTRY).running()).toBe(false);
+  });
+});

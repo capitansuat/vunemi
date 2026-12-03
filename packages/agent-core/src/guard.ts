@@ -49,3 +49,51 @@ export function suspectInstructions(text: string): string | null {
   const around = text.slice(at, at + 120).replace(/\s+/g, " ").trim();
   return around.length > 100 ? `${around.slice(0, 99).trimEnd()}…` : around;
 }
+
+/*
+ * A refusal from a tool whose refusals may quote what it read (untrustedRefusals)
+ * is fenced whole, unless the tool says which parts came from the page: then only
+ * those are fenced, and its own guidance reaches the model as trusted text. The
+ * marks are characters from the Private Use Area, so they survive the session
+ * process's proxy as plain strings; any found in quoted or own text are dropped.
+ */
+const OWN = "";
+const OPEN = "";
+const CLOSE = "";
+const MARKS = /[-]/g;
+
+/** Text with the marks taken out: what is shown and what a fence holds. */
+export const unmarked = (text: string): string => text.replace(MARKS, "");
+
+/** A part that came from a page (or anything else read): fenced, even inside ownWords. */
+export function pageQuote(text: string): string {
+  return `${OPEN}${unmarked(text)}${CLOSE}`;
+}
+
+/** A refusal in Vunemi's own words, with the page parts marked by pageQuote. Only those parts are fenced. */
+export function ownWords(text: string): string {
+  return `${OWN}${text.replace(//g, "")}`;
+}
+
+/**
+ * The parts of a refusal: own (trusted) and page (to be fenced), in order. Null
+ * when the text isn't marked as Vunemi's own words or its marks don't pair up:
+ * then all of it is fenced.
+ */
+export function refusalParts(text: string): { page: boolean; text: string }[] | null {
+  if (!text.startsWith(OWN)) return null;
+  const parts: { page: boolean; text: string }[] = [];
+  let inside = false;
+  let from = 1;
+  for (let i = 1; i <= text.length; i++) {
+    const c = i < text.length ? text[i] : "";
+    if (c === OWN) return null;
+    if (c === OPEN || c === CLOSE || i === text.length) {
+      if ((c === OPEN && inside) || (c === CLOSE && !inside) || (i === text.length && inside)) return null;
+      if (i > from) parts.push({ page: inside, text: text.slice(from, i) });
+      inside = c === OPEN;
+      from = i + 1;
+    }
+  }
+  return parts;
+}

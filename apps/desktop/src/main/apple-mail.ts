@@ -88,6 +88,10 @@ export const MAIL_ACCOUNTS = script("MAIL_ACCOUNTS", `
   }
   return JSON.stringify({ accounts: out });`);
 
+// Asking an app whether it runs does not start it; every other template here would.
+export const MAIL_RUNNING = script("MAIL_RUNNING", `
+  return JSON.stringify({ running: app.running() });`);
+
 export const MAIL_READY = script("MAIL_READY", `
   var list = app.accounts.whose({ name: a.account })();
   return JSON.stringify({ ready: list.length > 0 && list[0].enabled() });`);
@@ -262,6 +266,15 @@ export class AppleMailAccount implements MailAccount {
     } catch (err) {
       // A refused permission is the user's to fix, and the connection says where.
       if (err instanceof AppScriptError && err.code === DENIED) throw err;
+      return false;
+    }
+  }
+
+  /** Whether Mail is open now. Never starts it; a failed question counts as not open. */
+  async running(): Promise<boolean> {
+    try {
+      return (await this.run(MAIL_RUNNING, { app: APP }, { timeoutMs: SHORT_MS }) as { running?: boolean }).running === true;
+    } catch {
       return false;
     }
   }

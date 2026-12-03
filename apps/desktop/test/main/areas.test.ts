@@ -13,7 +13,7 @@ describe("toolAreas", () => {
     expect(areas).toEqual([
       { id: "mail", summary: "the user's mailbox: find, read, draft, send, organize emails", guide: "Mail guide." },
       { id: "reminders", summary: "the user's reminders" },
-      { id: "automations", summary: "tasks that run later or repeatedly on a schedule", guide: "Scheduled tasks.", alwaysShown: ["automation_create"] },
+      { id: "automations", summary: "tasks that run later or repeatedly on a schedule; watches that tell the user when a price, page or mailbox changes", guide: "Scheduled tasks.", alwaysShown: ["automation_create", "watch_create"] },
       { id: "history", summary: "the user's earlier conversations with you and their recorded meetings", guide: "Earlier conversations.", alwaysShown: ["library_search", "library_open"] },
       { id: "mcp-weather", summary: "Hava durumu" },
       { id: "music", summary: "what is playing; play a song", guide: "Music guide.", routed: false },

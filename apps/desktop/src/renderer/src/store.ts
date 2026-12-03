@@ -177,6 +177,8 @@ interface State extends NativeRecipeState {
   library: AutomationLibraryView | null;
   /** A recipe whose setup screen the Automations page opens with. */
   recipeFocus: string | null;
+  /** The watch whose notification was clicked: its row is shown and marked. */
+  watchFocus: string | null;
   /** The sidebar folded to icons. */
   navFolded: boolean;
   voice: Voice;
@@ -255,6 +257,8 @@ interface State extends NativeRecipeState {
   refreshLibrary(): Promise<void>;
   /** The Automations page, on this recipe's setup screen when one is named. */
   openAutomations(recipe?: string | null): void;
+  /** The page that lists the watches, at this one. */
+  openWatch(id: string): void;
   setNavFolded(folded: boolean): void;
   setEngine(view: EngineView): void;
   refreshEngine(): Promise<void>;
@@ -335,6 +339,7 @@ export const useStore = create<State>((set, get) => ({
   connectionFocus: null,
   library: null,
   recipeFocus: null,
+  watchFocus: null,
   navFolded: readFolded(),
   voice: { status: null, state: "off", partial: "", level: 0, handsFree: false, hold: readVoiceHold(), turn: false, error: null },
   dictated: null,
@@ -882,6 +887,12 @@ export const useStore = create<State>((set, get) => ({
 
   openAutomations(recipe = null) {
     set({ view: "automations", recipeFocus: recipe });
+  },
+
+  openWatch(id) {
+    // Without the library the watches are listed in Settings, beside the scheduled tasks.
+    if (get().library?.enabled) set({ view: "automations", recipeFocus: null, watchFocus: id });
+    else set({ view: "settings", settingsSection: "automations", watchFocus: id });
   },
 
   setNavFolded(folded) {

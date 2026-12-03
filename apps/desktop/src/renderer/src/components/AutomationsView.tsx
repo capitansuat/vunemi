@@ -13,6 +13,7 @@ import type { AutomationView, RecipeView } from "../../../shared/ipc.js";
 import { useStore } from "../store.js";
 import { AutomationRow, useAutomations } from "./AutomationsSection.js";
 import { SetupSummary, ShortcutSummary } from "./AutomationSetup.js";
+import { Watches } from "./WatchRow.js";
 
 const CATEGORIES = ["morning", "work", "files"] as const;
 
@@ -101,6 +102,8 @@ export function AutomationsView() {
         </div>
       )}
       {error && <p role="alert" className="mt-3 text-[12.5px] text-danger">{error}</p>}
+
+      <Watches />
 
       <h2 className="mt-8 text-[12px] font-medium text-muted">{t("automations.page.gallery")}</h2>
       {CATEGORIES.map((category) => {

@@ -14,7 +14,7 @@ import { OWNER_REFUSAL, PageActionError, type ElementKind, type PageDriver } fro
 import { checkNavigation, type TrustedSites } from "./url-policy.js";
 import { t } from "@vunemi/i18n";
 import { CONTENT_SHOWN, WHOLE_PAGE_MARK } from "./main-content.js";
-export { CONTENT_SHOWN, WHOLE_PAGE_MARK, markdownOf, type ContentNode, type Reader } from "./main-content.js";
+export { CONTENT_SCRIPT, CONTENT_SHOWN, WHOLE_PAGE_MARK, markdownOf, type ContentNode, type Reader } from "./main-content.js";
 
 const REF = { type: "integer", description: "Observed page_describe ref." } as const;
 
@@ -25,7 +25,7 @@ const REF = { type: "integer", description: "Observed page_describe ref." } as c
  * times an hour, for the most ordinary task there is. DuckDuckGo serves the
  * same query without one.
  */
-function searchUrl(query: string): string {
+export function searchUrl(query: string): string {
   return `https://duckduckgo.com/?q=${encodeURIComponent(query)}`;
 }
 

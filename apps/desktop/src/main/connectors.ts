@@ -33,6 +33,7 @@ import { renderOfficePdf } from "./office-pdf.js";
 import { travelConnectors } from "./travel.js";
 import type { FetchPage } from "./flights/search.js";
 import { AUTOMATION_INSTRUCTIONS, createAutomationTools, type AutomationSetup, type AutomationStore, type GrantLookup } from "./automations.js";
+import { createWatchTools, WATCH_INSTRUCTIONS, type WatchToolDeps } from "./watches/tools.js";
 import { createLibraryTools, LIBRARY_INSTRUCTIONS, type LibraryToolsOptions } from "./library/tools.js";
 import { authorizeOutlook, OUTLOOK_TOKEN_TARGET, outlookAddress } from "./outlook-oauth.js";
 import { authorizeGoogle, GOOGLE_TOKEN_TARGET, googleAddress } from "./google-oauth.js";
@@ -64,6 +65,8 @@ export interface CatalogueOptions {
   onMcpTools?: (id: string, tools: McpTool[]) => void;
   mailAccounts?: StoredMailAccount[];
   saveMailAccounts?: (accounts: StoredMailAccount[]) => void;
+  /** The connected mailboxes, given by a caller that reads them too (a mail watch); else the connection's own. */
+  mailBoxes?: MailAccounts;
   /** The Vault process's client. Mail runs there; MCP secrets are fetched from it when a server starts. */
   vault?: VaultClient;
   /** Settles once the Vault process first answered; the outbox is restored after it. */
@@ -78,6 +81,8 @@ export interface CatalogueOptions {
   automationSetup?: () => AutomationSetup;
   /** How a task's set-up card turns app names and paths into what it stores. */
   automationGrants?: () => GrantLookup;
+  /** Watches, set up beside scheduled tasks and switched with them. */
+  watches?: WatchToolDeps;
   /** During a scheduled task set up for some apps, their bundle ids. */
   scheduledApps?: () => ReadonlySet<string> | null;
   /** With the automation library on: builds a shortcut from the block menu and has Shortcuts offer it to the user. */
@@ -217,21 +222,22 @@ export function shortcutsConnector(opts: { osascript?: string; build?: (draft: S
   };
 }
 
-/** Tasks the user asked to run later; setting one up is a card every time. */
-function automationsConnector(store: AutomationStore, setup?: () => AutomationSetup, grants?: () => GrantLookup): Connector {
+/** Tasks the user asked to run later, and watches; setting one up is a card every time. */
+function automationsConnector(store: AutomationStore, setup?: () => AutomationSetup, grants?: () => GrantLookup, watches?: WatchToolDeps): Connector {
+  const watchTools = watches ? ["watch_create", "watch_list", "watch_set", "watch_delete"] : [];
   return {
     id: "automations",
     get label() { return t("connectors.automations.label"); },
     group: "service",
     get description() { return t("connectors.automations.description"); },
     get provides() { return [t("connectors.automations.provides.create")]; },
-    capabilities: [part("connectors.automations.create", { id: "create", tools: ["automation_create", "automation_list", "automation_set", "automation_delete"], defaultOn: true })],
+    capabilities: [part("connectors.automations.create", { id: "create", tools: ["automation_create", "automation_list", "automation_set", "automation_delete", ...watchTools], defaultOn: true })],
     needs: { kind: "none" },
     defaultOn: false,
     origin: "builtin",
-    instructions: AUTOMATION_INSTRUCTIONS,
+    instructions: watches ? `${AUTOMATION_INSTRUCTIONS}\n\n${WATCH_INSTRUCTIONS}` : AUTOMATION_INSTRUCTIONS,
     status: async () => ({ state: "ready" }),
-    tools: () => createAutomationTools(store, Date.now, setup, grants),
+    tools: () => [...createAutomationTools(store, Date.now, setup, grants), ...(watches ? createWatchTools(watches) : [])],
   };
 }
 
@@ -408,7 +414,7 @@ export function buildConnectors(opts: CatalogueOptions): Connectors {
 
     shortcutsConnector(opts.shortcutBuild ? { build: opts.shortcutBuild } : {}),
 
-    ...(opts.automations ? [automationsConnector(opts.automations, opts.automationSetup, opts.automationGrants)] : []),
+    ...(opts.automations ? [automationsConnector(opts.automations, opts.automationSetup, opts.automationGrants, opts.watches)] : []),
     ...(opts.library ? [historyConnector(opts.library)] : []),
 
     {
@@ -552,7 +558,7 @@ export function mailProviderOptions(clients: OAuthClients) {
  * Mail app accounts hold no secret: they run here, through Apple Events.
  */
 export function mailConnector(opts: CatalogueOptions): Connector {
-  const accounts = new MailAccounts();
+  const accounts = opts.mailBoxes ?? new MailAccounts();
   const outbox = opts.mailOutbox ?? new Outbox();
   let saved = [...(opts.mailAccounts ?? [])];
   const secretName = (id: string) => `mail.${id}`;

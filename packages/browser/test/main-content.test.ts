@@ -32,6 +32,15 @@ describe("markdownOf", () => {
     );
   });
 
+  it("marks struck-out text, line by line", () => {
+    const del = (...kids: ContentNode[]): ContentNode => ({ t: "del", kids });
+    expect(markdownOf([{ t: "p", kids: [del(text("£499.00")), text(" £349.00")] }])).toBe("~~£499.00~~ £349.00");
+    expect(markdownOf([{ t: "p", kids: [del(text("£499.00"), { t: "br" }, text("a year")), text("£349.00")] }])).toBe("~~£499.00~~\n~~a year~~ £349.00");
+    expect(markdownOf([{ t: "p", kids: [del(text("  ")), text("£349.00")] }])).toBe("£349.00");
+    expect(markdownOf([{ t: "p", kids: [del({ t: "strong", kids: [text("£499")] })] }])).toBe("~~**£499**~~");
+    expect(markdownOf([del({ t: "p", kids: [text("Old")] }), { t: "p", kids: [text("New")] }])).toBe("~~Old~~\n\nNew");
+  });
+
   it("keeps a link's text but not an address that isn't http(s)", () => {
     expect(markdownOf([{ t: "p", kids: [{ t: "a", href: "javascript:void(0)", kids: [text("More")] }] }])).toBe("More");
   });

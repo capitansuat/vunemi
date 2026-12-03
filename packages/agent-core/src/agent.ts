@@ -1,5 +1,5 @@
 import { baseNameOf, tildeMatches } from "./path-names.js";
-import {copyQuotedSource,quotedSourceContext,type QuotedSource} from './quoted-source.js';
+import {copyQuotedSource,quotedSourceContext,quotedSourceKind,type QuotedSource} from './quoted-source.js';
 import {outcomeWorkflow,automaticOutcomeCompletions} from './outcome-progress.js';
 import {validOutcomeEvidence,requiresOutcomeEvidence,mutationRequestFingerprint,type OutcomeEvidence} from './outcome-evidence.js';
 import type {TaskPermissionStore,TaskPermissionEpoch,TaskPermissionDescriptor,TaskPermissionOfferView,TaskPermissionTicket} from "./task-permissions.js";
@@ -28,7 +28,7 @@ import { actionPermissionQuestion, bareQuestion, comparisonTable, listChoiceInpu
 import { calibrate, capImages, compact, keepNewestImage, DEFAULT_CHARS_PER_TOKEN, defuseTags, estimateTokens, FALLBACK_WINDOW, isContextOverflow, messageChars, toolOutputChars, trimMiddle } from "./context.js";
 import { planNote, proposePlan, worthPlanning } from "./plan.js";
 import { approveAllCover, LOCAL_WORK } from "./approve-all.js";
-import { GUARD_NOTE, suspectInstructions } from "./guard.js";
+import { GUARD_NOTE, refusalParts, suspectInstructions, unmarked } from "./guard.js";
 import { mentionParts, mentionSource, type RunMention } from "./mentions.js";
 import { maskSecrets } from "./secrets.js";
 import type { ChatMessage, ChatModel, ChatResult, ImageData, ToolCall, ToolSpec } from "./provider.js";
@@ -664,7 +664,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   for (const m of opts.mentions ?? []) if (m.text !== null) opts.onUntrustedOutput?.(m.text, mentionSource(m.kind));
   // So are the names and lines of earlier conversations and meetings: a meeting's are what was said in a room.
   if (opts.libraryIndex) opts.onUntrustedOutput?.(opts.libraryIndex, "library_index");
-  if(quotedSource)opts.onUntrustedOutput?.(quotedSource.text,"quoted_assistant");
+  if(quotedSource)opts.onUntrustedOutput?.(quotedSource.text,quotedSourceKind(quotedSource));
   const request = userRequest(opts.goal, attached.listed, attached.note + brought.list + undone + memory + notes + library + page, sentAt(new Date((opts.now ?? Date.now)())))
     + (!lightChat && tools.getAny("task_update") ? `\n\n[Vunemi task tracking] ${simpleFileMode ? SIMPLE_FILE_WORK : fileTaskMode ? FILE_TASK_WORK : TASK_WORK_NOTE}` : "")
     + (directFileWrite && !simpleFileMode ? "\n\n[Vunemi explicit file destination] Use files_write directly for the requested whole-file content; it creates missing parent folders and preserves overwritten content for undo. Do not read the destination or its parent folders merely to check existence before writing. Read source material first only when the requested content depends on it. If the user asked to inspect or edit existing content, read that content first. After a successful write, read the actual saved file with nonempty checks and record completed progress. Other file tools remain available through tools_open when needed. All normal permission and approval checks still apply." : "")
@@ -1651,8 +1651,9 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     const redact = redactText;
     const singlePressBlocked = backgroundMutation(call.name, toolGoal) && singleBackgroundPress(toolGoal)
       && trackedTasks.find(task => task.activeRunId === runId)?.operations.some(op => backgroundMutation(op.tool, toolGoal) && ['completed','unknown'].includes(op.status));
-    const rawPreview = !singlePressBlocked && !backgroundFallback(call.name, toolGoal) && tool?.preview && parsed.ok ? await safePreview(tool, parsed.value) : undefined;
-    const preview = rawPreview === undefined ? undefined : await redact(rawPreview);
+    const previewable = !singlePressBlocked && !backgroundFallback(call.name, toolGoal) && tool?.preview !== undefined && parsed.ok;
+    const rawPreview = previewable && !tool!.previewAfterCheck ? await safePreview(tool!, parsed.value) : undefined;
+    let preview = rawPreview === undefined ? undefined : await redact(rawPreview);
     const actionClass = tool && parsed.ok ? classOf(tool, parsed.value) : (tool?.actionClass ?? "read");
 
     const outcomeRequestHash=parsed.ok&&["calendar_create","calendar_update","mail_draft"].includes(call.name)?await mutationRequestFingerprint(call.name,parsed.value as Record<string,unknown>):undefined;
@@ -1762,7 +1763,16 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       if(signal.aborted)throw signal.reason ?? new Error("Stopped.");
       if(!registrationValid() || (!offer && tools.isSwitchedOff(tool.name)))
         return fail(call,"The connection changed while validating this action. Nothing was done; no card was shown.",false);
-      if (why) return fail(call, `${why} Nothing was done; no card was shown.`, false, !backgroundMutation(call.name, toolGoal));
+      if (why) return fail(call, `${quoted(tool, why)} Nothing was done; no card was shown.`, false, !backgroundMutation(call.name, toolGoal));
+    }
+    // Made from what the check found: only now is there something true to show.
+    // Without it there is nothing true to show: refused, never a card without one.
+    let approvedPreview: string | undefined;
+    if (previewable && tool.previewAfterCheck) {
+      const late = await safePreview(tool, parsed.value);
+      if (late === undefined || late.trim() === "") return fail(call, "The card for this action couldn't be made. Nothing was done; no card was shown.", false);
+      approvedPreview = late;
+      preview = await redact(late);
     }
 
     if (tool.name === "system_run" && (parsed.value as {command?:string}).command === "qlmanage" &&
@@ -1931,7 +1941,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       const raw = await redact(await tool.run(parsed.value as Record<string, unknown>, { signal, callId:call.id, recordOutcomeEvidence, recordDesktopEvidence, recordDesktopAppendIntent:()=>{if(tool.name!=='desktop_background_document')throw Error('Invalid document intent source.');emit({type:'desktop.append-intent',runId,callId:call.id,at:now()});}, desktopDocumentState:()=>{
         const operations=trackedTasks.find(t=>t.activeRunId===runId)?.operations??[];
         return {receipts:operations.filter(o=>o.status==='completed'&&o.desktopEvidence).map(o=>o.desktopEvidence!),uncertain:operations.some(o=>o.status==='unknown'&&(o.tool!=='desktop_background_document'||o.desktopAppendPending)&&!operations.some(r=>r.parentCallId===o.callId&&r.desktopEvidence?.kind==='verified-append'))};
-      }, assertToolActive:()=>{if(permissionTicket)opts.taskPermissions!.store.assert(permissionTicket);if(signal.aborted)throw signal.reason ?? new Error("Stopped.");if(!registrationValid() || (!offer && tools.isSwitchedOff(tool.name)))throw new Error("Tool connector changed; no further action sent.");}, userGoal: toolGoal, runId, updateTask, taskReceipts, handoff, offerUndo, attach, gallery, produced, openTools: opened }));
+      }, assertToolActive:()=>{if(permissionTicket)opts.taskPermissions!.store.assert(permissionTicket);if(signal.aborted)throw signal.reason ?? new Error("Stopped.");if(!registrationValid() || (!offer && tools.isSwitchedOff(tool.name)))throw new Error("Tool connector changed; no further action sent.");}, userGoal: toolGoal, runId, updateTask, taskReceipts, handoff, offerUndo, attach, gallery, produced, openTools: opened, ...(approvedPreview !== undefined && { approvedPreview }) }));
       if(permissionTicket){
         opts.taskPermissions!.store.assert(permissionTicket);
         if(!await tool.taskPermission!.revalidate(parsed.value as never,scoped!.descriptor,{runId,signal,userGoal:toolGoal,assertToolActive:()=>{opts.taskPermissions!.store.assert(permissionTicket!);if(signal.aborted||!registrationValid())throw new Error('Read no longer active.');}}))throw new Error('Read target changed; result discarded.');
@@ -2046,7 +2056,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
         calendarReadSucceeded = false;
         calendarReadError = message;
       }
-      const output = `Error: ${message}`;
+      const output = `Error: ${quoted(tool, message)}`;
       const deliveryUnknown=err instanceof Error&&'deliveryUnknown' in err&&err.deliveryUnknown===true;
       if (deliveryUnknown && opts.standingGrant) { opts.standingGrant.onUncertain?.(); stopForGrant(t("agent.grantUncertain", { tool: call.name })); }
       // What happened is unknown, so whatever comes next is the user's call again.
@@ -2223,6 +2233,30 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       if(scope && !alert) { grants.add(scope); freshResumeScopes.add(scope); }
     } : undefined);
     return null;
+  }
+
+  /**
+   * A refusal or error that may quote what the tool read: fenced, noted if it reads as instructions, and the conversation tainted.
+   * When the tool marked it as its own words (ownWords), only the parts it marked with pageQuote are fenced and taint;
+   * its guidance stays outside the fence, where the model takes it as Vunemi's.
+   */
+  function quoted(tool: ToolDef, text: string): string {
+    if (!tool.untrustedRefusals) return unmarked(text);
+    const fence = (raw: string) => shapeOutput(raw, { name: tool.name, untrustedOutput: true }, maxOut);
+    const parts = refusalParts(text);
+    if (!parts) {
+      const whole = unmarked(text);
+      opts.onUntrustedOutput?.(whole, tool.name);
+      return suspectInstructions(whole) ? `${fence(whole)}\n${GUARD_NOTE}\n` : `${fence(whole)}\n`;
+    }
+    const page = parts.filter((p) => p.page).map((p) => p.text).join("\n");
+    if (page) opts.onUntrustedOutput?.(page, tool.name);
+    // A fence stands on lines of its own.
+    const body = parts.reduce((out, p) => {
+      if (!p.page) return out + (out.endsWith("</untrusted_content>") && !p.text.startsWith("\n") ? "\n" : "") + p.text;
+      return out + (out === "" || out.endsWith("\n") ? "" : "\n") + fence(p.text);
+    }, "");
+    return page && suspectInstructions(page) ? `${body}\n${GUARD_NOTE}\n` : `${body}\n`;
   }
 
   function fail(call: ToolCall, output: string, ran = true, retryable = false): string {

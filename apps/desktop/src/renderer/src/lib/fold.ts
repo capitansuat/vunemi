@@ -240,6 +240,8 @@ function foldIntoRun(run: RunView, e: AgentEvent): RunView {
         ...(e.alwaysAsk === true && { alwaysAsk: true }),
         ...(e.approveAll && { approveAll: e.approveAll }),
         ...(e.switchedOff !== undefined && { switchedOff: e.switchedOff }),
+        // A card made after the tool's check comes only with the approval.
+        ...(e.preview !== undefined && { preview: e.preview }),
       }));
     case "approval.resolved":
       return updateCall(e.decision.kind === "approve_all" ? { ...run, approvedAll: true } : run, e.callId, (c) => ({ ...c, status: decisionStatus(e.decision) }));

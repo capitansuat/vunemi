@@ -176,6 +176,15 @@ describe("foldEvent", () => {
     expect(fold(events)[0]!.steps[0]!.calls[0]).toMatchObject({ status: "ok", output: "done", durationMs: 5 });
   });
 
+  it("shows the card a tool made after its check, which only the approval carries", () => {
+    const [run] = fold([
+      ...start,
+      { type: "tool.proposed", runId: "r", stepId: "s0", callId: "c", tool: "watch_create", args: {}, actionClass: "write-local" },
+      { type: "approval.required", runId: "r", stepId: "s0", callId: "c", tool: "watch_create", args: {}, actionClass: "write-local", reason: "", preview: "Watch: Lamp\nNow: £549.00" },
+    ]);
+    expect(run!.steps[0]!.calls[0]!.preview).toBe("Watch: Lamp\nNow: £549.00");
+  });
+
   it("keeps what a call read that was written to the assistant, for its row to show", () => {
     const [run] = fold([
       ...start,

@@ -31,12 +31,34 @@ import type { UpdateStatus } from "../../shared/ipc.js";
 import { UpdateAction } from "./components/UpdateAction.js";
 
 
+/** What navigator.getBattery() gives; not in every DOM typing. */
+interface BatteryLike extends EventTarget { level: number }
+
 export function App() {
   const { hasRuns, pendingStart, ingest, refreshProviders, setEmbedded, setQueue, setSessions, setArtefacts, setEngine, refreshEngine } = useStore(useShallow(s => ({ hasRuns: s.runs.length > 0, pendingStart: s.pendingStart, ingest: s.ingest, refreshProviders: s.refreshProviders, setEmbedded: s.setEmbedded, setQueue: s.setQueue, setSessions: s.setSessions, setArtefacts: s.setArtefacts, setEngine: s.setEngine, refreshEngine: s.refreshEngine, locale: s.locale })));
   const showPane = useStore((s) => s.paneOpen);
   const viewer = useStore((s) => s.viewer);
   const preview = useStore((s) => s.preview);
   const view = useStore((s) => s.view);
+
+  // A watch's notification opens its row; and the battery's level, which only this window can read, tells the
+  // watches whether a model may be started (not on battery below 20%).
+  useEffect(() => {
+    const offWatch = window.vunemi.onWatchOpen((id) => useStore.getState().openWatch(id));
+    let battery: BatteryLike | null = null;
+    const tell = () => window.vunemi.sendBattery(battery ? battery.level : null);
+    void (navigator as Navigator & { getBattery?: () => Promise<BatteryLike> }).getBattery?.()
+      .then((b) => {
+        battery = b;
+        b.addEventListener("levelchange", tell);
+        tell();
+      })
+      .catch(() => {});
+    return () => {
+      offWatch();
+      battery?.removeEventListener("levelchange", tell);
+    };
+  }, []);
 
   useEffect(() => {
     // Once the model is known, a meeting Vunemi quit during can be finished and summarised.

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModel } from "@vunemi/agent-core";
 import { setLocale } from "@vunemi/i18n";
-import { checkAgentModel, DEFAULT_MODEL_SETTINGS, modelConfig, probeProviders, validateModelSettings } from "../../src/main/providers.js";
+import { checkAgentModel, DEFAULT_MODEL_SETTINGS, modelConfig, modelLoaded, probeProviders, validateModelSettings } from "../../src/main/providers.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -99,5 +99,47 @@ describe("Vunemi's own engine as a source", () => {
     const found = await probeProviders(DEFAULT_MODEL_SETTINGS, ["vunemi:m"]);
     expect(found.find((p) => p.kind === "vunemi")).toEqual({ kind: "vunemi", baseUrl: "", reachable: true, models: ["vunemi:m"] });
     expect((await probeProviders(DEFAULT_MODEL_SETTINGS, [])).some((p) => p.kind === "vunemi")).toBe(false);
+  });
+});
+
+describe("whether a model is loaded, for what runs in the background", () => {
+  const engine = (ready: boolean, busy = false) => ({ endpoint: () => (ready ? { baseUrl: "http://127.0.0.1:5/v1", apiKey: "k" } : null), busy: () => busy });
+  const answer = (body: unknown, urls: string[] = []) => vi.stubGlobal("fetch", vi.fn(async (url: string) => { urls.push(url); return Response.json(body); }));
+
+  it("the built-in engine: only running that model, and not busy loading or testing", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("asked"); }));
+    expect(await modelLoaded("vunemi:m", DEFAULT_MODEL_SETTINGS, engine(true))).toBe(true);
+    expect(await modelLoaded("vunemi:m", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(false);
+    expect(await modelLoaded("vunemi:m", DEFAULT_MODEL_SETTINGS, engine(true, true))).toBe(false);
+  });
+
+  it("Ollama: among the models in memory; LM Studio: stated loaded; llama.cpp: listed", async () => {
+    const urls: string[] = [];
+    answer({ models: [{ name: "qwen3:8b", model: "qwen3:8b" }] }, urls);
+    expect(await modelLoaded("ollama:qwen3:8b", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(true);
+    expect(await modelLoaded("ollama:qwen3:32b", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(false);
+    answer({ data: [{ id: "a", state: "loaded" }, { id: "b", state: "not-loaded" }] }, urls);
+    expect(await modelLoaded("lmstudio:a", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(true);
+    expect(await modelLoaded("lmstudio:b", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(false);
+    answer({ data: [{ id: "c" }, { id: "d", status: { value: "unloaded" } }] }, urls);
+    expect(await modelLoaded("llamacpp:c", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(true);
+    expect(await modelLoaded("llamacpp:d", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(false);
+    expect(urls).toEqual(["http://127.0.0.1:11434/api/ps", "http://127.0.0.1:11434/api/ps", "http://127.0.0.1:1234/api/v0/models", "http://127.0.0.1:1234/api/v0/models", "http://127.0.0.1:8080/v1/models", "http://127.0.0.1:8080/v1/models"]);
+  });
+
+  it("anything unclear is not loaded: a server away, an odd answer, a model elsewhere", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
+    expect(await modelLoaded("ollama:qwen3:8b", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(false);
+    expect(await modelLoaded("openai:gpt", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(false);
+    answer("nope");
+    expect(await modelLoaded("lmstudio:a", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(false);
+    expect(await modelLoaded("not a spec", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(false);
+  });
+
+  it("a remote model needs no loading: available when its server answers at all (R53)", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => { urls.push(url); return new Response("", { status: 401 }); }));
+    expect(await modelLoaded("openai:gpt", DEFAULT_MODEL_SETTINGS, engine(false))).toBe(true);
+    expect(urls).toEqual(["https://api.openai.com/v1/models"]);
   });
 });

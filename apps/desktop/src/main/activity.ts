@@ -94,6 +94,8 @@ export class ActivityLog {
     preview: string;
     result?: string;
     runId?: string;
+    /** What the log lists it under, where it belongs to no run (a watch's report). */
+    goal?: string;
     undo?: { label: string; fn: () => Promise<void> };
   }): string {
     const id = `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -102,7 +104,7 @@ export class ActivityLog {
       id,
       at: Date.now(),
       runId,
-      goal: this.goals.get(runId) ?? "",
+      goal: opts.goal ?? this.goals.get(runId) ?? "",
       tool: opts.tool,
       actionClass: opts.actionClass,
       status: "ok",
@@ -143,6 +145,12 @@ export class ActivityLog {
         };
         this.open.set(event.callId, entry);
         this.add(entry);
+        return;
+      }
+      case "approval.required": {
+        // A card made after the tool's check comes only with the approval.
+        const entry = this.open.get(event.callId);
+        if (entry && event.preview !== undefined && entry.preview === undefined) this.update(entry, { preview: event.preview });
         return;
       }
       case "approval.resolved": {

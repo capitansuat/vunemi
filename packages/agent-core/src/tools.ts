@@ -83,6 +83,8 @@ export interface ToolContext {
    * change has been made, with everything needed to reverse it captured.
    */
   offerUndo(label: string, undo: () => Promise<void>): void;
+  /** For a tool that makes its card after its check (previewAfterCheck): the card made for this call, which the user approved. */
+  approvedPreview?: string;
   /**
    * Hands the UI something to show — a screenshot, say. The model never sees
    * it; this is for the person watching.
@@ -198,6 +200,12 @@ export interface ToolDef<Args = Record<string, unknown>> {
    */
   untrustedOutput?: boolean;
   /**
+   * Its check's refusal and its run's error may quote what it read (a page's
+   * variant names, a card made from a page): they are fenced as untrusted and
+   * taint the conversation, as untrusted output is.
+   */
+  untrustedRefusals?: true;
+  /**
    * Output is a record of the past (an earlier conversation, a meeting):
    * an answer that says "the launch was moved" after reading one repeats
    * the record, and is not taken for a claim that the assistant moved it.
@@ -246,6 +254,12 @@ export interface ToolDef<Args = Record<string, unknown>> {
    * on approval cards instead of raw arguments ("Click: button 'Add to cart'").
    */
   preview?(args: Args): Promise<string>;
+  /**
+   * The preview depends on what `check` found (a watch's card is made from the
+   * page that check read): it is made only after a passing check, and that is
+   * the card shown and approved. The proposal then carries none.
+   */
+  previewAfterCheck?: true;
   run(args: Args, ctx: ToolContext): Promise<string>;
 }
 

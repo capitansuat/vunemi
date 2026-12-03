@@ -42,6 +42,15 @@ describe("ActivityLog", () => {
     });
   });
 
+  it("takes a card made after the tool's check, which only the approval carries", async () => {
+    const log = new ActivityLog(dir);
+    log.record({ type: "run.started", runId: "r", goal: "tell me when it is cheaper", model: "m", at: 1 });
+    log.record({ type: "tool.proposed", runId: "r", stepId: "s", callId: "c1", tool: "watch_create", args: {}, actionClass: "write-local" });
+    log.record({ type: "approval.required", runId: "r", stepId: "s", callId: "c1", tool: "watch_create", args: {}, actionClass: "write-local", reason: "", preview: "Watch: Lamp" });
+    log.record(finished("c1"));
+    expect((await log.list())[0]).toMatchObject({ id: "c1", preview: "Watch: Lamp", status: "ok" });
+  });
+
   it("marks refusals and failures, and keeps the newest first", async () => {
     const log = new ActivityLog(dir);
     for (const e of call("c1")) log.record(e);
@@ -113,5 +122,15 @@ describe("ActivityLog", () => {
     expect(await log.list()).toEqual([]);
     expect(await new ActivityLog(dir).list()).toEqual([]);
     await expect(log.undo("c1")).rejects.toThrow();
+  });
+
+  it("a note of its own run and goal stays apart from the task that is running", async () => {
+    const log = new ActivityLog(dir);
+    for (const e of call("c1")) log.record(e);
+    log.note({ tool: "watch", actionClass: "read", preview: "The price fell.", runId: "watch-w1", goal: "Watch: Lamp" });
+    const [note] = await log.list();
+    expect(note).toMatchObject({ tool: "watch", runId: "watch-w1", goal: "Watch: Lamp", status: "ok", preview: "The price fell." });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(readFileSync(join(dir, "activity.jsonl"), "utf8")).toContain('"tool":"watch"');
   });
 });

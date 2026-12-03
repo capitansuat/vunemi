@@ -380,7 +380,7 @@ export function scheduledGoal(item: Pick<Automation, "title" | "task" | "created
  * task … Do it now: summarise my calendar", Gemma 4 E2B scheduled it again
  * instead of summarising.
  */
-const IN_SCHEDULED_RUN = new RegExp(`^${SCHEDULED_RUN}`);
+export const IN_SCHEDULED_RUN = new RegExp(`^${SCHEDULED_RUN}`);
 
 /**
  * What setting a task up from chat needs once the automation library is on:

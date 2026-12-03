@@ -13,7 +13,7 @@ const SUMMARIES: Record<string, string> = {
   desktop: "the Mac screen: which apps are open, read or click a window, screenshots",
   apps: "Installed apps/open-window control: Notes, Finder, Office",
   shortcuts: "the user's own Shortcuts",
-  automations: "tasks that run later or repeatedly on a schedule",
+  automations: "tasks that run later or repeatedly on a schedule; watches that tell the user when a price, page or mailbox changes",
   history: "the user's earlier conversations with you and their recorded meetings",
   calendar: "the user's calendar events",
   reminders: "the user's reminders",
@@ -25,12 +25,13 @@ const SUMMARIES: Record<string, string> = {
 /**
  * Tools listed in every conversation, whichever areas its first request
  * needed. A schedule is asked for in passing ("every morning, summarise…"),
- * so the one tool that sets it up is always there. So are the two that read
+ * and so is a watch ("tell me when it's back in stock"), so the tools that
+ * set them up are always there. So are the two that read
  * earlier conversations and meetings: a request is given lines that name
  * them at any point of a conversation, to be opened in one call.
  */
 const ALWAYS_SHOWN: Record<string, string[]> = {
-  automations: ["automation_create"],
+  automations: ["automation_create", "watch_create"],
   history: ["library_search", "library_open"],
 };
 

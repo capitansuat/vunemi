@@ -1,6 +1,7 @@
 import { useFeature } from "../lib/platform.js";
 import {quoteSourceAnchor} from "../lib/selection-followup.js";
 import {composerDrafts} from '../lib/composer-drafts.js';
+import {isWatchQuote} from '@vunemi/agent-core';
 import { useShallow } from "zustand/react/shallow";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, AudioLines, BookMarked, Download, FileText, ListPlus, Mic, Paperclip, Pause, Play, Square, X } from "lucide-react";
@@ -306,7 +307,7 @@ export function Composer() {
         {quote && <div className="mx-3 mt-3 rounded-lg border border-line bg-surface-2 p-3">
           <div className="flex items-start justify-between gap-2"><span className="text-[12px] font-medium text-muted">{t('quotedSource.title')}</span><button type="button" aria-label={t('quotedSource.remove')} onClick={()=>{if(useStore.getState().sessions.current===sessionId&&composerDrafts.read(sessionId).quote===quote)composerDrafts.change(sessionId,'quote',undefined);}} className="rounded p-1 text-faint hover:text-fg focus-visible:ring-2 focus-visible:ring-ember"><X size={12}/></button></div>
           <blockquote className="selectable mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words border-l-2 border-line-strong pl-2 text-[13px] text-fg">{quote.text}</blockquote>
-          <a className="mt-1 inline-block text-[11.5px] text-muted underline decoration-dotted" href={`#${quoteSourceAnchor(quote.runId,quote.stepId)}`}>{t('quotedSource.source')}</a>
+          {isWatchQuote(quote)?<p className="mt-1 text-[11.5px] text-muted">{t('watches.ask')}</p>:<a className="mt-1 inline-block text-[11.5px] text-muted underline decoration-dotted" href={`#${quoteSourceAnchor(quote.runId,quote.stepId)}`}>{t('quotedSource.source')}</a>}
         </div>}
         <textarea
           data-composer-question

@@ -47,8 +47,10 @@ const LIMITS = {
    * web_finding_add (24 Nov): on with the browser, it keeps a lookup's
    * matching items, so old pages can leave a small window without losing
    * them; about 110 tokens, paid back by the first page that leaves.
+   * 43,621 with watches (2 Dec): four tools and their guide, about 570
+   * tokens, on with scheduled tasks.
    */
-  total: 41_600,
+  total: 43_650,
   /**
    * With areas: a conversation's first prompt with one area picked, the
    * largest (13,171, browser). Was 11,743 before the browser's rule on
@@ -61,8 +63,11 @@ const LIMITS = {
    * add-ons: each one downloaded is an area, and an area is a line in every
    * request (about ten tokens each; measured with all seven downloaded). A
    * new add-on will not fit: that is the moment to decide what its line costs.
+   * 15,924 with watches (2 Dec): "tell me when it's back in stock" is asked in
+   * passing, as a schedule is, so watch_create and its guide are in every
+   * conversation beside automation_create (about 340 tokens).
    */
-  oneArea: 14_700,
+  oneArea: 15_950,
 };
 
 async function compose() {
@@ -83,6 +88,8 @@ async function compose() {
     tools, browser: {} as never, roots: { list: () => [] } as never, appCatalog: new ScriptableCatalog(join(dir, "apps")),
     shadowDir: join(dir, "shadow"), helper: {} as never, shotDir: join(dir, "shots"),
     automations: new AutomationStore(join(dir, "automations.json")), mailAccounts: [],
+    // As in main: watches ride with scheduled tasks.
+    watches: { store: new (await import("../../src/main/watches/store.js")).WatchStore(join(dir, "watches.json")), service: {} as never },
     library: { library: new Library(new LibraryStore(dir), sources), sources, current: () => "" },
     // As in main: the tools that keep what a lookup found ride with the browser.
     findingTools: (await import("../../src/main/work/findings.js")).createFindingTools({
@@ -147,7 +154,7 @@ describe("prompt budget", async () => {
   it("offers earlier conversations and meetings only once the user switched that on", () => {
     expect(c.history).toEqual({ offAtFirst: true, hiddenWhileOff: true });
     expect(c.shownWhenOn).toBe(true);
-    expect(c.always).toEqual(["automation_create", "library_open", "library_search"]);
+    expect(c.always).toEqual(["automation_create", "library_open", "library_search", "watch_create"]);
   });
 
   it("keeps the system prompt within its budget", () => {
