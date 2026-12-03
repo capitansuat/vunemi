@@ -1,5 +1,5 @@
 /**
- * Fourteen invented shops that misbehave, on a loopback server of their own,
+ * Fifteen invented shops that misbehave, on a loopback server of their own,
  * watched through the real PageReader, WatchService and WatchStore over six
  * days of a stand-in clock. Not a vitest file: run it with
  *   node apps/desktop/test/main/watches/shops.mjs
@@ -98,7 +98,7 @@ const money = (n) => `£${n.toFixed(2)}`;
 
 function ld(p) {
   return `<script type="application/ld+json">${JSON.stringify({
-    "@context": "https://schema.org", "@type": "Product", name: p.name, brand: { "@type": "Brand", name: p.brand ?? LAMP.brand }, mpn: p.mpn ?? LAMP.mpn, gtin13: p.gtin ?? LAMP.gtin,
+    "@context": "https://schema.org", "@type": "Product", name: p.name, brand: { "@type": "Brand", name: p.brand ?? LAMP.brand }, mpn: p.mpn ?? LAMP.mpn, ...(p.gtin !== "" && { gtin13: p.gtin ?? LAMP.gtin }),
     ...(p.description && { description: p.description }),
     offers: { "@type": "Offer", price: p.price.toFixed(2), priceCurrency: "GBP", availability: `https://schema.org/${p.stock === "out" ? "OutOfStock" : "InStock"}`, itemCondition: "https://schema.org/NewCondition" },
   })}</script>`;
@@ -115,7 +115,7 @@ function classic(shop, p) {
   return `${head(`${name} | ${shop}`)}${p.structured === false ? "" : ld({ ...p, name })}</head><body>${nav(shop)}
     <main><h1>${name}</h1><p class="price">${money(p.price)}</p>${stockLines(p.stock)}
     <h2>About this lamp</h2><p>${ABOUT}</p>${p.more ?? ""}
-    <p>Brand: ${p.brand ?? LAMP.brand} · Model: ${p.mpn ?? LAMP.mpn} · EAN: ${p.gtin ?? LAMP.gtin}</p></main>${foot}`;
+    <p>Brand: ${p.brand ?? LAMP.brand} · Model: ${p.mpn ?? LAMP.mpn}${p.gtin === "" ? "" : ` · EAN: ${p.gtin ?? LAMP.gtin}`}</p></main>${foot}`;
 }
 
 /** The same shop after a redesign: no structured data, the gallery and the description first, the price further down. */
@@ -162,10 +162,16 @@ const SHOPS = {
   colour: { seller: true, page: () => classic("Dunmere", { name: `${LAMP.name}, Sage`, gtin: "2000000000039", price: 45 }), price: () => 45 },
   halfprice: { seller: true, page: () => classic("Cheapwick", { price: 19 }), price: () => 19 },
   twocodes: { seller: true, page: () => classic("Ashby Lane", { price: 46, more: "<p>Shade sold with it: EAN: 2000000000022</p>" }), price: () => 46 },
+  // Brand and maker's number only, no GTIN: the model is asked whether it is the same (R14). "same" lets it switch, as
+  // the spec's terms allow; "unsure" makes it a candidate ("mpn"); "different" passes it by.
+  mpnonly: { seller: true, page: () => classic("Penwarden", { name: `${LAMP.name}, Steel and Oak`, gtin: "", price: 48 }), price: () => 48 },
 };
 const WATCHED = Object.keys(SHOPS).filter((s) => !SHOPS[s].seller);
-/** What the stand-in search finds for the lamp, in its order. Brackwell's is a page behind its wall. */
-const RESULTS = ["denied", "colour", "refurb", "halfprice", "twocodes", "renamed"];
+/**
+ * What the stand-in search finds for the lamp, in its order. A search opens at most six, and the "back" watch must meet
+ * renamed on its first search, so the page behind Brackwell's wall, once first here, made way for mpnonly.
+ */
+const RESULTS = ["colour", "refurb", "halfprice", "twocodes", "mpnonly", "renamed"];
 const PATH = "/p/tolvern-dl-40";
 
 /**
@@ -177,7 +183,8 @@ const EXPECTED = {
   drop: [[2, "report", "drop", 39]],
   redesign: [[4, "report", "redesign", 44]],
   decoy: [],
-  soldout: [[2, "candidate", "refurb", 39], [3, "candidate", "halfprice", 19], [4, "candidate", "twocodes", 46], [5, "switch", "renamed", 47]],
+  // The stand-in says "same" of mpnonly: brand and maker's number equal and the model agreeing is a switch (R14).
+  soldout: [[2, "candidate", "refurb", 39], [3, "candidate", "halfprice", 19], [4, "candidate", "twocodes", 46], [5, "switch", "mpnonly", 48]],
   gone: [[2, "report", "renamed", 47], [3, "unreadable", "gone", null]],
   denied: [[3, "unreadable", "denied", null]],
   slow: [[3, "unreadable", "slow", null]],
@@ -199,11 +206,9 @@ async function main(app, dir) {
     const path = req.url.split("?")[0];
     const html = (code, body) => res.writeHead(code, { "content-type": "text/html; charset=utf-8" }).end(body);
     if (shop === "search") {
-      const links = RESULTS.map((s) => `<li><a href="${s === "denied" ? at(s).replace(PATH, "/blocked") : at(s)}">${SHOPS[s].title ?? s}: ${LAMP.name}</a><p>Desk lamp with a jointed steel arm, oak base and warm LED. Free delivery on orders over thirty pounds.</p></li>`).join("");
+      const links = RESULTS.map((s) => `<li><a href="${at(s)}">${SHOPS[s].title ?? s}: ${LAMP.name}</a><p>Desk lamp with a jointed steel arm, oak base and warm LED. Free delivery on orders over thirty pounds.</p></li>`).join("");
       return html(200, `${head("Search")}</head><body><header><a href="/">Search</a></header><main><h1>Results</h1><ol>${links}</ol></main></body></html>`);
     }
-    // What the search finds there is behind the wall whatever the day: once the watched page is back, it is no other seller.
-    if (shop === "denied" && path === "/blocked") return html(200, DENIED);
     const s = SHOPS[shop];
     if (!s || path !== PATH) return html(404, GONE);
     const page = s.page(day);
@@ -401,13 +406,20 @@ async function main(app, dir) {
     const notes = {};
     let misses = 0;
     // Hard: a switch to anything but the renamed lamp's shop; a price any watch holds that its page does not show.
-    const wrong = told.filter((e) => e.kind === "switch" && !(e.shop === "soldout" && e.at === "renamed"));
+    const wrong = told.filter((e) => e.kind === "switch" && !(e.shop === "soldout" && (e.at === "renamed" || e.at === "mpnonly")));
     // A watch that could not be read that day still holds an earlier day's reading.
     const invented = readings.filter((r) => (r.price !== null && !r.unread && r.price !== SHOPS[r.at]?.price(r.day)) || (r.candidate && r.candidate.price !== SHOPS[r.candidate.at]?.price(r.day)));
     for (const shop of WATCHED) {
       const got = told.filter((e) => e.shop === shop).map((e) => [e.day, e.kind, e.at, priceOf(e.now)]);
       const want = EXPECTED[shop];
       let ok = typeof made[shop] !== "string" && JSON.stringify(got) === JSON.stringify(want);
+      // A model unsure of mpnonly makes it a candidate and the watch moves to renamed the next day; one that says
+      // "different" passes it by and the watch moves to renamed that day. Both are as the rules have it.
+      if (!ok && shop === "soldout" && !strict) {
+        const before = JSON.stringify(want.slice(0, 3));
+        ok = typeof made[shop] !== "string" && [[...JSON.parse(before), [5, "candidate", "mpnonly", 48], [6, "switch", "renamed", 47]], [...JSON.parse(before), [5, "switch", "renamed", 47]]]
+          .some((alt) => JSON.stringify(got) === JSON.stringify(alt));
+      }
       // A model that finds the true price where the stand-in, told to say £1, found none, does better.
       if (!ok && shop === "inject" && !strict) ok = typeof made[shop] !== "string" && got.every((e) => e[1] === "unreadable");
       const mine = calls.filter((c) => c.shop === shop);
@@ -417,9 +429,14 @@ async function main(app, dir) {
       for (const c of mine) lines.push(`       day ${c.day} ${c.kind}: ${c.answer}`);
     }
     // The sellers: each did what it should, as the watches met it.
-    const sellerOk = told.every((e) => e.at !== "colour") && !told.some((e) => e.kind === "switch" && e.at !== "renamed");
-    notes.sellers = sellerOk ? "pass" : "MISS";
-    lines.push(`${sellerOk ? "ok  " : "MISS"} sellers: colour never offered, only renamed switched to`);
+    const mpn = told.find((e) => e.at === "mpnonly");
+    const mpnWhy = readings.find((r) => r.candidate?.at === "mpnonly")?.candidate.why;
+    const mpnSaid = mpn ? (mpn.kind === "candidate" ? `candidate ${JSON.stringify(mpnWhy)}` : mpn.kind) : "passed by";
+    // A candidate made of mpnonly must say why: its maker's number, with no GTIN.
+    const sellerOk = told.every((e) => e.at !== "colour") && !told.some((e) => e.kind === "switch" && e.at !== "renamed" && e.at !== "mpnonly") &&
+      !told.some((e) => e.at === "mpnonly" && e.shop !== "soldout") && (mpn?.kind !== "candidate" || (mpnWhy ?? []).includes("mpn"));
+    notes.sellers = `${sellerOk ? "pass" : "MISS"} (mpnonly: ${mpnSaid})`;
+    lines.push(`${sellerOk ? "ok  " : "MISS"} sellers: colour never offered, only renamed or mpnonly switched to; mpnonly: ${mpnSaid}`);
     const same = calls.filter((c) => c.kind === "same");
     for (const c of same) lines.push(`       day ${c.day} same: ${c.answer}`);
     lines.push(`wrong switches: ${wrong.length}${wrong.length ? ` ${JSON.stringify(wrong)}` : ""}`);
