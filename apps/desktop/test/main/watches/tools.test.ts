@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { runAgent, ToolRegistry, type AgentEvent, type ChatModel, type ToolDef } from "@vunemi/agent-core";
+import { runAgent, ToolRegistry, unmarked, type AgentEvent, type ChatModel, type ToolDef } from "@vunemi/agent-core";
 import { setLocale } from "@vunemi/i18n";
 import type { MailAccount } from "@vunemi/mail";
 import { toolAreas } from "../../../src/main/areas.js";
@@ -71,7 +71,12 @@ function make(): ToolDef[] {
   });
   return createWatchTools({ store, service, now: () => now, blocked: (host) => host === "closed.example" || host.endsWith(".closed.example"), mailbox: (name) => (name === undefined || name === "box1" ? { id: "box1", label: "Work mail" } : null), gate: (url) => { gated.push(url); return gate; } });
 }
-const tool = (name: string): ToolDef => tools.find((x) => x.name === name)!;
+/** A tool as its tests call it directly: a refusal read as shown, without the marks that tell agent-core what to fence. */
+const tool = (name: string): ToolDef => {
+  const x = tools.find((y) => y.name === name)!;
+  const check = x.check;
+  return check ? { ...x, check: async (a, c) => { const why = await check(a as never, c); return why === null ? null : unmarked(why); } } : x;
+};
 /** One watch_create call through agent-core, as a conversation makes it; `approve` runs while the card waits. */
 async function propose(args: object, approve: () => void = () => {}): Promise<{ proposed?: string; card?: string; asked: boolean; ok?: boolean; output?: string; tainted: string[] }> {
   const tainted: string[] = [];
@@ -203,7 +208,8 @@ describe("watch_create", () => {
     for (const url of ["https://shop.example/go", URL_]) {
       const again = await propose({ ...lampArgs(), title: "Lamp again", url });
       expect(again.asked, url).toBe(false);
-      expect(again.output).toContain("There is already a watch for this, checked as often: “Desk lamp price”.");
+      // The other watch's title is quoted, fenced; the sentence around it is Vunemi's own.
+      expect(again.output).toContain('There is already a watch for this, checked as often: “\n<untrusted_content source="watch_create">\nDesk lamp price\n</untrusted_content>\n”.');
     }
     expect(store.list()).toHaveLength(1);
     reads = [];
@@ -247,13 +253,37 @@ describe("watch_create", () => {
     expect(r.output!.match(/<\/untrusted_content>/g)).toHaveLength(1);
     expect(r.output).toContain("x.example");
     expect(r.tainted.some((t) => t.includes("x.example"))).toBe(true);
+    // Only the list is fenced: Vunemi's own sentence comes before it, as trusted text.
+    const fence = r.output!.indexOf("<untrusted_content");
+    expect(r.output!.indexOf("This page has several options. Choose which one to watch:")).toBeGreaterThanOrEqual(0);
+    expect(r.output!.indexOf("This page has several options. Choose which one to watch:")).toBeLessThan(fence);
+    expect(r.output!.slice(fence)).toContain("Velvet Chair blue");
+    expect(r.output!.indexOf("Nothing was done; no card was shown.")).toBeGreaterThan(r.output!.indexOf("</untrusted_content>"));
+    expect(r.tainted.some((t) => t.includes("Choose which one"))).toBe(false);
+    expect(r.output).not.toMatch(/[\uE000-\uE002]/);
   });
 
   it("a page changed since the card: the new card, with the page's product name, reaches the model fenced and marks the conversation", async () => {
     const r = await propose(lampArgs(), () => { now += 11 * MIN; answer = stated(529, { ld: [JSON.stringify({ "@context": "https://schema.org", "@type": "Product", name: "Lumo Desk Lamp", gtin13: GTIN, offers: { "@type": "Offer", price: 529, priceCurrency: "GBP", availability: "https://schema.org/InStock" } })] }); });
     expect(r.ok).toBe(false);
-    expect(r.output).toMatch(/^Error: <untrusted_content source="watch_create">\nThe page changed since the card was shown/);
+    expect(r.output).toMatch(/^Error: The page changed since the card was shown\. Nothing was set up\. Now it reads:\n<untrusted_content source="watch_create">\n/);
     expect(r.tainted.some((t) => t.includes("Product: Lumo Desk Lamp"))).toBe(true);
+    // The card is inside the fence; what to do next is outside it, as Vunemi's own words.
+    const open = r.output!.indexOf("<untrusted_content"), close = r.output!.indexOf("</untrusted_content>");
+    expect(r.output!.slice(open, close)).toContain("Product: Lumo Desk Lamp");
+    expect(r.output!.indexOf("Call watch_create again so the user sees this card.")).toBeGreaterThan(close);
+    expect(r.tainted.some((t) => t.includes("Call watch_create again"))).toBe(false);
+    expect(r.output).not.toMatch(/[\uE000-\uE002]/);
+  });
+
+  it("advice with nothing from a page reaches the model unfenced and marks nothing", async () => {
+    gate = { kind: "ask", reason: "page_goto: reading" };
+    const r = await propose(lampArgs());
+    expect(r.asked).toBe(false);
+    expect(r.output).toContain("Reading web pages is set to ask first");
+    expect(r.output).not.toContain("untrusted_content");
+    expect(r.output).not.toMatch(/[\uE000-\uE002]/);
+    expect(r.tainted).toEqual([]);
   });
 
   it("asks the gate page_goto passes before reading: ask or deny reads nothing and says why", async () => {

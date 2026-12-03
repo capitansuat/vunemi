@@ -28,7 +28,7 @@ import { actionPermissionQuestion, bareQuestion, comparisonTable, listChoiceInpu
 import { calibrate, capImages, compact, keepNewestImage, DEFAULT_CHARS_PER_TOKEN, defuseTags, estimateTokens, FALLBACK_WINDOW, isContextOverflow, messageChars, toolOutputChars, trimMiddle } from "./context.js";
 import { planNote, proposePlan, worthPlanning } from "./plan.js";
 import { approveAllCover, LOCAL_WORK } from "./approve-all.js";
-import { GUARD_NOTE, suspectInstructions } from "./guard.js";
+import { GUARD_NOTE, refusalParts, suspectInstructions, unmarked } from "./guard.js";
 import { mentionParts, mentionSource, type RunMention } from "./mentions.js";
 import { maskSecrets } from "./secrets.js";
 import type { ChatMessage, ChatModel, ChatResult, ImageData, ToolCall, ToolSpec } from "./provider.js";
@@ -2235,12 +2235,28 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     return null;
   }
 
-  /** A refusal or error that may quote what the tool read: fenced, noted if it reads as instructions, and the conversation tainted. */
+  /**
+   * A refusal or error that may quote what the tool read: fenced, noted if it reads as instructions, and the conversation tainted.
+   * When the tool marked it as its own words (ownWords), only the parts it marked with pageQuote are fenced and taint;
+   * its guidance stays outside the fence, where the model takes it as Vunemi's.
+   */
   function quoted(tool: ToolDef, text: string): string {
-    if (!tool.untrustedRefusals) return text;
-    opts.onUntrustedOutput?.(text, tool.name);
-    const fenced = shapeOutput(text, { name: tool.name, untrustedOutput: true }, maxOut);
-    return suspectInstructions(text) ? `${fenced}\n${GUARD_NOTE}\n` : `${fenced}\n`;
+    if (!tool.untrustedRefusals) return unmarked(text);
+    const fence = (raw: string) => shapeOutput(raw, { name: tool.name, untrustedOutput: true }, maxOut);
+    const parts = refusalParts(text);
+    if (!parts) {
+      const whole = unmarked(text);
+      opts.onUntrustedOutput?.(whole, tool.name);
+      return suspectInstructions(whole) ? `${fence(whole)}\n${GUARD_NOTE}\n` : `${fence(whole)}\n`;
+    }
+    const page = parts.filter((p) => p.page).map((p) => p.text).join("\n");
+    if (page) opts.onUntrustedOutput?.(page, tool.name);
+    // A fence stands on lines of its own.
+    const body = parts.reduce((out, p) => {
+      if (!p.page) return out + (out.endsWith("</untrusted_content>") && !p.text.startsWith("\n") ? "\n" : "") + p.text;
+      return out + (out === "" || out.endsWith("\n") ? "" : "\n") + fence(p.text);
+    }, "");
+    return page && suspectInstructions(page) ? `${body}\n${GUARD_NOTE}\n` : `${body}\n`;
   }
 
   function fail(call: ToolCall, output: string, ran = true, retryable = false): string {

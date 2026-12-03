@@ -1,5 +1,6 @@
 // The first reading of a watch that is being set up. It has to work before the user is asked anything; what it found is on the card.
 
+import { pageQuote } from "@vunemi/agent-core";
 import { t } from "@vunemi/i18n";
 import { askPrice } from "./ask.js";
 import { hashOf, report, type WatchDeps } from "./check.js";
@@ -61,7 +62,7 @@ type PriceSpec = Extract<WatchSpec, { kind: "price" }>;
 
 async function firstPrice(d: WatchDeps, page: PageData, spec: PriceSpec, signal: AbortSignal): Promise<FirstReading> {
   const main = mainOffer(page, undefined, page.url);
-  if (main && "variants" in main) return refuse(t("watches.refuse.variants", { list: main.variants.slice(0, MAX_VARIANTS).map(variantLine).join("\n") }));
+  if (main && "variants" in main) return refuse(t("watches.refuse.variants", { list: pageQuote(main.variants.slice(0, MAX_VARIANTS).map(variantLine).join("\n")) }));
   const r = readPrice(page, { home: page.url });
   // The page states no price of its product. What else is in doubt is not for words on the page to settle.
   if ("doubt" in r) return r.doubt === "none" ? askedPrice(d, page, main, spec, signal) : refuse(t("watches.refuse.price"));

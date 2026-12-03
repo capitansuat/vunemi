@@ -5,7 +5,7 @@
  * card except the title, and the tools grant nothing beyond reading.
  */
 
-import type { ToolDef } from "@vunemi/agent-core";
+import { ownWords, pageQuote, type ToolDef } from "@vunemi/agent-core";
 import { checkNavigation } from "@vunemi/browser";
 import { t } from "@vunemi/i18n";
 import { describeSchedule, IN_SCHEDULED_RUN, validSchedule, type Schedule } from "../automations.js";
@@ -158,7 +158,7 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
   function refused(p: Proposal): string | null {
     if (d.store.list().length >= MAX_WATCHES) return t("watches.full", { max: MAX_WATCHES });
     const other = twin(p.spec, p.schedule);
-    return other ? t("watches.refuse.same", { title: shown(other.title, TITLE) }) : null;
+    return other ? t("watches.refuse.same", { title: pageQuote(shown(other.title, TITLE)) }) : null;
   }
 
   /** Why the page may not be read now, as page_goto would be told; null when it may. Nobody can be asked before the card, so "ask" is a no. */
@@ -177,7 +177,7 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
     if (!r.ok) return r.reason;
     // Its address may have led to one already watched.
     const other = twin({ ...p.spec, ...r.patch.spec } as WatchSpec, p.schedule);
-    return other ? t("watches.refuse.same", { title: shown(other.title, TITLE) }) : r;
+    return other ? t("watches.refuse.same", { title: pageQuote(shown(other.title, TITLE)) }) : r;
   }
 
   /** The reading a card will be made from: a fresh one kept, or one taken now. */
@@ -258,9 +258,10 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
       // The first reading is taken here: what can't be read is refused before the user is asked anything.
       check: async (a, context) => {
         let p: Proposal;
-        try { p = proposal(a); } catch (e) { return (e as Error).message; }
+        // Refusals are Vunemi's own words; what came from a page is marked in them, and only that is fenced.
+        try { p = proposal(a); } catch (e) { return ownWords((e as Error).message); }
         const r = await reading(p, context?.signal ?? new AbortController().signal);
-        return typeof r === "string" ? r : null;
+        return typeof r === "string" ? ownWords(r) : null;
       },
       // Made after the check (agent-core waits for it), only from the reading it kept: what was read, never what the model said.
       previewAfterCheck: true,
@@ -277,7 +278,7 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
       async run(a, ctx) {
         const p = proposal(a);
         const shownCard = ctx.approvedPreview;
-        if (!shownCard) throw new Error("No card was shown for this watch, so nothing was set up. Call watch_create again.");
+        if (!shownCard) throw new Error(ownWords("No card was shown for this watch, so nothing was set up. Call watch_create again."));
         const key = canonical(p);
         prune();
         const k = kept.get(key);
@@ -285,18 +286,18 @@ export function createWatchTools(d: WatchToolDeps): ToolDef[] {
         if (k && card(p, k.reading) === shownCard) r = k.reading;
         else {
           const again = await read(p, ctx.signal);
-          if (typeof again === "string") throw new Error(again);
+          if (typeof again === "string") throw new Error(ownWords(again));
           const newCard = card(p, again);
           if (newCard !== shownCard) {
             // Kept for the next card; this approval was for the old one.
             kept.set(key, { at: now(), reading: again });
-            throw new Error(`The page changed since the card was shown. Nothing was set up. Now it reads:\n${newCard}\nCall watch_create again so the user sees this card.`);
+            throw new Error(ownWords(`The page changed since the card was shown. Nothing was set up. Now it reads:\n${pageQuote(newCard)}\nCall watch_create again so the user sees this card.`));
           }
           r = again;
         }
         const other = twin({ ...p.spec, ...r.patch.spec } as WatchSpec, p.schedule);
-        const why = refused(p) ?? (other ? t("watches.refuse.same", { title: shown(other.title, TITLE) }) : null);
-        if (why !== null) throw new Error(why);
+        const why = refused(p) ?? (other ? t("watches.refuse.same", { title: pageQuote(shown(other.title, TITLE)) }) : null);
+        if (why !== null) throw new Error(ownWords(why));
         const w = d.store.add({ title: p.title, spec: p.spec, schedule: p.schedule, ...r.patch }, now());
         kept.delete(key);
         return `Watching "${w.title}" (${w.spec.kind}). Now: ${r.now}. Checked ${JSON.stringify(w.schedule)} while Vunemi is open; the user is told by a notification only when the condition is met, and finds it on the Automations page. It only reads. Setting it up was the whole request: don't check anything now, just tell the user.`;
