@@ -115,12 +115,14 @@ describe("other sellers", () => {
     expect(reads).toHaveLength(1); // not even opened
   });
 
-  it("switches on brand and manufacturer number when the model says it is the same", async () => {
+  it("brand and manufacturer number never switch by itself, even when the model says it is the same; different is nothing (R54)", async () => {
     const w = watch({ identity: { name: "Lumo Desk Lamp", brand: "Lumo", mpn: "LDL-200", currency: "GBP" } });
     found([A, sold(A, { gtin: "", brand: "Lumo", mpn: "LDL 200", name: "Lumo LDL-200 lamp, white" })]);
-    expect(await findSellers(w, deps())).toMatchObject({ switch: { url: A } });
+    expect(await findSellers(w, deps())).toMatchObject({ candidate: { url: A, why: ["mpn"] } });
     expect(asked).toHaveLength(1);
     expect(reads[0]).toBe("https://duckduckgo.com/?q=Lumo%20LDL-200");
+    says = { differs: "another colour", same: "different" };
+    expect(await findSellers(w, deps())).toEqual({ none: true });
   });
 
   it("brand and manufacturer number without a model, or with an unsure one, are asked of the user", async () => {

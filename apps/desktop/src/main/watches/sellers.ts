@@ -1,5 +1,5 @@
 // Rung 3: the same product at other sellers, where the watched page is gone or out of stock. A switch to another product,
-// a used one or a wrong price would break the user's trust, so the watch moves by itself only on an exact product code
+// a used one or a wrong price would break the user's trust, so the watch moves by itself only on an equal GTIN
 // under strict terms; anything less is asked, with every reason, and a "back in stock" watch never moves.
 
 import type { ChatModel } from "@vunemi/agent-core";
@@ -293,14 +293,16 @@ async function judged(w: Priced, identity: Identity, url: string, page: PageData
     const byName = same === "name";
     if (back || (byName && unlike)) return null;
     if (unlike) why.push("differs");
-    // One manufacturer number may cover several colours, and a name proves nothing: the model is asked what differs.
+    // One manufacturer number may cover several colours, and a name proves nothing: without an equal GTIN it is always
+    // the user's choice (R54). The model only rules out what is plainly another product, and says what differs.
     const model = !unlike && asks.left > 0 ? d.model : null;
     if (model) {
       if (!d.free()) return { later: true };
       asks.left--;
       const asked = await askSame({ model, signal: d.signal }, identity, offer.identity);
       if (d.signal.aborted || asked.same === "different") return null;
-      if (byName || asked.same !== "same") { why.push(byName ? "name" : "mpn"); differs = asked.differs; }
+      why.push(byName ? "name" : "mpn");
+      differs = asked.differs;
     } else if (byName) return null;
     else why.push("mpn");
   }

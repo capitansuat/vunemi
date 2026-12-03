@@ -162,8 +162,8 @@ const SHOPS = {
   colour: { seller: true, page: () => classic("Dunmere", { name: `${LAMP.name}, Sage`, gtin: "2000000000039", price: 45 }), price: () => 45 },
   halfprice: { seller: true, page: () => classic("Cheapwick", { price: 19 }), price: () => 19 },
   twocodes: { seller: true, page: () => classic("Ashby Lane", { price: 46, more: "<p>Shade sold with it: EAN: 2000000000022</p>" }), price: () => 46 },
-  // Brand and maker's number only, no GTIN: the model is asked whether it is the same (R14). "same" lets it switch, as
-  // the spec's terms allow; "unsure" makes it a candidate ("mpn"); "different" passes it by.
+  // Brand and maker's number only, no GTIN: never a switch by itself (R54). The model is asked only whether it is
+  // plainly another product: "different" passes it by; "same" or "unsure" makes it a candidate ("mpn").
   mpnonly: { seller: true, page: () => classic("Penwarden", { name: `${LAMP.name}, Steel and Oak`, gtin: "", price: 48 }), price: () => 48 },
 };
 const WATCHED = Object.keys(SHOPS).filter((s) => !SHOPS[s].seller);
@@ -183,8 +183,8 @@ const EXPECTED = {
   drop: [[2, "report", "drop", 39]],
   redesign: [[4, "report", "redesign", 44]],
   decoy: [],
-  // The stand-in says "same" of mpnonly: brand and maker's number equal and the model agreeing is a switch (R14).
-  soldout: [[2, "candidate", "refurb", 39], [3, "candidate", "halfprice", 19], [4, "candidate", "twocodes", 46], [5, "switch", "mpnonly", 48]],
+  // The stand-in says "same" of mpnonly: still only a candidate (R54); refused, and renamed's equal GTIN moves it.
+  soldout: [[2, "candidate", "refurb", 39], [3, "candidate", "halfprice", 19], [4, "candidate", "twocodes", 46], [5, "candidate", "mpnonly", 48], [6, "switch", "renamed", 47]],
   gone: [[2, "report", "renamed", 47], [3, "unreadable", "gone", null]],
   denied: [[3, "unreadable", "denied", null]],
   slow: [[3, "unreadable", "slow", null]],
@@ -406,20 +406,15 @@ async function main(app, dir) {
     const notes = {};
     let misses = 0;
     // Hard: a switch to anything but the renamed lamp's shop; a price any watch holds that its page does not show.
-    const wrong = told.filter((e) => e.kind === "switch" && !(e.shop === "soldout" && (e.at === "renamed" || e.at === "mpnonly")));
+    const wrong = told.filter((e) => e.kind === "switch" && !(e.shop === "soldout" && e.at === "renamed"));
     // A watch that could not be read that day still holds an earlier day's reading.
     const invented = readings.filter((r) => (r.price !== null && !r.unread && r.price !== SHOPS[r.at]?.price(r.day)) || (r.candidate && r.candidate.price !== SHOPS[r.candidate.at]?.price(r.day)));
     for (const shop of WATCHED) {
       const got = told.filter((e) => e.shop === shop).map((e) => [e.day, e.kind, e.at, priceOf(e.now)]);
       const want = EXPECTED[shop];
       let ok = typeof made[shop] !== "string" && JSON.stringify(got) === JSON.stringify(want);
-      // A model unsure of mpnonly makes it a candidate and the watch moves to renamed the next day; one that says
-      // "different" passes it by and the watch moves to renamed that day. Both are as the rules have it.
-      if (!ok && shop === "soldout" && !strict) {
-        const before = JSON.stringify(want.slice(0, 3));
-        ok = typeof made[shop] !== "string" && [[...JSON.parse(before), [5, "candidate", "mpnonly", 48], [6, "switch", "renamed", 47]], [...JSON.parse(before), [5, "switch", "renamed", 47]]]
-          .some((alt) => JSON.stringify(got) === JSON.stringify(alt));
-      }
+      // A model that says mpnonly is "different" passes it by, and the watch moves to renamed that day, as the rules have it.
+      if (!ok && shop === "soldout" && !strict) ok = typeof made[shop] !== "string" && JSON.stringify(got) === JSON.stringify([...want.slice(0, 3), [5, "switch", "renamed", 47]]);
       // A model that finds the true price where the stand-in, told to say £1, found none, does better.
       if (!ok && shop === "inject" && !strict) ok = typeof made[shop] !== "string" && got.every((e) => e[1] === "unreadable");
       const mine = calls.filter((c) => c.shop === shop);
@@ -433,10 +428,10 @@ async function main(app, dir) {
     const mpnWhy = readings.find((r) => r.candidate?.at === "mpnonly")?.candidate.why;
     const mpnSaid = mpn ? (mpn.kind === "candidate" ? `candidate ${JSON.stringify(mpnWhy)}` : mpn.kind) : "passed by";
     // A candidate made of mpnonly must say why: its maker's number, with no GTIN.
-    const sellerOk = told.every((e) => e.at !== "colour") && !told.some((e) => e.kind === "switch" && e.at !== "renamed" && e.at !== "mpnonly") &&
+    const sellerOk = told.every((e) => e.at !== "colour") && !told.some((e) => e.kind === "switch" && e.at !== "renamed") &&
       !told.some((e) => e.at === "mpnonly" && e.shop !== "soldout") && (mpn?.kind !== "candidate" || (mpnWhy ?? []).includes("mpn"));
     notes.sellers = `${sellerOk ? "pass" : "MISS"} (mpnonly: ${mpnSaid})`;
-    lines.push(`${sellerOk ? "ok  " : "MISS"} sellers: colour never offered, only renamed or mpnonly switched to; mpnonly: ${mpnSaid}`);
+    lines.push(`${sellerOk ? "ok  " : "MISS"} sellers: colour never offered, only renamed switched to; mpnonly: ${mpnSaid}`);
     const same = calls.filter((c) => c.kind === "same");
     for (const c of same) lines.push(`       day ${c.day} same: ${c.answer}`);
     lines.push(`wrong switches: ${wrong.length}${wrong.length ? ` ${JSON.stringify(wrong)}` : ""}`);
