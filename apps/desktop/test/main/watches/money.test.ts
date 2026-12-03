@@ -108,7 +108,7 @@ describe("parsePrice", () => {
     expect(parsePrice("99 TL'den başlayan")).toBe("doubt");
     expect(parsePrice("100元起")).toBe("doubt");
     expect(parsePrice("£0.00")).toBe("doubt");
-    expect(parsePrice("Sony WH-1000XM5 £299")).toBe("doubt");
+    expect(parsePrice("Velto HX-1000Q5 £299")).toBe("doubt");
     expect(parsePrice("max 5 £299")).toBe("doubt");
   });
 
@@ -153,7 +153,7 @@ const GBP = { currency: "GBP" };
 
 describe("parsePrice: a cell, not a sentence", () => {
   it("never merges a number before the price into a thousands group", () => {
-    doubts("Sony XM5 299 TL", "iPhone 15 799 €", "Only 3 299 TL", "Size 4 299 TL", "Pack of 2 299 €", "Sony XM5 299 GBP", "Fiyat 1 299 TL");
+    doubts("Velto Q5 299 TL", "Orbi 15 799 €", "Only 3 299 TL", "Size 4 299 TL", "Pack of 2 299 €", "Velto Q5 299 GBP", "Fiyat 1 299 TL");
     expect(parsePrice("15 799 €")).toEqual(ok(15799, "EUR"));
     expect(parsePrice("Price: 1 299 €")).toEqual(ok(1299, "EUR"));
   });
@@ -255,8 +255,8 @@ describe("findPrices", () => {
 
   it("calls a risky span doubt, never a number", () => {
     const prices = (s: string, o?: Parameters<typeof findPrices>[1]) => findPrices(s, o).map((x) => x.price);
-    expect(prices("Sony XM5 299 GBP")).toEqual(["doubt"]);
-    expect(prices("iPhone 15 799 €")).toEqual(["doubt"]);
+    expect(prices("Velto Q5 299 GBP")).toEqual(["doubt"]);
+    expect(prices("Orbi 15 799 €")).toEqual(["doubt"]);
     expect(prices("£299¹ today")).toEqual(["doubt"]);
     expect(prices("£299 TL")).toEqual(["doubt"]);
     expect(prices("£299 GBP")).toEqual([ok(299, "GBP")]);

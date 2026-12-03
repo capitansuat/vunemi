@@ -883,7 +883,7 @@ describe("names", () => {
     expect(same("IŞIK Lambası – Kırmızı", "ışık lambasi kirmizi")).toBe(true);
     expect(same("İstanbul Çanta", "istanbul canta")).toBe(true);
     expect(same("Lumo® Lamp", "LUMO LAMP")).toBe(true);
-    for (const [a, b] of [["Lamp", "Lamp 2"], ["Bottle 1.5 L", "Bottle 15 L"], ["Phone S24+", "Phone S24"], ["Pack 1 2m", "Pack 12m"], ["!!", "??"], ["バス", "ハス"], ["Watch ♂", "Watch ♀"], ["Card ★", "Card"]] as const) expect(same(a, b), a).toBe(false);
+    for (const [a, b] of [["Lamp", "Lamp 2"], ["Bottle 1.5 L", "Bottle 15 L"], ["Phone Q24+", "Phone Q24"], ["Pack 1 2m", "Pack 12m"], ["!!", "??"], ["バス", "ハス"], ["Watch ♂", "Watch ♀"], ["Card ★", "Card"]] as const) expect(same(a, b), a).toBe(false);
     for (const mark of ["|", "`", "´", "^", "~", "="]) expect(same(`Lamp ${mark} Red`, "Lamp Red"), mark).toBe(true);
   });
 });

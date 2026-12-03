@@ -198,7 +198,7 @@ export function priceAt(page: PageData, place: string | undefined, id: Identity,
 // ---- Whether words are of the product ----
 
 export const wordList = (s: string) => s.replace(/[™®©℠]/g, " ").split(/[^\p{L}\p{M}\p{N}\p{S}#%.,/]+/u).map(foldName).filter((w) => w !== "");
-/** Folded words run together, with the places where a word begins or ends: "WH-1000" is "WH 1000", and not part of "WH-10000". */
+/** Folded words run together, with the places where a word begins or ends: "HX-1000" is "HX 1000", and not part of "HX-10000". */
 interface Words { text: string; edges: Set<number> }
 function words(s: string): Words {
   const edges = new Set([0]);

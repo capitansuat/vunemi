@@ -271,7 +271,7 @@ describe("a price that is not the product's, or not what it costs now", () => {
 
   refuse([
     // Another price after a buy button.
-    ["Mini\n£99.00\nAdd to basket\nStandard\n£349.00\nAdd to basket", "£99.00", 99], ["Kindle Edition\n£7.99\nBuy now\nPaperback\n£12.99\nBuy now", "£7.99", 7.99], ["Kindle Edition\n£7.99\nBuy now\nPaperback\n£12.99\nMore", "£7.99", 7.99],
+    ["Mini\n£99.00\nAdd to basket\nStandard\n£349.00\nAdd to basket", "£99.00", 99], ["Digital Edition\n£7.99\nBuy now\nPaperback\n£12.99\nBuy now", "£7.99", 7.99], ["Digital Edition\n£7.99\nBuy now\nPaperback\n£12.99\nMore", "£7.99", 7.99],
     ["Basic\n£9\nBuy now\nPro\n£29\nBuy now", "£9", 9], ["Sold by Marlo\n£299\nAdd to basket\nSold by Lumo\n£349", "£299", 299], ["Subtotal\n£15.00\nAdd to basket\n£349.00", "£15.00", 15], ["£99.00\nAdd to basket\nStandard\n£349.00\nAdd to basket", "£99.00", 99],
     // What the line below or above says.
     ...["over 12 months", "pendant 12 mois", "für 24 Monate", "por 12 meses", "per 12 mesi", "24 Monate", "12 months", "12 ay", "24か月"].map((l): [string, string, number] => [`£29.00\n${l}`, "£29.00", 29]),
@@ -281,7 +281,7 @@ describe("a price that is not the product's, or not what it costs now", () => {
   // After round 2: "# Lumo Desk Lamp" above each.
   refuse([
     ...["Black Friday deal\n£349.00", "Black Friday £349.00", "Your price: £349.00", "Club price £349.00", "£349.00 with code SAVE", "4.5 (12 reviews)\n£349.00", "£349.00 free delivery", "£349.00 delivery included"].map((rest): [string, string, number] => [`# Lumo Desk Lamp\n£499.00\n${rest}\nAdd to basket`, "£499.00", 499]),
-    ["# Lumo Desk Lamp\nMini\n£99.00\nStandard\n£349.00", "£99.00", 99], ["# Lumo Desk Lamp\n128 GB\n£699.00\n256 GB\n£799.00", "£699.00", 699], ["# Lumo Desk Lamp\nKindle Edition\n£7.99\nPaperback\n£12.99\nHardcover\n£18.99", "£7.99", 7.99],
+    ["# Lumo Desk Lamp\nMini\n£99.00\nStandard\n£349.00", "£99.00", 99], ["# Lumo Desk Lamp\n128 GB\n£699.00\n256 GB\n£799.00", "£699.00", 699], ["# Lumo Desk Lamp\nDigital Edition\n£7.99\nPaperback\n£12.99\nHardcover\n£18.99", "£7.99", 7.99],
     ["# Lumo Desk Lamp\n- 40 cm\n- £99.00\n- 60 cm\n- £349.00", "£99.00", 99], ["# Lumo Desk Lamp\n£290.83\nex VAT\n£349.00\ninc VAT", "£290.83", 290.83], ["# Lumo Desk Lamp\n290,83 €\nnetto\n349,00 €\nbrutto", "290,83 €", 290.83, "EUR"],
     ...["Condition: Used", "Pre-owned", "Pre-Owned · Elmford", "Current bid", "Starting bid", "Cashback", "Minimum order", "Get up to", "US shipping", "Next day delivery", "Gift wrap available", "Pay monthly from just", "Zustand: Gebraucht", "Mindestbestellwert", "Aktuelles Gebot", "Occasion", "Enchère actuelle", "Segunda mano", "Puja actual", "Usato garantito", "Offerta minima d'asta", "Seminovo", "Lance atual", "İkinci el ürün", "Minimum sipariş", "Б/у товар", "中古品", "중고 상품", "二手商品"].map((l): [string, string, number] => [`# Lumo Desk Lamp\n${l}\n£20.00`, "£20.00", 20]),
     ["# Lumo Desk Lamp\nStarting bid\n£20.00\nBuy it now\n£349.00", "£20.00", 20], ["# Lumo Desk Lamp\n£\n349\nNext day delivery\n£4.95", "£4.95", 4.95],

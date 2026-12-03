@@ -417,7 +417,7 @@ describe("the saved place", () => {
   });
 
   it("what only looks like a count may not", () => {
-    for (const [a, b] of [["Pack of 10 notes", "Pack of 20 notes"], ["Pack (2)", "Pack (4)"], ["Pack (2) with 9 reviews", "Pack (4) with 9 reviews"], ["Size 4/5", "Size 3/5"], ["Size 4/5, see 9 reviews", "Size 3/5, see 9 reviews"], ["4/5 3/5", "4/5 2/5"], ["Galaxy Note 4", "Galaxy Note 5"], ["Size 8/10", "Size 4/10"], ["Rating 40 cm", "Rating 60 cm"], ["Rated 4 kg", "Rated 6 kg"]] as const) {
+    for (const [a, b] of [["Pack of 10 notes", "Pack of 20 notes"], ["Pack (2)", "Pack (4)"], ["Pack (2) with 9 reviews", "Pack (4) with 9 reviews"], ["Size 4/5", "Size 3/5"], ["Size 4/5, see 9 reviews", "Size 3/5, see 9 reviews"], ["4/5 3/5", "4/5 2/5"], ["Nimbus Note 4", "Nimbus Note 5"], ["Size 8/10", "Size 4/10"], ["Rating 40 cm", "Rating 60 cm"], ["Rated 4 kg", "Rated 6 kg"]] as const) {
       expect(read(`# Desk Lamp\n${b}\n£529\nBuy`, saved(`# Desk Lamp\n${a}\n£549\nBuy`)), a).toEqual(none);
     }
     expect(read("# Desk Lamp £529 (40)\nBuy", saved("# Desk Lamp £549 (20)\nBuy"))).toEqual(none); // on the name's own line

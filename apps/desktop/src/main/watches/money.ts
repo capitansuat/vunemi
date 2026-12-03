@@ -205,7 +205,7 @@ function pickCurrency(stated: string[][], known: string | undefined): string | u
 const knownCurrency = (opts: PriceOptions) => opts.currency?.trim().toUpperCase();
 
 // A thousands group made with a space or apostrophe must start the text, follow a mark or punctuation: after a word
-// or a digit ("XM5 299", "Pack of 2 299") its first digits belong to something else.
+// or a digit ("Q5 299", "Pack of 2 299") its first digits belong to something else.
 const groupAfterWord = (token: string, before: string) => /[ '’]/.test(token) && isWordChar(before.trimEnd().slice(-1) || undefined);
 
 export function parsePrice(text: string, opts: PriceOptions = {}): Price | "doubt" | null {
@@ -247,7 +247,7 @@ export type PriceSpan = { start: number; end: number; price: Price | "doubt" };
 /**
  * The price-shaped spans of running text: a number touching a currency mark, or a space away ("£349", "4,99 €", "R$ 1.299,00"), in order.
  * A number without a mark is not listed. A span that is not plainly one amount is "doubt": ambiguous separators or sign,
- * a group after a word ("XM5 299 GBP"), a raised digit, a range, a "+", "/", "~" or "x 12" beside it, a minus before it.
+ * a group after a word ("Q5 299 GBP"), a raised digit, a range, a "+", "/", "~" or "x 12" beside it, a minus before it.
  * Only the first 20,000 characters are read.
  */
 export function findPrices(text: string, opts: PriceOptions = {}): PriceSpan[] {

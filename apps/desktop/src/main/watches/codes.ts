@@ -16,7 +16,7 @@ export const isPlaceholder = (s: string) => PLACEHOLDERS.has(s.toLowerCase().rep
 
 const lower = (s: string) => s.toLowerCase().replace(/ı/g, "i").normalize("NFKD").replace(/(?<=\p{Script=Latin}[̀-ͯ]{0,4})[̀-ͯ]/gu, "").normalize("NFC");
 
-// Case, accents, Turkish i/ı, spaces and punctuation aside. What tells two products apart stays: "S24+" is not "S24",
+// Case, accents, Turkish i/ı, spaces and punctuation aside. What tells two products apart stays: "Q24+" is not "Q24",
 // "Watch ♂" is not "Watch ♀", and "1.5 L" is not "15 L".
 export function foldName(name: unknown): string {
   if (typeof name !== "string" || name.length > MAX_NAME) return "";
