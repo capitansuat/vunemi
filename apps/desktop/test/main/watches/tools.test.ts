@@ -293,7 +293,7 @@ describe("watch_create", () => {
 
     reads = [];
     gate = { kind: "ask", reason: "page_goto: reading" };
-    expect(await tool("watch_create").check!({ ...lampArgs(), title: "Other" })).toBe("Reading web pages is set to ask first, and a watch has to read its page before you see its card, so the page wasn't read. To set up a watch, allow reading web pages in Vunemi's settings.");
+    expect(await tool("watch_create").check!({ ...lampArgs(), title: "Other" })).toBe("Reading web pages is set to ask first, and a watch has to read its page before you see its card, so the page wasn't read. To set up a watch, open the page in the Browser once and allow it for this conversation, or allow reading web pages in Vunemi's settings.");
     expect(reads).toEqual([]);
 
     gate = { kind: "deny", reason: "Read actions are disabled in this app." };
