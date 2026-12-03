@@ -4,6 +4,7 @@ import { setLocale } from "@vunemi/i18n";
 import type { PageData } from "../../../src/main/watches/product.js";
 import type { ReadResult } from "../../../src/main/watches/reader.js";
 import { acceptCandidate, applySwitch, candidateEvent, findSellers, lookAtSource, refuseCandidate, resultsOf, sellerOf, undoSwitch, type SellerDeps } from "../../../src/main/watches/sellers.js";
+import { findPrices } from "../../../src/main/watches/money.js";
 import type { PriceCondition, Watch } from "../../../src/main/watches/types.js";
 
 const DAY = 24 * 3_600_000;
@@ -246,6 +247,36 @@ describe("other sellers", () => {
       found([A, sold(A, { whole })]);
       expect([whole, await findSellers(watch(), deps())]).toEqual([whole, expect.objectContaining({ switch: expect.anything() })]);
     }
+  });
+
+  it("used in a stated condition is used, in the name or the product's text; used in a place or for a use is not", async () => {
+    for (const [whole, name] of [
+      ["", "Lumo Desk Lamp, used in good condition"], ["", "Lumo Desk Lamp used in very good condition"], ["", "Lumo Desk Lamp - Used in Excellent Shape"],
+      ["", "Lumo Desk Lamp usato in buone condizioni"], ["", "Lumo Desk Lamp usado en buen estado"], ["Lumo Desk Lamp\nUsed in working order\n£520.00", "Lumo Desk Lamp"],
+    ]) {
+      found([A, sold(A, { whole, name })]);
+      expect([name, whole, await findSellers(watch(), deps())]).toEqual([name, whole, expect.objectContaining({ candidate: expect.objectContaining({ why: ["used"] }) })]);
+    }
+    for (const name of ["Lumo Desk Lamp, used in offices and studios", "Lumo Desk Lamp, used for reading", "Lumo Desk Lamp used in the studio"]) {
+      found([A, sold(A, { name })]);
+      expect([name, await findSellers(watch(), deps())]).toEqual([name, expect.objectContaining({ switch: expect.anything() })]);
+    }
+  });
+
+  it("a delivery word before the product's own price on its line is no aside; only a threshold or a cost right before the amount is", async () => {
+    for (const whole of ["Lumo Desk Lamp\nDelivery 2 days · €599,00", "Lumo Desk Lamp\nFree delivery in 2 days €599,00", "Lumo Desk Lamp\nShipping: 2 days | €599,00 | Add to basket"]) {
+      found([A, sold(A, { whole })]);
+      expect([whole, await findSellers(watch(), deps())]).toEqual([whole, expect.objectContaining({ candidate: expect.objectContaining({ why: ["differs"] }) })]);
+    }
+    for (const whole of ["Lumo Desk Lamp\n£520.00 · Free delivery over €50", "Lumo Desk Lamp\nDelivery 2 days · £520.00 · Free returns over €50", "Lumo Desk Lamp\n£520.00\nFree shipping from $20"]) {
+      found([A, sold(A, { whole })]);
+      expect([whole, await findSellers(watch(), deps())]).toEqual([whole, expect.objectContaining({ switch: expect.anything() })]);
+    }
+    // Sold in euros, its price on that line is the one read, and the delivery time is no price.
+    const euro = watch({ identity: { name: "Lumo Desk Lamp", gtin: GTIN, currency: "EUR" }, lastReported: { price: 649, currency: "EUR", stock: "in" }, known: { price: 649, currency: "EUR" }, last: { price: null, currency: "EUR", stock: "out", gone: true } });
+    found([A, sold(A, { currency: "EUR", price: 599, whole: "Lumo Desk Lamp\nDelivery 2 days · €599,00" })]);
+    expect(await findSellers(euro, deps())).toMatchObject({ switch: { url: A, price: 599, currency: "EUR" } });
+    expect(findPrices("Delivery 2 days · €599,00")).toEqual([expect.objectContaining({ price: { amount: 599, currency: "EUR" } })]);
   });
 
   it("used as a condition in the name, or a grade beside a condition, is used", async () => {

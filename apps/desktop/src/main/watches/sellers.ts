@@ -11,7 +11,7 @@ import { brandKey, foldName, gtinKey, labelledCodes, mpnKey, nameWords, sameGtin
 import { judgePrice } from "./conditions.js";
 import { findPrices } from "./money.js";
 import { cents } from "./place.js";
-import { foldChars } from "./roles.js";
+import { foldChars, isThreshold } from "./roles.js";
 import { readPrice } from "./price.js";
 import { mainOffer, sameProduct, type Offer, type PageData } from "./product.js";
 import type { PageReader } from "./reader.js";
@@ -200,10 +200,13 @@ const ASIAN = "中古|整備済|リファービッシュ|중고|리퍼|二手|�
 const PLAIN = "used|usad[oa]|usat[oa]|occasion|kullanılmış|gebraucht";
 const CONDITION = "condition|zustand|état|estado|condizione|condição|durum|состояние|状態|상태|成色";
 const AS_CONDITION = `(?:^|[(\\[,;|/–—-])\\s*(?:${PLAIN})\\s*(?:$|[)\\],;|/:–—-])|${AROUND}(?:${CONDITION})\\s*[:：-]\\s*(?:${PLAIN}|grade [abc])${AFTER}`;
-const USED_TEXT = new RegExp(`${AROUND}(?:${NOT_NEW})${AFTER}|${ASIAN}|${AS_CONDITION}`, "imu");
+// "Used in good condition", "usato in buone condizioni": used, with the state it is in.
+const STATE = "condition|shape|state|order|zustand|[ée]tat|estado|condizion[ei]|condi[çc][ãa]o|condi[çc][õo]es|stato|durumda";
+const USED_IN = `${AROUND}(?:${PLAIN})\\s+(?:in|en|em|im)\\s+(?:\\p{L}+\\s+){0,3}(?:${STATE})${AFTER}`;
+const USED_TEXT = new RegExp(`${AROUND}(?:${NOT_NEW})${AFTER}|${ASIAN}|${AS_CONDITION}|${USED_IN}`, "imu");
 // A name is short and about the product: there "used" counts unless it is "used for" (to, in, with, by), and a grade alone does.
 const NOT_CONDITION = "for|to|in|with|by|für|zum|zur|mit|von|pour|avec|par|dans|para|con|por|en|per|da|com|em|için|ile|для|с|в";
-const USED_NAME = new RegExp(`${AROUND}(?:${NOT_NEW}|grade [abc])${AFTER}|${ASIAN}|${AROUND}(?:${PLAIN})${AFTER}(?!\\s+(?:${NOT_CONDITION})${AFTER})|${AS_CONDITION}`, "imu");
+const USED_NAME = new RegExp(`${AROUND}(?:${NOT_NEW}|grade [abc])${AFTER}|${ASIAN}|${AROUND}(?:${PLAIN})${AFTER}(?!\\s+(?:${NOT_CONDITION})${AFTER})|${AS_CONDITION}|${USED_IN}`, "imu");
 
 /** The product's own text: from the first line with its name or GTIN on; none where neither is to be found. */
 function blockOf(page: PageData, offer: Offer): string {
@@ -223,13 +226,16 @@ function saysUsed(page: PageData, offer: Offer, block: string): boolean {
   return USED_NAME.test(offer.identity.name) || descriptionsOf(page, offer).some((d) => USED_NAME.test(d)) || USED_TEXT.test(block);
 }
 
-/** A price near the product in another currency: the page may sell it in that one, whatever its structured data says. */
+/**
+ * A price near the product in another currency: the page may sell it in that one, whatever its structured data says.
+ * Only an amount whose own words right before it make it the order a free delivery takes ("Free EU delivery over €50",
+ * "shipping from $20") is not the product's; a delivery word further back ("Delivery 2 days · €599,00") is not.
+ */
 function otherCurrency(block: string, offer: Offer): boolean {
-  return block.split("\n").some((line) => findPrices(line).some((s) =>
-    s.price !== "doubt" && s.price.currency !== "" && s.price.currency !== offer.currency && !ASIDE.test(foldChars(line.slice(0, s.start)))));
+  return block.split("\n").some((line) => findPrices(line).some((s, i, all) =>
+    s.price !== "doubt" && s.price.currency !== "" && s.price.currency !== offer.currency && !isThreshold(clean(line.slice(i > 0 ? all[i - 1]!.end : 0, s.start)))));
 }
-// A delivery or returns word before the amount on its line: no price of the product's ("Free EU delivery over €50"). When in doubt, it is.
-const ASIDE = /(?:(?<!\p{L})(?:delivery|shipping|postage|returns?|versand\p{L}*|lieferung|livraison|frais de port|envio|gastos de envio|spedizione|frete|kargo|доставк\p{L}*)(?!\p{L})|送料|配送|배송|运费|包邮)/u;
+const clean = (s: string) => foldChars(s).replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 
 const MAX_LD = 2_000_000; // characters of structured data looked through
 const MAX_NODES = 20_000;
