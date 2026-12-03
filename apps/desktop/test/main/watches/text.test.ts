@@ -73,6 +73,17 @@ describe("hostile and large text", () => {
     expect(got).toHaveLength(2_000);
     expect([...got[0]!].length).toBe(500);
   });
+  it("keeps at most 50,000 characters of a page, whole lines from the top, the same way every time", () => {
+    const page = Array.from({ length: 2_000 }, (_, i) => `line ${i} ${"y".repeat(480)}`).join("\n");
+    const got = textLines(page);
+    expect(got.reduce((n, l) => n + [...l].length, 0)).toBeLessThanOrEqual(50_000);
+    expect(got.length).toBeGreaterThan(90);
+    expect(got[0]).toMatch(/^line 0 /);
+    expect(textLines(page)).toEqual(got);
+    // So twenty text watches can't make a file of twenty megabytes.
+    const lines = calibrate(page, page).lines;
+    expect(JSON.stringify(lines).length).toBeLessThan(60_000);
+  });
 });
 
 describe("noise, in context and across languages", () => {

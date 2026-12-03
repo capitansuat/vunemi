@@ -24,6 +24,15 @@ describe("the watch store", () => {
     expect(store.get(w.id)).toEqual(w);
   });
 
+  it("writes compact JSON, whole to a new file renamed over the old", () => {
+    const store = new WatchStore(file);
+    store.add(kettle, 1000);
+    const raw = readFileSync(file, "utf8");
+    expect(raw).not.toContain("\n");
+    expect(JSON.parse(raw).items).toHaveLength(1);
+    expect(existsSync(`${file}.tmp`)).toBe(false);
+  });
+
   it("does not let an explicit undefined overwrite a default", () => {
     const store = new WatchStore(file);
     const w = store.add({ ...kettle, enabled: undefined, failures: undefined, events: undefined, createdAt: undefined }, 5);

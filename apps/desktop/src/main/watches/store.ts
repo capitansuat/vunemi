@@ -113,7 +113,8 @@ export class WatchStore {
   private write(items: Watch[]): void {
     mkdirSync(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ items }, null, 2));
+    // Compact: what pages a watch keeps make up most of it.
+    writeFileSync(tmp, JSON.stringify({ items }));
     renameSync(tmp, this.file);
   }
 }

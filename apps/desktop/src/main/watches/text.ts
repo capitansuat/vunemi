@@ -7,6 +7,7 @@ import type { Watch } from "./types.js";
 const MAX_RAW = 2_000; // characters of a raw line looked at
 const MAX_KEPT = 500; // characters of a line kept
 const MAX_LINES = 2_000;
+const MAX_TEXT = 50_000; // characters of a page kept: twenty watches stay a small file
 const MAX_NOISE = 500;
 const MIN_LINES = 3; // fewer in either reading is too little to watch
 const MAX_CHANGED = 40;
@@ -48,9 +49,15 @@ function unlink(s: string): string {
 /** The lines of a page's text: links reduced to their words, images dropped, white space folded, each line once. */
 export function textLines(text: string): string[] {
   const seen = new Set<string>();
+  let room = MAX_TEXT;
   for (const raw of text.split("\n")) {
-    const s = [...cleanText(unlink(raw.slice(0, MAX_RAW)))].slice(0, MAX_KEPT).join("");
-    if ([...s].length >= 2) seen.add(s);
+    const chars = [...cleanText(unlink(raw.slice(0, MAX_RAW)))].slice(0, MAX_KEPT);
+    if (chars.length < 2) continue;
+    const s = chars.join("");
+    if (seen.has(s)) continue;
+    // Whole lines from the top, the same cut every reading: what is past it is not watched.
+    if ((room -= chars.length) < 0) break;
+    seen.add(s);
     if (seen.size >= MAX_LINES) break;
   }
   return [...seen];
