@@ -789,6 +789,8 @@ const watchService: WatchService = new WatchService({
     const [id, key] = kind === "mail" ? (["mail", "watches.off.mail"] as const) : (["browser", "watches.off.page"] as const);
     return connectors.isOn(id) && connectors.isPartOn(id, "read") ? null : t(key);
   },
+  // As set-up asks it (watch tools below): a page denied to page_goto is held, not read (R56).
+  gate: (url) => sentinel.check({ tool: "page_goto", actionClass: "read", args: { url }, url }),
   notify(w, e) {
     // libnotify reads a body as markup: on Linux a page's "<" stays a "<".
     const notice = watchNotice(w, e, { locked: appLock.isLocked, userMade: watchActions.answering, markup: platform.id === "linux" });

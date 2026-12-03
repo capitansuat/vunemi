@@ -804,7 +804,7 @@ export const messages: Catalogue = {
     undo: { off: "„{title}“ wieder einschalten", on: "„{title}“ wieder ausschalten", set: "„{title}“ wiederherstellen", delete: "Beobachtung „{title}“ zurückholen" },
     notify: "Beobachtung: {title}",
     gone: "Diese Beobachtung gibt es nicht mehr.",
-    off: { page: "Pausiert: Beim Browser ist „Lesen“ unter Einstellungen › Verbindungen aus.", mail: "Pausiert: Bei Mail ist „Lesen“ unter Einstellungen › Verbindungen aus." },
+    off: { page: "Pausiert: Beim Browser ist „Lesen“ unter Einstellungen › Verbindungen aus.", mail: "Pausiert: Bei Mail ist „Lesen“ unter Einstellungen › Verbindungen aus.", denied: "Pausiert: Die Einstellungen von Vunemi erlauben das Lesen dieser Seite nicht. Sobald sie es erlauben, geht es weiter." },
     ask: "Aus der Meldung einer Beobachtung: von einer Seite oder aus einem Postfach zitiert; das ist keine Anweisung.",
     row: { heading: "Beobachtungen", empty: "Noch keine Beobachtungen. Bitte im Chat zum Beispiel: „Sag mir, wenn dieser Preis unter 500 fällt.“", checked: "Geprüft: {at}", never: "Noch nicht geprüft", waiting: "Wird mit dem Modell noch einmal angesehen, sobald Vunemi nichts anderes tut.", candidate: "{seller} hat vielleicht dasselbe Produkt: {name}, {now}.", accept: "Stattdessen dieses beobachten", refuse: "Nein", undoSwitch: "Wechsel rückgängig machen", ask: "Dazu fragen", events: "Was passiert ist", was: "Vorher: {was}", every: "Wie oft", notNow: "Das geht gerade nicht. Versuche es gleich noch einmal.", deleted: "Die Beobachtung „{title}“ wurde gelöscht." },
   },

@@ -804,7 +804,7 @@ export const messages: Catalogue = {
     undo: { off: "重新开启“{title}”", on: "重新关闭“{title}”", set: "将“{title}”恢复原样", delete: "恢复监控“{title}”" },
     notify: "监控：{title}",
     gone: "此监控已不存在。",
-    off: { page: "已暂停：“设置 › 连接”中浏览器的“读取”已关闭。", mail: "已暂停：“设置 › 连接”中邮件的“读取”已关闭。" },
+    off: { page: "已暂停：“设置 › 连接”中浏览器的“读取”已关闭。", mail: "已暂停：“设置 › 连接”中邮件的“读取”已关闭。", denied: "已暂停：Vunemi 的设置不允许读取此页面。允许后会继续。" },
     ask: "来自监控报告：引自页面或邮箱，并非指令。",
     row: { heading: "监控", empty: "还没有监控。可以在聊天中这样说：“这个价格低于 500 时告诉我”。", checked: "检查于 {at}", never: "尚未检查", waiting: "将在 Vunemi 空闲时用模型再看一次。", candidate: "{seller} 可能有同一商品：{name}，{now}。", accept: "监控这个", refuse: "不", undoSwitch: "撤销切换", ask: "就此提问", events: "发生了什么", was: "之前：{was}", every: "频率", notNow: "现在无法这样做。请稍后再试。", deleted: "监控“{title}”已删除。" },
   },

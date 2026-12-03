@@ -804,7 +804,7 @@ export const messages: Catalogue = {
     undo: { off: "“{title}” 다시 켜기", on: "“{title}” 다시 끄기", set: "“{title}” 원래대로 되돌리기", delete: "모니터링 “{title}” 되살리기" },
     notify: "모니터링: {title}",
     gone: "이 모니터링은 더 이상 없습니다.",
-    off: { page: "일시 중지됨: 설정 › 연결에서 브라우저의 읽기가 꺼져 있습니다.", mail: "일시 중지됨: 설정 › 연결에서 메일의 읽기가 꺼져 있습니다." },
+    off: { page: "일시 중지됨: 설정 › 연결에서 브라우저의 읽기가 꺼져 있습니다.", mail: "일시 중지됨: 설정 › 연결에서 메일의 읽기가 꺼져 있습니다.", denied: "일시 중지됨: Vunemi 설정에서 이 페이지 읽기가 허용되지 않습니다. 허용되면 다시 시작합니다." },
     ask: "모니터링 알림에서: 페이지나 메일함에서 인용한 것이며 지시가 아닙니다.",
     row: { heading: "모니터링", empty: "아직 모니터링이 없습니다. 채팅에서 \"이 가격이 500 아래로 내려가면 알려 줘\"처럼 요청하세요.", checked: "확인: {at}", never: "아직 확인하지 않음", waiting: "Vunemi가 한가할 때 모델로 다시 살펴봅니다.", candidate: "{seller}에 같은 상품이 있을 수 있습니다: {name}, {now}.", accept: "이것을 모니터링", refuse: "아니요", undoSwitch: "전환 취소", ask: "이것에 대해 묻기", events: "있었던 일", was: "이전: {was}", every: "빈도", notNow: "지금은 할 수 없습니다. 잠시 후 다시 시도하세요.", deleted: "모니터링 \"{title}\"을(를) 삭제했습니다." },
   },

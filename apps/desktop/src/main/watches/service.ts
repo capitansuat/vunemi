@@ -11,7 +11,7 @@
 
 import { t } from "@vunemi/i18n";
 import { CATCH_UP_MS, latestSlot, type Schedule } from "../automations.js";
-import { Check, report, rung2Due, RUNG2_MS, sameDay, sane, sentenceLeft, since, type CheckOptions, type WatchDeps } from "./check.js";
+import { Check, held, report, rung2Due, RUNG2_MS, sameDay, sane, sentenceLeft, since, type CheckOptions, type WatchDeps } from "./check.js";
 import { checkList, checkMailWatch, checkText } from "./check-page.js";
 import { checkPrice } from "./check-price.js";
 import { firstReading, type FirstReading } from "./first.js";
@@ -83,7 +83,7 @@ export class WatchService {
   /** "Run now": out of schedule, and no slot is spent. False where it can't be done now. */
   async checkNow(id: string): Promise<boolean> {
     const w = this.d.store.get(id);
-    if (!w || this.running || this.waiting > 0 || this.d.locked() || !this.d.online() || this.d.allowed(w.spec.kind) !== null) return false;
+    if (!w || this.running || this.waiting > 0 || this.d.locked() || !this.d.online() || held(this.d, w.spec) !== null) return false;
     await this.start(w, {});
     return true;
   }
@@ -159,7 +159,7 @@ export class WatchService {
 
   /** Whether it may be read now; why not is kept for its row. */
   private open(w: Watch): boolean {
-    const why = this.d.allowed(w.spec.kind);
+    const why = held(this.d, w.spec);
     if ((w.paused ?? null) !== why) this.d.store.change(w.id, (s) => { if (why === null) delete s.paused; else s.paused = why; });
     return why === null;
   }

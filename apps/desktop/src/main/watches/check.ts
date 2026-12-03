@@ -26,6 +26,11 @@ export interface WatchDeps {
   online(): boolean;
   /** Why this kind can't be read now (its connection is off), in the user's words; null when it can. */
   allowed(kind: WatchSpec["kind"]): string | null;
+  /**
+   * What Sentinel says to page_goto opening this address, as a watch's set-up asks it. Only "deny" holds a watch
+   * already set up (R56): "ask" was answered by the user's approval of its card. Mail is never put to it.
+   */
+  gate?(url: string): { kind: "allow" } | { kind: "ask" | "deny"; reason: string };
   notify(w: Watch, e: WatchEvent): void;
   log(w: Watch, e: WatchEvent): void;
   now(): number;
@@ -35,6 +40,13 @@ export interface WatchDeps {
   blocked?(host: string): boolean;
   /** Waits this long, or until the signal; for tests. */
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
+}
+
+/** Why this watch may not be read now, in the user's words for its row; null when it may: its connection, then for a page the gate page_goto passes. */
+export function held(d: Pick<WatchDeps, "allowed" | "gate">, spec: WatchSpec): string | null {
+  const off = d.allowed(spec.kind);
+  if (off !== null || spec.kind === "mail" || !d.gate) return off;
+  return d.gate(spec.url).kind === "deny" ? t("watches.off.denied") : null;
 }
 
 const HOUR = 3_600_000;
@@ -122,7 +134,7 @@ export class Check {
   watch(): Watch | null {
     if (this.signal.aborted || this.d.locked()) return null;
     const w = this.d.store.get(this.id);
-    if (!w || (this.wasOn && !w.enabled) || JSON.stringify(w.spec) !== this.spec || this.d.allowed(w.spec.kind) !== null) return null;
+    if (!w || (this.wasOn && !w.enabled) || JSON.stringify(w.spec) !== this.spec || held(this.d, w.spec) !== null) return null;
     return w;
   }
 

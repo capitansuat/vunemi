@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatModel, ChatRequest } from "@vunemi/agent-core";
-import { setLocale } from "@vunemi/i18n";
+import { setLocale, t } from "@vunemi/i18n";
 import type { MailAccount, MessageSummary } from "@vunemi/mail";
 import { seenWith } from "../../../src/main/watches/check-page.js";
 import type { PageData } from "../../../src/main/watches/product.js";
@@ -47,7 +47,8 @@ let says: unknown;
 let notices: WatchEvent[];
 let logs: WatchEvent[];
 let sellersAsked: number;
-let state: { idle: boolean; low: boolean; locked: boolean; online: boolean; off: string | null; model: boolean; found: Found; mail: MailAccount | undefined };
+let state: { idle: boolean; low: boolean; locked: boolean; online: boolean; off: string | null; model: boolean; found: Found; mail: MailAccount | undefined; gate: "allow" | "ask" | "deny" };
+let gated: string[];
 let service: WatchService;
 
 const model: ChatModel = {
@@ -76,6 +77,7 @@ function make(more: Partial<WatchDeps> = {}): WatchService {
     locked: () => state.locked,
     online: () => state.online,
     allowed: () => state.off,
+    gate: (url) => { gated.push(url); return state.gate === "allow" ? { kind: "allow" } : { kind: state.gate, reason: "Read actions are disabled in this app." }; },
     notify: (_w, e) => void notices.push(e),
     log: (_w, e) => void logs.push(e),
     now: () => now,
@@ -97,7 +99,8 @@ beforeEach(() => {
   notices = [];
   logs = [];
   sellersAsked = 0;
-  state = { idle: true, low: false, locked: false, online: true, off: null, model: true, found: { none: true }, mail: undefined };
+  state = { idle: true, low: false, locked: false, online: true, off: null, model: true, found: { none: true }, mail: undefined, gate: "allow" };
+  gated = [];
   service = make();
 });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); setLocale("tr"); });
@@ -356,6 +359,41 @@ describe("when a check may run", () => {
     expect(w(id).paused).toBeUndefined();
   });
 
+  it("reading pages denied (R56): a page watch is held, not read, its row says why, nothing told; ask doesn't hold it; allowed again, it goes on", async () => {
+    const id = addPrice();
+    state.gate = "deny";
+    await hour();
+    await hour();
+    expect(reads).toEqual([]);
+    expect(gated).toContain(URL_);
+    expect(w(id)).toMatchObject({ paused: t("watches.off.denied"), enabled: true, failures: 0 });
+    expect(w(id).lastCheckAt).toBeUndefined();
+    expect([notices.length, logs.length]).toEqual([0, 0]);
+    // Run now as well.
+    expect(await service.checkNow(id)).toBe(false);
+    expect(reads).toEqual([]);
+    // Ask was answered when it was set up.
+    state.gate = "ask";
+    await tick();
+    expect(reads).toEqual([URL_]);
+    expect(w(id).paused).toBeUndefined();
+    state.gate = "deny";
+    await tick();
+    expect(w(id).paused).toBe(t("watches.off.denied"));
+    state.gate = "allow";
+    await hour();
+    expect(reads).toEqual([URL_, URL_]);
+    expect(w(id).paused).toBeUndefined();
+  });
+
+  it("reading pages denied (R56): a mail watch isn't held, and its sender is never put to the page gate", async () => {
+    const id = store.add({ title: "M", spec: { kind: "mail", account: "a", words: "x" }, schedule: { kind: "hourly", every: 1 }, seen: [] }, T0).id;
+    state.gate = "deny";
+    await hour();
+    expect(w(id).paused).toBeUndefined();
+    expect(gated).toEqual([]);
+  });
+
   it("nine hours of sleep and no network yet: one check once there is, and no failure", async () => {
     const id = addPrice();
     now += 9 * HOUR + 20 * MIN;
@@ -493,6 +531,7 @@ describe("what happens while a page is read", () => {
   it.each([
     ["locked", () => { state.locked = true; }],
     ["its connection switched off", () => { state.off = "off"; }],
+    ["reading pages denied", () => { state.gate = "deny"; }],
     ["ended from outside", () => service.stop()],
     ["another page", (id: string) => { store.change(id, (s) => { s.spec = { kind: "price", url: "https://b.example/", condition: { when: "change" } }; }); }],
   ])("%s: no check at all, and it is due again", async (_what, does) => {

@@ -804,7 +804,7 @@ export const messages: Catalogue = {
     undo: { off: "Riattiva «{title}»", on: "Disattiva di nuovo «{title}»", set: "Riporta «{title}» com'era", delete: "Rimetti il monitoraggio «{title}»" },
     notify: "Monitoraggio: {title}",
     gone: "Questo monitoraggio non esiste più.",
-    off: { page: "In pausa: la Lettura del Browser è disattivata in Impostazioni › Connessioni.", mail: "In pausa: la Lettura della Posta è disattivata in Impostazioni › Connessioni." },
+    off: { page: "In pausa: la Lettura del Browser è disattivata in Impostazioni › Connessioni.", mail: "In pausa: la Lettura della Posta è disattivata in Impostazioni › Connessioni.", denied: "In pausa: le impostazioni di Vunemi non consentono di leggere questa pagina. Riprende appena lo consentono." },
     ask: "Da un avviso di monitoraggio: citato da una pagina o da una casella di posta; non è un’istruzione.",
     row: { heading: "Monitoraggi", empty: "Ancora nessun monitoraggio. In chat chiedi per esempio “avvisami quando questo prezzo scende sotto 500”.", checked: "Controllato {at}", never: "Non ancora controllato", waiting: "Verrà riesaminato con il modello quando Vunemi è libero.", candidate: "{seller} potrebbe avere lo stesso prodotto: {name}, {now}.", accept: "Monitora questo", refuse: "No", undoSwitch: "Annulla il passaggio", ask: "Chiedi a riguardo", events: "Cosa è successo", was: "Prima: {was}", every: "Ogni quanto", notNow: "Adesso non si può. Riprova tra un momento.", deleted: "Il monitoraggio “{title}” è stato eliminato." },
   },

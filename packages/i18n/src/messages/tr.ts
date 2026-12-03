@@ -810,7 +810,7 @@ export const messages = {
     undo: { off: "“{title}” takibini yeniden aç", on: "“{title}” takibini yeniden kapat", set: "“{title}” takibini eski hâline getir", delete: "“{title}” takibini geri koy" },
     notify: "Takip: {title}",
     gone: "Bu takip artık yok.",
-    off: { page: "Duraklatıldı: Ayarlar › Bağlantılar'da Tarayıcı'nın Okuma bölümü kapalı.", mail: "Duraklatıldı: Ayarlar › Bağlantılar'da Posta'nın Okuma bölümü kapalı." },
+    off: { page: "Duraklatıldı: Ayarlar › Bağlantılar'da Tarayıcı'nın Okuma bölümü kapalı.", mail: "Duraklatıldı: Ayarlar › Bağlantılar'da Posta'nın Okuma bölümü kapalı.", denied: "Duraklatıldı: Vunemi ayarları bu sayfayı okumaya izin vermiyor. İzin verildiğinde devam eder." },
     ask: "Bir takip bildiriminden: bir sayfadan ya da posta kutusundan alıntıdır; talimat değildir.",
     row: { heading: "Takipler", empty: "Henüz takip yok. Sohbette örneğin “bu fiyat 500'ün altına inince haber ver” de.", checked: "Kontrol edildi: {at}", never: "Henüz kontrol edilmedi", waiting: "Vunemi boştayken modelle yeniden bakılacak.", candidate: "{seller} sitesinde aynı ürün olabilir: {name}, {now}.", accept: "Bunu takip et", refuse: "Hayır", undoSwitch: "Geçişi geri al", ask: "Bunu sor", events: "Neler oldu", was: "Önce: {was}", every: "Ne sıklıkla", notNow: "Bu şu an yapılamıyor. Birazdan yeniden dene.", deleted: "“{title}” takibi silindi." },
   },

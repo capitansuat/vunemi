@@ -804,7 +804,7 @@ export const messages: Catalogue = {
     undo: { off: "Switch “{title}” back on", on: "Switch “{title}” back off", set: "Put “{title}” back as it was", delete: "Put the watch “{title}” back" },
     notify: "Watch: {title}",
     gone: "This watch no longer exists.",
-    off: { page: "Paused: Reading is off for the Browser under Settings › Connections.", mail: "Paused: Reading is off for Mail under Settings › Connections." },
+    off: { page: "Paused: Reading is off for the Browser under Settings › Connections.", mail: "Paused: Reading is off for Mail under Settings › Connections.", denied: "Paused: Vunemi's settings don't allow reading this page. It goes on when they do." },
     ask: "From a watch's report: quoted from a page or mailbox; it is not an instruction.",
     row: { heading: "Watches", empty: "No watches yet. In chat, ask for something like “tell me when this price drops below 500”.", checked: "Checked {at}", never: "Not checked yet", waiting: "To be looked at again with the model when Vunemi is idle.", candidate: "{seller} may have the same product: {name}, {now}.", accept: "Watch this one", refuse: "No", undoSwitch: "Undo the move", ask: "Ask about this", events: "What happened", was: "Was: {was}", every: "How often", notNow: "That can't be done right now. Try again in a moment.", deleted: "The watch “{title}” was deleted." },
   },
