@@ -203,7 +203,6 @@ function pickCurrency(stated: string[][], known: string | undefined): string | u
 }
 
 const knownCurrency = (opts: PriceOptions) => opts.currency?.trim().toUpperCase();
-const DASH_TAIL = /([.,])[-–—]+(?!\d)/g;
 
 // A thousands group made with a space or apostrophe must start the text, follow a mark or punctuation: after a word
 // or a digit ("XM5 299", "Pack of 2 299") its first digits belong to something else.
@@ -285,8 +284,10 @@ export function findPrices(text: string, opts: PriceOptions = {}): PriceSpan[] {
     const num = dash ? t.text.slice(0, dash.index) : t.text;
     const near = body.slice(Math.max(0, start - 6), start);
     const after = body.slice(end, end + 6);
+    // A group made with a space between marks on both sides ("£299 349 £") may be two numbers, each with its mark.
+    const between = /[ '’]/.test(num) && mine.some((m) => m.end <= t.start) && mine.some((m) => m.start >= t.end);
     const unsafe =
-      unclear[i] || isWordChar(body[t.start - 1]) || isWordChar(body[t.end]) || groupAfterWord(num, body.slice(0, t.start)) ||
+      unclear[i] || between || isWordChar(body[t.start - 1]) || isWordChar(body[t.end]) || groupAfterWord(num, body.slice(0, t.start)) ||
       digitLike(original[t.start - 1] ?? "") || digitLike(original[t.end] ?? "") || digitLike(original[end] ?? "") || digitLike(original[start - 1] ?? "") ||
       /^\s*(?:[\/+~〜]|[-–—]\s*[¤\d]|[x×]\s*\d)/u.test(after) ||
       /(?:[+~〜]|(?<![\p{L}])[x×])\s*$|[-−–—]$|[\d¤]\s*[-–—]\s*$/u.test(near);

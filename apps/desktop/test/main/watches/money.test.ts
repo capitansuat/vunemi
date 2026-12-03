@@ -260,6 +260,11 @@ describe("findPrices", () => {
     expect(prices("£299¹ today")).toEqual(["doubt"]);
     expect(prices("£299 TL")).toEqual(["doubt"]);
     expect(prices("£299 GBP")).toEqual([ok(299, "GBP")]);
+    // Two numbers a space apart between two marks are not one grouped number.
+    expect(prices("£299 349 £")).toEqual(["doubt"]);
+    expect(prices("€1 299 €")).toEqual(["doubt"]);
+    expect(prices("€ 1 299")).toEqual([ok(1299, "EUR")]);
+    expect(prices("1 299 €")).toEqual([ok(1299, "EUR")]);
     expect(prices("12£299")).toEqual(["doubt", "doubt"]);
     expect(prices("£299£349")).toEqual(["doubt", "doubt"]);
     expect(prices("299 € 349 €")).toEqual(["doubt", "doubt"]);

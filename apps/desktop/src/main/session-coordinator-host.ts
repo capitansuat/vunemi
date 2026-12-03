@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {sealInterrupted,type ChatMessage,type AgentEvent,type RunStatus,type QuotedSource,type MentionRef,type ApprovalDecision,type HandoffOutcome,type ChoiceAnswer,type PlanDecision,type TaskPermissionRevokeRequest} from '@vunemi/agent-core';
+import {sealInterrupted,isWatchQuote,type ChatMessage,type AgentEvent,type RunStatus,type QuotedSource,type MentionRef,type ApprovalDecision,type HandoffOutcome,type ChoiceAnswer,type PlanDecision,type TaskPermissionRevokeRequest} from '@vunemi/agent-core';
 import type {SessionOptions,QueuedMessage} from './session.js';
 import {SessionServiceBroker} from './session-service-broker.js';
 import {SESSION_SERVICES,validSessionState,fromSessionError,sessionError,type SessionState,type SessionCommand,type SessionBrokerMessage,type SessionContextMethod} from '../shared/session-coordinator.js';
@@ -8,7 +8,7 @@ interface HostOptions {spawn:()=>SessionCoordinatorChild;sessionId:()=>string;op
 type RequestOwner={runId:string;requestId:string};
 /** Main facade mirrors state only; the real AgentSession is constructed in the utility. */
 export class SessionCoordinatorHost {
- private child:SessionCoordinatorChild|null=null;private epoch='';private boundSession='';private ready=false;private disposed=false;private crashed=false;private recovering:Promise<void>|null=null;private nextId=1;private currentRun:string|null=null;private finishedRuns=new Set<string>();private settledRuns=new Set<string>();
+ private child:SessionCoordinatorChild|null=null;private epoch='';private boundSession='';private ready=false;private disposed=false;private crashed=false;private recovering:Promise<void>|null=null;private nextId=1;private currentRun:string|null=null;private finishedRuns=new Set<string>();/** Runs refused at their echo, with why: their end is told as that failure. */private refusedRuns=new Map<string,string>();private settledRuns=new Set<string>();
  private state:SessionState={running:false,paused:false,queued:[],lastAnswer:'',words:[],grants:[]};
  private commands=new Map<number,{resolve:(v:any)=>void;reject:(e:Error)=>void;message:Record<string,unknown>}>();private services=new Map<number,{abort:AbortController;done:Promise<void>;runId:string|null;op:string}>();private contexts=new Map<number,{resolve:(v:any)=>void;reject:(e:Error)=>void}>();private blockedRuns=new Set<string>();private listeners=new Set<(queue:QueuedMessage[])=>void>();private broker:SessionServiceBroker;
  /** Cards shown for a switched-off tool, by call: what the user saw, so "just this once" lets exactly that call run. */
@@ -29,13 +29,23 @@ private history:ChatMessage[]=[];private bootTimer?:ReturnType<typeof setTimeout
   this.state={...this.state,permissions:snapshot};
   try{this.opts.onPermissionsChanged?.(snapshot);}catch{/* Mirror delivery failure must not interrupt owner cancellation/settlement. */}
  }
+ /**
+  * A watch report quoted at the start may be gone by the echo (the watch deleted, its event cut): that is no fault of the
+  * worker's, so the run is refused, not the process. It gets no action or model service, its start is told without the
+  * quote, and its end is told as this failure.
+  */
+ private refuseRun(event:Extract<AgentEvent,{type:'run.started'}>,state:SessionState,error:unknown){
+  const {quotedSource:_quote,...bare}=event;this.currentRun=event.runId;this.blockedRuns.add(event.runId);this.refusedRuns.set(event.runId,error instanceof Error?error.message:'Quoted watch report is unknown.');
+  for(const s of this.services.values())if(s.runId===event.runId)s.abort.abort();
+  this.opts.options.emit(bare);this.update(state);this.command('stop').catch(()=>{/* The run ends with the worker either way. */});
+ }
  private post(message:Record<string,unknown>){if(!this.child)throw Error('Session coordinator unavailable.');this.child.postMessage({...message,epoch:this.epoch,sessionId:this.boundSession});}
  private startWorker(){if(this.disposed)throw Error('Session coordinator disposed.');const epoch=randomUUID(),sessionId=this.opts.sessionId(),child=this.opts.spawn();this.child=child;this.epoch=epoch;this.boundSession=sessionId;this.ready=false;this.crashed=false;this.blockedRuns.clear();
   child.on('message',message=>{if(this.child!==child||this.epoch!==epoch||!message||typeof message!=='object')return;const m=message as any;if(m.epoch!==epoch||m.sessionId!==this.boundSession)return;try{
    if(['ready','state','event','result'].includes(m.kind)&&!validSessionState(m.state))throw Error('Malformed session state.');
    if(m.kind==='ready'){if(this.ready)return;clearTimeout(this.bootTimer);this.ready=true;if(m.state)this.update(m.state);for(const c of this.commands.values())this.post(c.message);return;}
    if(m.kind==='state'){this.update(m.state);return;}
-   if(m.kind==='event'){const event=m.event as AgentEvent;if(!event||typeof event.type!=='string'||typeof event.runId!=='string'||!event.runId)throw Error('Malformed session event.');if(event.type==='run.started'){if(event.quotedSource){if(!this.opts.options.validateQuotedSource)throw Error('Quote validation unavailable.');this.opts.options.validateQuotedSource(event.quotedSource);}this.currentRun=event.runId;}if(event.type==='approval.required'&&event.switchedOff)this.offCards.set(event.callId,{runId:event.runId,tool:event.tool,serialized:JSON.stringify(event.args)});if(event.type==='run.finished')for(const[k,c]of this.offCards)if(c.runId===event.runId)this.offCards.delete(k);this.opts.options.emit(event);this.update(m.state);if(event.type==='run.finished'){this.finishedRuns.add(event.runId);this.blockedRuns.add(event.runId);}return;}
+   if(m.kind==='event'){const event=m.event as AgentEvent;if(!event||typeof event.type!=='string'||typeof event.runId!=='string'||!event.runId)throw Error('Malformed session event.');if(event.type==='run.started'){if(event.quotedSource){if(!this.opts.options.validateQuotedSource)throw Error('Quote validation unavailable.');try{this.opts.options.validateQuotedSource(event.quotedSource);}catch(e){if(!isWatchQuote(event.quotedSource))throw e;this.refuseRun(event,m.state,e);return;}}this.currentRun=event.runId;}const refused=event.type==='run.finished'?this.refusedRuns.get(event.runId):undefined;if(refused!==undefined){this.refusedRuns.delete(event.runId);this.opts.options.emit({...event,status:'failed',detail:refused} as AgentEvent);this.update(m.state);this.finishedRuns.add(event.runId);this.blockedRuns.add(event.runId);return;}if(event.type==='approval.required'&&event.switchedOff)this.offCards.set(event.callId,{runId:event.runId,tool:event.tool,serialized:JSON.stringify(event.args)});if(event.type==='run.finished')for(const[k,c]of this.offCards)if(c.runId===event.runId)this.offCards.delete(k);this.opts.options.emit(event);this.update(m.state);if(event.type==='run.finished'){this.finishedRuns.add(event.runId);this.blockedRuns.add(event.runId);}return;}
    if(m.kind==='result'){const p=this.commands.get(m.id);if(!p)return;this.commands.delete(m.id);this.update(m.state);if(m.ok&&p.message.method==='revokeTaskPermission')for(const s of this.services.values())if(s.op.startsWith('tool.')&&s.runId===this.currentRun)s.abort.abort();m.ok?p.resolve(m.value):p.reject(fromSessionError(m.error));return;}
    if(m.kind==='service-cancel'){this.services.get(m.id)?.abort.abort();return;}
    if(m.kind==='context-result'){const p=this.contexts.get(m.id);if(!p)return;this.contexts.delete(m.id);m.ok?p.resolve(m.value):p.reject(fromSessionError(m.error));return;}

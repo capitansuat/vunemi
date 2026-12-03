@@ -14,3 +14,18 @@ it('late old permission epoch state cannot resurrect main policy grants',async()
 it('stale permission revoke neither sends command nor cancels a live model service',async()=>{const f=fixture(),submitted=f.host.submit('Question','synthetic:model');f.child.ready();const cmd=f.child.messages.find(m=>m.kind==='command');f.child.send({kind:'result',id:cmd.id,ok:true,value:null,state:{...empty(),running:true}});await submitted;f.child.send({kind:'event',event:{type:'run.started',runId:'new-run',goal:'Question',model:'m',at:1},state:{...empty(),running:true}});const before=f.child.messages.length;await expect(f.host.revokeTaskPermission({sessionId:'session',runId:'old-run',grantId:'old',expectedRevision:1})).rejects.toThrow(/Stale/);expect(f.child.messages).toHaveLength(before);expect(f.child.kill).not.toHaveBeenCalled();});
 
 it('worker crash expires cached task-permission badges and never replays the pending work',async()=>{const child=new Child(),snapshots:any[]=[],host=new SessionCoordinatorHost({spawn:()=>child,sessionId:()=> 'session',locale:()=> 'en',onPermissionsChanged:snapshot=>snapshots.push(snapshot),options:{tools:new ToolRegistry(),grants:new Set(),emit:()=>{},authorize:()=>({kind:'allow'}),onUntrustedOutput:()=>{},onRunSettled:async()=>{}}});hosts.push(host);const started=host.start('Question','synthetic:model'),failure=started.catch(e=>e);child.ready();const active={revision:3,sessionId:'session',runId:'run',grants:[{grantId:'grant',status:'active',remainingUses:7}]};child.send({kind:'event',event:{type:'run.started',runId:'run',goal:'Question',model:'m',at:1},state:{...empty(),running:true,permissions:active}});expect(snapshots.at(-1).grants[0].status).toBe('active');for(const listener of child.handlers.get('exit')??[])listener(1);expect(await failure).toBeInstanceOf(Error);expect(snapshots.at(-1)).toMatchObject({revision:4,grants:[{status:'expired',endedReason:'run-ended'}]});expect(snapshots.at(-1).grants.some((g:any)=>g.status==='active'||g.status==='exhausted')).toBe(false);expect(child.messages.filter(m=>m.kind==='command')).toHaveLength(1);});
+it('a watch quote gone between start and its echo refuses that run cleanly: no crash, no actions, no quote',async()=>{
+ const f=fixture(),quote={version:1 as const,kind:'watch' as const,watchId:'w1',at:5,text:'Lamp now £39.00'};let stored=true;
+ (f.opts as any).validateQuotedSource=(s:any)=>{if(!stored)throw Error('Quoted watch report is unknown.');return s;};
+ const started=f.host.start('What changed?','synthetic:model',[],{quotedSource:quote});f.child.ready();
+ stored=false; // the watch is deleted, or its event cut, before the echo
+ f.child.send({kind:'event',event:{type:'run.started',runId:'run',goal:'What changed?',model:'m',quotedSource:quote,at:1},state:{...empty(),running:true}});
+ expect(f.child.kill).not.toHaveBeenCalled();
+ expect(f.opts.emit).toHaveBeenCalledWith({type:'run.started',runId:'run',goal:'What changed?',model:'m',at:1});
+ const stop=f.child.messages.find(m=>m.kind==='command'&&m.method==='stop');expect(stop).toBeDefined();
+ f.child.send({kind:'event',event:{type:'run.finished',runId:'run',status:'stopped',at:2},state:empty()});
+ expect(f.opts.emit).toHaveBeenLastCalledWith({type:'run.finished',runId:'run',status:'failed',detail:'Quoted watch report is unknown.',at:2});
+ f.child.send({kind:'result',id:stop.id,ok:true,value:null,state:empty()});
+ const cmd=f.child.messages.find(m=>m.kind==='command'&&m.method==='start');f.child.send({kind:'result',id:cmd.id,ok:true,value:'failed',state:empty()});
+ expect(await started).toBe('failed');
+});
