@@ -224,8 +224,9 @@ export class WatchService {
 
   /** Reads a doubtful watch again, if there is a model to ask. */
   private async look(check: Check): Promise<void> {
-    if ((await check.model()) === null) return;
+    // Looked at either way: without a model it is not asked for again at every tick.
     this.lookedAt.set(check.id, this.d.now());
+    if ((await check.model()) === null) return;
     return this.check(check);
   }
 

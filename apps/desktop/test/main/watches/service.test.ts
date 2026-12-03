@@ -728,6 +728,20 @@ describe("without a model", () => {
     expect(reads).toHaveLength(1);
   });
 
+  it("an idle look that finds no model rests six hours before it asks for one again", async () => {
+    state.model = true; state.idle = false;
+    addPrice({ when: "change" }, { schedule: { kind: "hourly", every: 12 } });
+    now += 11 * HOUR;
+    await hour(text("£300.00"));
+    let wanted = 0;
+    service = make({ model: async () => { wanted++; return null; } });
+    state.idle = true;
+    for (let i = 0; i < 40; i++) { now += 30_000; await tick(); }
+    expect(wanted).toBe(1);
+    now += 6 * HOUR; await tick();
+    expect(wanted).toBe(2);
+  });
+
   it("numbers, lists and mail go on; a sentence says why it can't", async () => {
     addPrice();
     await hour(stated(500));
