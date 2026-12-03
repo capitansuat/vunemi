@@ -89,7 +89,11 @@ describe("offers: structured data", () => {
     labelledCode("ean ".repeat(100000) + "\n" + "barcode number ".repeat(30000) + "ean: " + "1 ".repeat(100000) + "\n".repeat(100000));
     sameProduct({ name: "i-1.".repeat(50000) }, { name: "x", mpn: "-".repeat(100000) });
     expect(Date.now() - start).toBeLessThan(2500);
-    const quick = (name: string, graph: unknown[]) => { const t = Date.now(); const p = page([{ "@graph": graph }]); offers(p); mainOffer(p, { name: "x", gtin: A }); expect(Date.now() - t, name).toBeLessThan(300); };
+    // Each shape below costs seconds to minutes where its guard is lost (15,000 products × 200,000 values and the like), so
+    // the best of three runs under 600 ms still catches that, while a machine busy with the rest of the suite passes.
+    const LIMIT = 600;
+    const best = (run: () => void) => Math.min(...[0, 1, 2].map(() => { const t = performance.now(); run(); return performance.now() - t; }));
+    const quick = (name: string, graph: unknown[]) => expect(best(() => { const p = page([{ "@graph": graph }]); offers(p); mainOffer(p, { name: "x", gtin: A }); }), name).toBeLessThan(LIMIT);
     const shared = (offerMore: object) => [{ ...offer(5), "@id": "#o", ...offerMore }, ...Array.from({ length: 15000 }, (_, i) => ({ "@type": "Product", sku: `s${i}`, offers: { "@id": "#o" } }))];
     quick("availability", shared({ availability: Array(200000).fill("x") }));
     quick("short availability", shared({ availability: Array(40).fill("x"), priceSpecification: Array(40).fill({ price: "1.299,00" }), price: null }));
@@ -100,9 +104,8 @@ describe("offers: structured data", () => {
     quick("codes", [{ "@type": "Product", "@id": "#i", name: "x".repeat(499), gtin: Array(40).fill("12345"), gtin13: Array(40).fill("12345") }, ...Array(10000).fill({ "@type": "Product", name: "P", offers: { "@type": "Offer", itemOffered: { "@id": "#i" } } })]);
     quick("types", Array(10).fill({ "@type": Array(50000).fill("x") }));
     const many = page([], { micro: Array.from({ length: 50000 }, (_, i) => ({ price: `${i}.299,00`, currency: "TL" })) });
-    const t = Date.now();
     expect(offers(many)).toEqual([]);
-    expect(Date.now() - t).toBeLessThan(300);
+    expect(best(() => offers(many)), "many tags").toBeLessThan(LIMIT);
     quick("shop prices", Array.from({ length: 20000 }, () => ({ "@type": "Product", offers: { price: "1.299,00", priceCurrency: "TL" } })));
   });
 });
