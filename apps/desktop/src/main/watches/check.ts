@@ -13,8 +13,11 @@ export interface WatchDeps {
   store: WatchStore;
   reader: Pick<PageReader, "read">;
   mail(id: string): MailAccount | undefined;
-  /** The model scheduled tasks use; null when none is chosen. Getting it must start nothing: only asking it does. */
-  model(): Promise<ChatModel | null>;
+  /**
+   * The model scheduled tasks use; null only when none is chosen. Getting it must start nothing: only asking it does.
+   * `loaded: false`: asking it starts it, so it is asked only while `idle()` and not `lowBattery()` (R55).
+   */
+  model(): Promise<(ChatModel & { loaded?: boolean }) | null>;
   /** No task, queue, recording or summary. */
   idle(): boolean;
   /** On battery, below 20%. */
@@ -209,7 +212,7 @@ export class Check {
   }
 
   /** The model, or null where none is chosen. */
-  async model(): Promise<ChatModel | null> {
+  async model(): Promise<(ChatModel & { loaded?: boolean }) | null> {
     try { return await this.d.model(); } catch (error) { report(error); return null; }
   }
 

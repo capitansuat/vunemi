@@ -77,6 +77,8 @@ async function askedPrice(d: WatchDeps, page: PageData, main: Offer | null, spec
   if (identity.name.trim() === "" || identity.at !== undefined || identity.told !== undefined) return refuse(t("watches.refuse.price"));
   const model = await d.model().catch((error: unknown) => { report(error); return null; });
   if (!model) return refuse(t("watches.refuse.noModel"));
+  // One not loaded is started only where a check would start it (R55): not over a task, nor on a low battery.
+  if (model.loaded === false && (!d.idle() || d.lowBattery())) return refuse(t("watches.refuse.modelWaits"));
   const text = mainText(page);
   const answer = await askPrice({ model, signal }, { identity, text });
   if (signal.aborted) return refuse(unreadText("load"));

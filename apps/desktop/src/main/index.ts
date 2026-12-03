@@ -59,6 +59,7 @@ import { vaultMcpIO } from "./remote-mcp.js";
 import { checkAgentModel, modelConfig, modelLoaded, probeProviders } from "./providers.js";
 import { onLastPageWatch, watchWindow } from "./watches/ipc.js";
 import { PageReader } from "./watches/reader.js";
+import { chosenModel, type WatchModel } from "./watches/model.js";
 import { stopWithWindow, WatchService } from "./watches/service.js";
 import { WatchStore } from "./watches/store.js";
 import { watchNote, watchNotice, watchQuoteText } from "./watches/view.js";
@@ -758,21 +759,21 @@ let batteryLevel: number | null = null;
 const nothingRuns = (): boolean => !session.running && session.queued.length === 0 && !meetings.isRecording && !meetings.summarising;
 
 /**
- * The model scheduled tasks use, only while it is loaded and free: a watch
- * never loads one or starts a server (R44). Asked again at every question.
+ * The model scheduled tasks use, asked again at every question. Getting it starts nothing; one chosen but not loaded
+ * is started when a check asks it, which it does only while nothing runs and the battery isn't low (R55): the
+ * built-in engine loads it as a scheduled run would, a local server loads a model it has. Nothing is downloaded.
  */
-async function watchModel(): Promise<ChatModel | null> {
-  const spec = automations.model;
-  if (!spec || !(await modelLoaded(spec, settings.modelSettings, { endpoint: (s) => engine.endpoint(s), busy: () => engine.busy() }))) return null;
-  let model: ChatModel;
-  try {
-    model = createModel(spec, modelConfig(spec, settings.modelSettings, (s) => engine.endpoint(s)));
-  } catch {
-    return null; // a kind this build has no settings for
-  }
-  // The built-in engine is held while it answers, so it is not unloaded under the question.
-  return engine.endpoint(spec) ? { id: model.id, chat: (req, onChunk) => engine.hold(() => model.chat(req, onChunk)) } : model;
-}
+const watchModel = (): Promise<WatchModel | null> => chosenModel({
+  spec: () => automations.model,
+  loaded: (spec) => modelLoaded(spec, settings.modelSettings, { endpoint: (s) => engine.endpoint(s), busy: () => engine.busy() }),
+  create: (spec) => {
+    const model = createModel(spec, modelConfig(spec, settings.modelSettings, (s) => engine.endpoint(s)));
+    // The built-in engine is held while it answers, so it is not unloaded under the question.
+    return engine.endpoint(spec) ? { id: model.id, chat: (req, onChunk) => engine.hold(() => model.chat(req, onChunk)) } : model;
+  },
+  start: (spec) => engine.prepare(spec),
+  hold: (work) => engine.hold(work),
+});
 
 const watchService: WatchService = new WatchService({
   store: watchStore,

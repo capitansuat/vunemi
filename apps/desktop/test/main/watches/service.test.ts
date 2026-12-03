@@ -1677,6 +1677,70 @@ describe("a first reading of a page that states no price", () => {
   });
 });
 
+describe("a model chosen but not loaded (R55)", () => {
+  let started: number;
+  let starts: boolean;
+  /** Getting it starts nothing; asking it starts it first, which may fail. */
+  const unloaded = { id: "fake:unloaded", loaded: false, async chat(req: ChatRequest) { started++; if (!starts) throw new Error("The model couldn't be started."); return model.chat(req, () => {}); } };
+  beforeEach(() => { started = 0; starts = true; service = make({ model: async () => unloaded }); });
+
+  it("a doubtful price waits while Vunemi is busy or low on battery, never told as not checked; idle, the model is started and asked", async () => {
+    const id = addPrice();
+    says = priceSaid("£300.00", 300);
+    state.idle = false;
+    await hour(text("£300.00"));
+    state.idle = true; state.low = true;
+    for (let i = 0; i < 10; i++) { now += 30_000; await tick(); }
+    expect([started, notices.length]).toEqual([0, 0]);
+    expect(w(id)).toMatchObject({ doubtful: "none", failures: 0 });
+    expect(w(id).unjudged).toBeUndefined();
+    state.low = false;
+    now += 30_000; await tick();
+    expect(started).toBe(1);
+    expect(notices.map((e) => e.kind)).toEqual(["report"]);
+    expect(notices[0]!.text).not.toContain("Not checked");
+  });
+
+  it("one that fails to start is a model that gave no answer, not a missing one", async () => {
+    const id = addPrice();
+    starts = false;
+    await hour(text("£300.00"));
+    expect(started).toBe(1);
+    expect(w(id)).toMatchObject({ unjudged: { why: "price", n: 1 } });
+    expect(notices.map((e) => e.text).join()).not.toContain("Not checked");
+  });
+
+  it("a sentence waits while Vunemi is busy, and never says no model is chosen", async () => {
+    const id = await addPage("text", { when: "sentence", sentence: "the pool is open" }, prose([]));
+    service = make({ model: async () => unloaded, reader: { read: async () => ({ page: prose(["The pool reopens today."]) }) } });
+    state.idle = false;
+    await hour(); await hour(); await hour();
+    expect([started, notices.length]).toEqual([0, 0]);
+    expect(w(id)).toMatchObject({ doubtful: "sentence" });
+    starts = false;
+    state.idle = true;
+    await pass(3 * 24 * HOUR, HOUR);
+    expect(started).toBeGreaterThan(0);
+    expect(notices.map((e) => e.text).join()).not.toContain("No model is chosen");
+    expect(w(id).unjudged?.why).not.toBe("model");
+  });
+
+  it("a first reading starts it where Vunemi may, and otherwise says it waits, not that none is chosen", async () => {
+    answer = text("£300.00");
+    says = priceSaid("£300.00", 300);
+    const first = () => service.first({ kind: "price", url: URL_, condition: { when: "below", target: 200 } }, new AbortController().signal);
+    state.idle = false;
+    const r = await first();
+    expect(r).toMatchObject({ ok: false, reason: expect.stringContaining("isn't loaded") });
+    expect(started).toBe(0);
+    state.idle = true; state.low = true;
+    expect(await first()).toMatchObject({ ok: false, reason: expect.stringContaining("isn't loaded") });
+    state.low = false;
+    expect(await first()).toMatchObject({ ok: true });
+    expect(started).toBe(1);
+  });
+});
+
 describe("a price seen while out of stock", () => {
   it("is told nowhere: in stock at it is news", async () => {
     answer = stated(300, "OutOfStock");
