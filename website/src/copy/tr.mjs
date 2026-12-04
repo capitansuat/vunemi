@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: Mac'inde çalışan kişisel asistan", description: "Vunemi günlük işlerde yardımcı olur. Yapay zekâ Mac'inde çalışır; Vunemi bulut hesabı gerekmez. Hangi dış hizmetlere bağlanacağını sen seçersin." },
-    features: { title: "Vunemi neler yapar?", description: "E-posta, takvim, dosyalar, web ve Mac uygulamaların; onay kartları, geri alma ve kesin sınırlarla. Vunemi 0.5.1'in yapabildiği her şey." },
+    features: { title: "Vunemi neler yapar?", description: "E-posta, takvim, dosyalar, web ve Mac uygulamaların; onay kartları, geri alma ve kesin sınırlarla. Vunemi 0.6.0'ın yapabildiği her şey." },
     screens: { title: "Vunemi ekranları", description: "Mac için Vunemi uygulamasından, örnek verilerle çekilmiş gerçek ekranlar." },
-    download: { title: "Vunemi'yi Mac için indir", description: "Vunemi 0.5.1'i Apple Silicon ve macOS 14 veya sonrası için indir. Ücretsiz ve açık kaynak." },
+    download: { title: "Vunemi'yi Mac için indir", description: "Vunemi 0.6.0'ı Apple Silicon ve macOS 14 veya sonrası için indir. Ücretsiz ve açık kaynak." },
   },
   hero: {
     eyebrow: "Mac için kişisel asistan",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi'nin yapabildiği her şey",
-    intro: "Ayrıntılarıyla Vunemi 0.5.1: onunla nasıl çalışırsın, nelere bağlanabilir ve kontrol nasıl sende kalır.",
+    intro: "Ayrıntılarıyla Vunemi 0.6.0: onunla nasıl çalışırsın, nelere bağlanabilir ve kontrol nasıl sende kalır.",
     chatTitle: "Vunemi ile çalışmak",
     chat: [
       { title: "Önce plan", body: "Birkaç adımlı bir işte Vunemi önce planı gösterebilir. Devam et, adımları düzenle ya da iptal et." },
@@ -194,10 +194,10 @@ export default {
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
     highlights: [
-      "Vunemi 0.5.1 Mac, Windows ve Linux için aynı gün, aynı koddan çıkıyor. Bundan sonra her yeni özellik, yalnız Mac'te olanlar dışında, üçüne birden geliyor.",
-      "Karttaki “Yalnız bu sefer izin ver” artık kapalı bir aracı, dediği gibi o tek çağrı için çalıştırıyor; önceden çağrı başarısız oluyordu. Araç sonra yine kapalı kalır.",
-      "Documents, Desktop ya da Downloads ile başlayan bir yol artık ana klasöründeki o klasöre gidiyor, Masaüstü'nde o adla yeni bir klasöre değil. Ana klasördeki gizli bir klasörün dosyası, ana klasöre nasıl ulaşılırsa ulaşılsın reddediliyor.",
-      "Windows ve Linux'ta Vunemi artık dosya taşıyor, hiçbir dosyanın üzerine yazmadan; Windows'a dikte, Linux'a cevapları sesli okuma geldi. Hangisinde neyin çalıştığı indirme sayfasında.",
+      "Yeni: takipler. Takip bir web sayfasına ya da posta kutuna belirli aralıklarla bakar, yalnız bir şey değişince haber verir; örneğin fiyat sınırının altına inince ya da yeni bir yanıt gelince. Kontrollerin çoğunu model değil düz kod yapar; sessiz bir sayfa neredeyse hiçbir şeye mal olmaz.",
+      "Sohbette iste, örneğin “bu 500 TL'nin altına inince haber ver”. Ürün kalkarsa Vunemi başka satıcılara bakar; yalnız ürün kodu birebir tutuyor, teklif yeni ve stoktaysa kendiliğinden geçer, değilse sana sorar. Hiçbir şey satın almaz, göndermez.",
+      "Model yalnızca sayfa belirsizken devreye girer; sonuç modele bağlıdır. Bazı dükkânlar otomatik okumayı engeller; o zaman takip bunu söyler. Kontroller Vunemi açıkken çalışır; Mac, Windows ve Linux'ta. Takipler olmadan da zamanlanmış işler eskisi gibi çalışır.",
+      "Windows'ta bildirim merkezinden sonradan tıklanan bir bildirim artık Vunemi'yi açıyor; bir takibin bildirimi de o takibi açıyor. Önceden hiçbir şey olmuyordu.",
     ],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],

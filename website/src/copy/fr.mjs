@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi : un assistant personnel qui fonctionne sur votre Mac", description: "Vunemi aide au quotidien. Son IA fonctionne sur votre Mac, sans compte cloud Vunemi. Vous choisissez les services externes à connecter." },
-    features: { title: "Ce que fait Vunemi", description: "E-mail, calendrier, fichiers, web et vos apps Mac, avec cartes d'approbation, annulation et limites strictes. Tout ce que sait faire Vunemi 0.5.1." },
+    features: { title: "Ce que fait Vunemi", description: "E-mail, calendrier, fichiers, web et vos apps Mac, avec cartes d'approbation, annulation et limites strictes. Tout ce que sait faire Vunemi 0.6.0." },
     screens: { title: "Captures de Vunemi", description: "De vraies captures de l'app Vunemi pour Mac, réalisées avec des données d'exemple." },
-    download: { title: "Télécharger Vunemi pour Mac", description: "Téléchargez Vunemi 0.5.1 pour Mac avec puce Apple et macOS 14 ou ultérieur. Gratuit et open source." },
+    download: { title: "Télécharger Vunemi pour Mac", description: "Téléchargez Vunemi 0.6.0 pour Mac avec puce Apple et macOS 14 ou ultérieur. Gratuit et open source." },
   },
   hero: {
     eyebrow: "Assistant personnel pour Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Tout ce que Vunemi sait faire",
-    intro: "Vunemi 0.5.1 en détail : comment travailler avec lui, à quoi il peut se connecter et comment vous gardez le contrôle.",
+    intro: "Vunemi 0.6.0 en détail : comment travailler avec lui, à quoi il peut se connecter et comment vous gardez le contrôle.",
     chatTitle: "Travailler avec Vunemi",
     chat: [
       { title: "D'abord le plan", body: "Pour une tâche en plusieurs étapes, Vunemi peut d'abord présenter son plan. Lancez-le, modifiez les étapes ou annulez." },
@@ -192,10 +192,10 @@ export default {
   downloadPage: {
     highlightsTitle: "Nouveautés de cette version",
     highlights: [
-      "Vunemi 0.5.1 sort le même jour pour Mac, Windows et Linux, à partir du même code. Désormais, chaque nouvelle fonction arrive sur les trois, sauf ce que seul un Mac possède.",
-      "« Autoriser cette fois seulement » sur une carte exécute désormais un outil désactivé pour ce seul appel, comme annoncé ; avant, l’appel échouait. L’outil reste désactivé ensuite.",
-      "Un chemin qui commence par Documents, Desktop ou Downloads mène désormais à ce dossier de votre dossier personnel, et non à un nouveau dossier du même nom sur le Bureau. Un fichier d’un dossier caché de votre dossier personnel reste refusé, quel que soit le chemin.",
-      "Sous Windows et Linux, Vunemi déplace désormais des fichiers, jamais par-dessus un autre ; Windows reçoit la dictée et Linux lit les réponses à voix haute. La page de téléchargement dit ce qui marche où.",
+      "Nouveau : les suivis. Un suivi regarde une page web ou votre boîte mail selon un horaire et ne prévient que si quelque chose change, comme un prix sous votre limite ou une nouvelle réponse. La plupart des vérifications sont du code simple, sans le modèle ; une page inchangée ne coûte presque rien.",
+      "Demandez-le dans le chat, par exemple « préviens-moi quand ceci passe sous 50 € ». Si un produit disparaît, Vunemi cherche chez d’autres vendeurs et ne change seul que si le code du produit correspond exactement et que l’offre est neuve et en stock ; sinon, il demande. Il n’achète ni n’envoie rien.",
+      "Le modèle ne sert que si une page n’est pas claire, et le résultat dépend du modèle. Certaines boutiques bloquent la lecture automatique ; le suivi le dit alors. Les vérifications ont lieu quand Vunemi est ouvert, sur Mac, Windows et Linux. Sans suivis, les tâches planifiées marchent comme avant.",
+      "Sous Windows, une notification cliquée plus tard dans le centre de notifications ouvre désormais Vunemi, et celle d’un suivi ouvre ce suivi ; avant, il ne se passait rien.",
     ],
     title: "Télécharger Vunemi",
     intro: "Gratuit et open source. Pour les Mac avec puce Apple et macOS 14 ou ultérieur.",

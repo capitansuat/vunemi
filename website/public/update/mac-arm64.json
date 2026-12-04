@@ -1,84 +1,84 @@
 {
-  "currentRelease": "0.5.1",
+  "currentRelease": "0.6.0",
   "releases": [
     {
-      "version": "0.5.1",
+      "version": "0.6.0",
       "updateTo": {
-        "version": "0.5.1",
-        "name": "Vunemi 0.5.1",
-        "pub_date": "2026-11-26T00:00:00Z",
+        "version": "0.6.0",
+        "name": "Vunemi 0.6.0",
+        "pub_date": "2026-12-04T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.5.1/Vunemi-0.5.1-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.0/Vunemi-0.6.0-arm64.zip"
       }
     }
   ],
   "sizeMb": 243,
   "notes": {
     "en": [
-      "Vunemi 0.5.1 comes out for Mac, Windows and Linux on the same day, from the same code. From now on each new feature comes to all three, apart from what only a Mac has.",
-      "“Allow just this once” on a card now runs a switched-off tool for that one call, as it says; before, the call failed. The tool stays off afterwards.",
-      "A path that starts with Documents, Desktop or Downloads now goes to that folder of your home, not to a new folder of that name on the Desktop. A file in a hidden folder of your home stays refused however the home folder is reached.",
-      "On Windows and Linux, Vunemi now moves files, never over another file; Windows gets dictation and Linux reads answers aloud. The download page says what works on each."
+      "New: watches. A watch looks at a web page or your mailbox on a schedule and tells you only when something changed, such as a price under your limit or a new reply. Most checks are plain code without the model, so a quiet page costs almost nothing and sends no notification.",
+      "Ask in chat, for example “tell me when this drops under £50”. When a product is gone, Vunemi looks at other sellers and switches by itself only when the product code matches exactly and the offer is new and in stock; otherwise it asks. It never buys or sends anything.",
+      "The model is used only when a page is unclear, and results depend on the model. Some shops block automated reading; then the watch says so. Checks run while Vunemi is open, on Mac, Windows and Linux. Without watches, scheduled tasks work as before.",
+      "On Windows, a notification clicked later in the notification center now opens Vunemi, and a watch's notification opens that watch; before, it did nothing."
     ],
     "de": [
-      "Vunemi 0.5.1 erscheint am selben Tag für Mac, Windows und Linux, aus demselben Code. Ab jetzt kommt jede neue Funktion auf alle drei, außer dem, was nur ein Mac hat.",
-      "„Nur dieses Mal erlauben“ auf einer Karte führt ein ausgeschaltetes Werkzeug jetzt wie angekündigt für diesen einen Aufruf aus; vorher schlug der Aufruf fehl. Das Werkzeug bleibt danach aus.",
-      "Ein Pfad, der mit Documents, Desktop oder Downloads beginnt, führt jetzt zu diesem Ordner in deinem Benutzerordner, nicht zu einem neuen gleichnamigen Ordner auf dem Schreibtisch. Eine Datei in einem versteckten Ordner deines Benutzerordners bleibt abgelehnt, wie auch immer er erreicht wird.",
-      "Unter Windows und Linux verschiebt Vunemi jetzt Dateien, nie über eine andere; Windows bekommt Diktieren, Linux liest Antworten vor. Die Download-Seite sagt, was wo funktioniert."
+      "Neu: Beobachtungen. Eine Beobachtung sieht nach Zeitplan auf eine Webseite oder in dein Postfach und meldet sich nur, wenn sich etwas ändert, etwa ein Preis unter deiner Grenze oder eine neue Antwort. Die meisten Prüfungen macht einfacher Code ohne Modell; eine ruhige Seite kostet fast nichts.",
+      "Bitte im Chat, zum Beispiel: „Sag Bescheid, wenn das unter 50 € fällt.“ Ist ein Produkt weg, sieht Vunemi bei anderen Händlern nach und wechselt nur von selbst, wenn die Produktnummer genau passt und das Angebot neu und auf Lager ist; sonst fragt es. Es kauft und sendet nie etwas.",
+      "Das Modell kommt nur zum Einsatz, wenn eine Seite unklar ist, und das Ergebnis hängt vom Modell ab. Manche Shops sperren automatisches Lesen; dann sagt die Beobachtung das. Geprüft wird, solange Vunemi offen ist, auf Mac, Windows und Linux. Ohne Beobachtungen laufen geplante Aufgaben wie bisher.",
+      "Unter Windows öffnet eine Benachrichtigung, die später im Benachrichtigungscenter angeklickt wird, jetzt Vunemi, und die Benachrichtigung einer Beobachtung öffnet diese Beobachtung; vorher passierte nichts."
     ],
     "es": [
-      "Vunemi 0.5.1 sale el mismo día para Mac, Windows y Linux, con el mismo código. Desde ahora, cada función nueva llega a los tres, salvo lo que solo tiene un Mac.",
-      "«Permitir solo esta vez» en una tarjeta ahora ejecuta una herramienta desactivada para esa única llamada, como dice; antes, la llamada fallaba. La herramienta sigue desactivada después.",
-      "Una ruta que empieza por Documents, Desktop o Downloads ahora va a esa carpeta de tu carpeta personal, no a una carpeta nueva con ese nombre en el Escritorio. Un archivo de una carpeta oculta de tu carpeta personal sigue rechazado, se llegue como se llegue.",
-      "En Windows y Linux, Vunemi ahora mueve archivos, nunca encima de otro; Windows recibe el dictado y Linux lee las respuestas en voz alta. La página de descarga dice qué funciona en cada uno."
+      "Nuevo: seguimientos. Un seguimiento mira una página web o tu buzón según un horario y avisa solo cuando algo cambia, como un precio por debajo de tu límite o una respuesta nueva. Casi todas las comprobaciones las hace código normal, sin el modelo; una página sin cambios casi no cuesta nada.",
+      "Pídelo en el chat, por ejemplo «avísame cuando esto baje de 50 €». Si un producto desaparece, Vunemi mira en otros vendedores y cambia por sí mismo solo si el código del producto coincide exactamente y la oferta es nueva y está en stock; si no, pregunta. Nunca compra ni envía nada.",
+      "El modelo solo interviene si una página no está clara, y el resultado depende del modelo. Algunas tiendas bloquean la lectura automática; entonces el seguimiento lo dice. Se comprueba mientras Vunemi está abierto, en Mac, Windows y Linux. Sin seguimientos, las tareas programadas siguen como antes.",
+      "En Windows, una notificación que se pulsa más tarde en el centro de notificaciones ahora abre Vunemi, y la de un seguimiento abre ese seguimiento; antes no pasaba nada."
     ],
     "fr": [
-      "Vunemi 0.5.1 sort le même jour pour Mac, Windows et Linux, à partir du même code. Désormais, chaque nouvelle fonction arrive sur les trois, sauf ce que seul un Mac possède.",
-      "« Autoriser cette fois seulement » sur une carte exécute désormais un outil désactivé pour ce seul appel, comme annoncé ; avant, l’appel échouait. L’outil reste désactivé ensuite.",
-      "Un chemin qui commence par Documents, Desktop ou Downloads mène désormais à ce dossier de votre dossier personnel, et non à un nouveau dossier du même nom sur le Bureau. Un fichier d’un dossier caché de votre dossier personnel reste refusé, quel que soit le chemin.",
-      "Sous Windows et Linux, Vunemi déplace désormais des fichiers, jamais par-dessus un autre ; Windows reçoit la dictée et Linux lit les réponses à voix haute. La page de téléchargement dit ce qui marche où."
+      "Nouveau : les suivis. Un suivi regarde une page web ou votre boîte mail selon un horaire et ne prévient que si quelque chose change, comme un prix sous votre limite ou une nouvelle réponse. La plupart des vérifications sont du code simple, sans le modèle ; une page inchangée ne coûte presque rien.",
+      "Demandez-le dans le chat, par exemple « préviens-moi quand ceci passe sous 50 € ». Si un produit disparaît, Vunemi cherche chez d’autres vendeurs et ne change seul que si le code du produit correspond exactement et que l’offre est neuve et en stock ; sinon, il demande. Il n’achète ni n’envoie rien.",
+      "Le modèle ne sert que si une page n’est pas claire, et le résultat dépend du modèle. Certaines boutiques bloquent la lecture automatique ; le suivi le dit alors. Les vérifications ont lieu quand Vunemi est ouvert, sur Mac, Windows et Linux. Sans suivis, les tâches planifiées marchent comme avant.",
+      "Sous Windows, une notification cliquée plus tard dans le centre de notifications ouvre désormais Vunemi, et celle d’un suivi ouvre ce suivi ; avant, il ne se passait rien."
     ],
     "it": [
-      "Vunemi 0.5.1 esce lo stesso giorno per Mac, Windows e Linux, dallo stesso codice. Da ora ogni nuova funzione arriva su tutti e tre, tranne ciò che ha solo un Mac.",
-      "«Consenti solo questa volta» su una scheda ora esegue uno strumento disattivato per quell’unica chiamata, come dice; prima la chiamata non riusciva. Lo strumento resta poi disattivato.",
-      "Un percorso che inizia con Documents, Desktop o Downloads ora porta a quella cartella della tua cartella Inizio, non a una nuova cartella con quel nome sulla Scrivania. Un file in una cartella nascosta della tua cartella Inizio resta rifiutato, comunque ci si arrivi.",
-      "Su Windows e Linux Vunemi ora sposta i file, mai sopra un altro; Windows riceve la dettatura e Linux legge le risposte ad alta voce. La pagina di download dice cosa funziona dove."
+      "Novità: i monitoraggi. Un monitoraggio guarda una pagina web o la tua casella di posta secondo un orario e avvisa solo quando qualcosa cambia, come un prezzo sotto il tuo limite o una nuova risposta. Quasi tutte le verifiche le fa codice normale, senza il modello; una pagina ferma costa quasi nulla.",
+      "Chiedilo in chat, per esempio «avvisami quando scende sotto i 50 €». Se un prodotto sparisce, Vunemi guarda presso altri venditori e passa da solo a uno di loro solo se il codice del prodotto coincide esattamente e l’offerta è nuova e disponibile; altrimenti chiede. Non compra e non invia mai nulla.",
+      "Il modello entra solo se una pagina non è chiara, e il risultato dipende dal modello. Alcuni negozi bloccano la lettura automatica; allora il monitoraggio lo dice. Le verifiche avvengono mentre Vunemi è aperto, su Mac, Windows e Linux. Senza monitoraggi, le attività pianificate vanno come prima.",
+      "Su Windows, una notifica cliccata più tardi nel Centro notifiche ora apre Vunemi, e quella di un monitoraggio apre quel monitoraggio; prima non succedeva nulla."
     ],
     "tr": [
-      "Vunemi 0.5.1 Mac, Windows ve Linux için aynı gün, aynı koddan çıkıyor. Bundan sonra her yeni özellik, yalnız Mac'te olanlar dışında, üçüne birden geliyor.",
-      "Karttaki “Yalnız bu sefer izin ver” artık kapalı bir aracı, dediği gibi o tek çağrı için çalıştırıyor; önceden çağrı başarısız oluyordu. Araç sonra yine kapalı kalır.",
-      "Documents, Desktop ya da Downloads ile başlayan bir yol artık ana klasöründeki o klasöre gidiyor, Masaüstü'nde o adla yeni bir klasöre değil. Ana klasördeki gizli bir klasörün dosyası, ana klasöre nasıl ulaşılırsa ulaşılsın reddediliyor.",
-      "Windows ve Linux'ta Vunemi artık dosya taşıyor, hiçbir dosyanın üzerine yazmadan; Windows'a dikte, Linux'a cevapları sesli okuma geldi. Hangisinde neyin çalıştığı indirme sayfasında."
+      "Yeni: takipler. Takip bir web sayfasına ya da posta kutuna belirli aralıklarla bakar, yalnız bir şey değişince haber verir; örneğin fiyat sınırının altına inince ya da yeni bir yanıt gelince. Kontrollerin çoğunu model değil düz kod yapar; sessiz bir sayfa neredeyse hiçbir şeye mal olmaz.",
+      "Sohbette iste, örneğin “bu 500 TL'nin altına inince haber ver”. Ürün kalkarsa Vunemi başka satıcılara bakar; yalnız ürün kodu birebir tutuyor, teklif yeni ve stoktaysa kendiliğinden geçer, değilse sana sorar. Hiçbir şey satın almaz, göndermez.",
+      "Model yalnızca sayfa belirsizken devreye girer; sonuç modele bağlıdır. Bazı dükkânlar otomatik okumayı engeller; o zaman takip bunu söyler. Kontroller Vunemi açıkken çalışır; Mac, Windows ve Linux'ta. Takipler olmadan da zamanlanmış işler eskisi gibi çalışır.",
+      "Windows'ta bildirim merkezinden sonradan tıklanan bir bildirim artık Vunemi'yi açıyor; bir takibin bildirimi de o takibi açıyor. Önceden hiçbir şey olmuyordu."
     ],
     "pt": [
-      "O Vunemi 0.5.1 sai no mesmo dia para Mac, Windows e Linux, a partir do mesmo código. De agora em diante, cada recurso novo chega aos três, exceto o que só um Mac tem.",
-      "“Permitir só desta vez” em um cartão agora executa uma ferramenta desligada para essa única chamada, como diz; antes, a chamada falhava. A ferramenta continua desligada depois.",
-      "Um caminho que começa com Documents, Desktop ou Downloads agora vai para essa pasta da sua pasta pessoal, e não para uma pasta nova com esse nome na Mesa. Um arquivo de uma pasta oculta da sua pasta pessoal continua recusado, seja qual for o caminho.",
-      "No Windows e no Linux, o Vunemi agora move arquivos, nunca por cima de outro; o Windows ganha ditado e o Linux lê as respostas em voz alta. A página de download diz o que funciona em cada um."
+      "Novo: monitoramentos. Um monitoramento olha uma página da web ou a sua caixa de e-mail num horário e só avisa quando algo muda, como um preço abaixo do seu limite ou uma resposta nova. A maior parte das verificações é feita por código comum, sem o modelo; uma página parada quase não custa nada.",
+      "Peça no chat, por exemplo “me avise quando isto ficar abaixo de R$ 200”. Quando um produto some, o Vunemi olha em outros vendedores e troca sozinho só se o código do produto coincidir exatamente e a oferta for nova e estiver em estoque; caso contrário, pergunta. Ele nunca compra nem envia nada.",
+      "O modelo só entra quando uma página não está clara, e o resultado depende do modelo. Algumas lojas bloqueiam a leitura automática; aí o monitoramento diz isso. As verificações rodam enquanto o Vunemi está aberto, no Mac, Windows e Linux. Sem monitoramentos, as tarefas agendadas seguem como antes.",
+      "No Windows, uma notificação clicada mais tarde na central de notificações agora abre o Vunemi, e a de um monitoramento abre esse monitoramento; antes, nada acontecia."
     ],
     "ru": [
-      "Vunemi 0.5.1 выходит в один день для Mac, Windows и Linux, из одного и того же кода. Отныне каждая новая функция появляется на всех трёх, кроме того, что есть только у Mac.",
-      "«Разрешить только сейчас» на карточке теперь выполняет выключенный инструмент для этого одного вызова, как и обещано; раньше вызов не удавался. Инструмент после этого остаётся выключенным.",
-      "Путь, начинающийся с Documents, Desktop или Downloads, теперь ведёт в эту папку вашей домашней папки, а не в новую папку с таким именем на рабочем столе. Файл в скрытой папке вашей домашней папки по-прежнему отклоняется, как бы к ней ни обращались.",
-      "В Windows и Linux Vunemi теперь перемещает файлы, никогда не поверх другого; в Windows появилась диктовка, в Linux — чтение ответов вслух. Что где работает, сказано на странице загрузки."
+      "Новое: отслеживания. Отслеживание по расписанию смотрит на веб-страницу или в вашу почту и сообщает, только когда что-то изменилось, например цена ниже заданной или новый ответ. Большинство проверок выполняет обычный код без модели, поэтому страница без изменений почти ничего не стоит.",
+      "Попросите в чате, например «сообщи, когда это станет дешевле 5000 ₽». Если товара больше нет, Vunemi смотрит у других продавцов и переключается сам, только если код товара совпадает точно, а предложение новое и в наличии; иначе спрашивает. Он никогда ничего не покупает и не отправляет.",
+      "Модель подключается, только когда страница неясна, и результат зависит от модели. Некоторые магазины блокируют автоматическое чтение; тогда отслеживание об этом сообщает. Проверки идут, пока Vunemi открыт, на Mac, Windows и Linux. Без отслеживаний запланированные задачи работают как раньше.",
+      "В Windows уведомление, нажатое позже в центре уведомлений, теперь открывает Vunemi, а уведомление отслеживания открывает это отслеживание; раньше ничего не происходило."
     ],
     "zh": [
-      "Vunemi 0.5.1 在同一天、用同一份代码发布到 Mac、Windows 和 Linux。从现在起，每个新功能都会同时来到这三个系统，只有 Mac 才有的功能除外。",
-      "卡片上的“仅允许这一次”现在会像它说的那样，只为这一次调用运行一个已关闭的工具；以前这次调用会失败。之后工具仍保持关闭。",
-      "以 Documents、Desktop 或 Downloads 开头的路径，现在会指向你主文件夹里的那个文件夹，而不是在桌面上新建一个同名文件夹。主文件夹里隐藏文件夹中的文件，无论怎样访问主文件夹，都依然被拒绝。",
-      "在 Windows 和 Linux 上，Vunemi 现在可以移动文件，绝不覆盖其他文件；Windows 有了听写，Linux 可以朗读回答。哪个系统能用什么，见下载页。"
+      "新功能：监控。监控按设定的时间查看一个网页或你的邮箱，只在有变化时才通知你，例如价格降到你设定的数字以下，或收到新的回复。大多数检查由普通代码完成，不用模型，所以没有变化的页面几乎没有成本，也不会产生通知。",
+      "在聊天里提出即可，例如“降到 100 元以下时告诉我”。商品下架时，Vunemi 会到其他卖家处查看，只有在商品编码完全一致、商品为全新且有货时才会自行切换；否则会先问你。它绝不会购买或发送任何东西。",
+      "只有页面不清楚时才会用到模型，效果取决于模型。有些商店会阻止自动读取，这时监控会如实说明。检查在 Vunemi 打开时进行，支持 Mac、Windows 和 Linux。没有监控时，计划任务照常工作。",
+      "在 Windows 上，稍后在通知中心点击的通知现在会打开 Vunemi，监控的通知会打开对应的监控；以前点击没有任何反应。"
     ],
     "ja": [
-      "Vunemi 0.5.1 は Mac、Windows、Linux 向けに同じ日に、同じコードから公開されます。今後、新しい機能は Mac にしかないものを除き、3 つすべてに届きます。",
-      "カードの「今回だけ許可」は、オフにしたツールをその 1 回の呼び出しだけ、表示どおり実行するようになりました。以前は呼び出しが失敗していました。ツールはその後もオフのままです。",
-      "Documents、Desktop、Downloads で始まるパスは、デスクトップに同じ名前の新しいフォルダーを作らず、ホームフォルダーのそのフォルダーを指すようになりました。ホームフォルダー内の隠しフォルダーのファイルは、どのようにたどっても拒否されます。",
-      "Windows と Linux でファイルを移動できるようになりました。ほかのファイルを上書きすることはありません。Windows では音声入力、Linux では回答の読み上げが使えます。どこで何が使えるかはダウンロードページにあります。"
+      "新機能：ウォッチ。ウォッチは決めた間隔でウェブページやメールボックスを確認し、何かが変わったときだけ知らせます。たとえば価格が上限を下回ったときや、新しい返信が届いたときです。確認のほとんどはモデルを使わない通常のコードが行うので、変化のないページはほとんど負担になりません。",
+      "チャットで「これが5,000円を下回ったら教えて」のように頼んでください。商品がなくなると、Vunemi は他の販売元を探し、商品コードが完全に一致し、新品で在庫がある場合にだけ自動で切り替えます。それ以外は確認を求めます。購入や送信は一切しません。",
+      "モデルはページの内容がはっきりしないときだけ使い、結果はモデルによって変わります。自動での読み取りを拒むショップもあり、その場合ウォッチはそう伝えます。確認は Vunemi が開いている間、Mac、Windows、Linux で行われます。ウォッチがなくても、予定されたタスクはこれまでどおり動きます。",
+      "Windows で、あとから通知センターでクリックした通知が Vunemi を開くようになりました。ウォッチの通知はそのウォッチを開きます。以前は何も起きませんでした。"
     ],
     "ko": [
-      "Vunemi 0.5.1은 Mac, Windows, Linux용으로 같은 날, 같은 코드에서 나옵니다. 이제부터 새 기능은 Mac에만 있는 것을 빼고 세 곳 모두에 들어갑니다.",
-      "카드의 '이번만 허용'은 이제 꺼 둔 도구를 그 한 번의 호출에 한해 표시된 대로 실행합니다. 전에는 호출이 실패했습니다. 도구는 그 후에도 꺼진 상태로 있습니다.",
-      "Documents, Desktop 또는 Downloads로 시작하는 경로는 이제 데스크탑에 같은 이름의 새 폴더를 만들지 않고 홈 폴더의 해당 폴더로 갑니다. 홈 폴더 안 숨김 폴더의 파일은 홈 폴더에 어떻게 접근하든 거부됩니다.",
-      "Windows와 Linux에서 Vunemi는 이제 파일을 옮기며 다른 파일을 덮어쓰지 않습니다. Windows에는 받아쓰기, Linux에는 답변 읽어 주기가 추가되었습니다. 어디서 무엇이 되는지는 다운로드 페이지에 있습니다."
+      "새 기능: 모니터링. 모니터링은 정해 둔 간격으로 웹 페이지나 메일함을 살펴보고, 무언가 바뀌었을 때만 알려 줍니다. 예를 들어 가격이 정한 금액 아래로 내려갔거나 새 답장이 왔을 때입니다. 확인의 대부분은 모델 없이 일반 코드가 처리하므로, 바뀌지 않은 페이지는 비용이 거의 들지 않습니다.",
+      "채팅에서 \"이게 5만 원 아래로 내려가면 알려 줘\"처럼 요청하세요. 상품이 사라지면 Vunemi가 다른 판매처를 살펴보고, 상품 코드가 정확히 일치하며 새 상품이고 재고가 있을 때만 스스로 바꿉니다. 그렇지 않으면 물어봅니다. 무엇을 사거나 보내는 일은 절대 하지 않습니다.",
+      "모델은 페이지가 불분명할 때만 쓰이며, 결과는 모델에 따라 다릅니다. 자동 읽기를 막는 쇼핑몰도 있는데, 그러면 모니터링이 그렇다고 알려 줍니다. 확인은 Vunemi가 열려 있는 동안 Mac, Windows, Linux에서 이루어집니다. 모니터링이 없어도 예약된 작업은 전과 같이 동작합니다.",
+      "Windows에서 나중에 알림 센터에서 클릭한 알림이 이제 Vunemi를 엽니다. 모니터링 알림은 그 모니터링을 엽니다. 전에는 아무 일도 일어나지 않았습니다."
     ]
   }
 }

@@ -1,53 +1,53 @@
 {
-  "currentRelease": "0.5.1",
+  "currentRelease": "0.6.0",
   "releases": [
     {
-      "version": "0.5.1",
+      "version": "0.6.0",
       "updateTo": {
-        "version": "0.5.1",
-        "name": "Vunemi 0.5.1",
-        "pub_date": "2026-11-26T00:00:00Z",
+        "version": "0.6.0",
+        "name": "Vunemi 0.6.0",
+        "pub_date": "2026-12-04T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.5.1-linux.1/Vunemi-0.5.1-linux-x86_64.AppImage",
-        "sha256": "5c8868a9fb703f0210d52c7bf27b4a8d53a00632e169742010b433241abf36eb",
-        "signature": "khoe/AIr3NeUYmWHTv88S4wIoFpf1dF/LTq2dbyw4F5BXWgOXJXb3hV8bFyefYAYilYxP+iASegcYHlW8uNtCQ=="
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.0-linux.1/Vunemi-0.6.0-linux-x86_64.AppImage",
+        "sha256": "0aa2c469f0c9341b90a0bb069cae4a92687dab9780348b2ba36a5272bb202682",
+        "signature": "BpUhvmKb1kvBSS4EfHk6G6nnjyQJW6eZ1vocZB4quWIGFWtESVlhjHFudX/4IQ/y4mygyjP2H8FQbA3i4WntBg=="
       }
     }
   ],
   "sizeMb": 133,
   "notes": {
     "en": [
-      "Moving files, and voice chat reads answers aloud with a voice that comes with the app."
+      "Watches, which tell you only when a web page or your mailbox changes."
     ],
     "de": [
-      "Dateien verschieben, und der Sprachchat liest Antworten mit einer Stimme vor, die mit der App kommt."
+      "Beobachtungen, die sich nur melden, wenn sich eine Webseite oder dein Postfach ändert."
     ],
     "es": [
-      "Mover archivos, y el chat de voz lee las respuestas con una voz que viene con la app."
+      "Seguimientos, que avisan solo cuando cambia una página web o tu buzón."
     ],
     "fr": [
-      "Le déplacement de fichiers, et la discussion vocale lit les réponses avec une voix fournie avec l’app."
+      "Les suivis, qui ne préviennent que si une page web ou votre boîte mail change."
     ],
     "it": [
-      "Lo spostamento dei file, e la chat vocale legge le risposte con una voce inclusa nell’app."
+      "I monitoraggi, che avvisano solo quando cambia una pagina web o la tua casella di posta."
     ],
     "tr": [
-      "Dosya taşıma; sesli sohbet de cevapları uygulamayla gelen bir sesle okuyor."
+      "Yalnız bir web sayfası ya da posta kutun değişince haber veren takipler."
     ],
     "pt": [
-      "Mover arquivos, e o chat por voz lê as respostas com uma voz que vem com o app."
+      "Monitoramentos, que só avisam quando uma página da web ou a sua caixa de e-mail muda."
     ],
     "ru": [
-      "Перемещение файлов, а голосовой чат читает ответы голосом, который поставляется с приложением."
+      "Отслеживания, которые сообщают, только когда меняется веб-страница или почта."
     ],
     "zh": [
-      "移动文件，语音聊天用随应用提供的语音朗读回答。"
+      "监控：只在网页或邮箱有变化时通知你。"
     ],
     "ja": [
-      "ファイルの移動に加え、ボイスチャットがアプリ同梱の音声で回答を読み上げます。"
+      "ウェブページやメールボックスが変わったときだけ知らせるウォッチ。"
     ],
     "ko": [
-      "파일 이동, 그리고 음성 채팅이 앱에 포함된 음성으로 답변을 읽어 줍니다."
+      "웹 페이지나 메일함이 바뀔 때만 알려 주는 모니터링."
     ]
   }
 }

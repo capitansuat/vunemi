@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi：在你的 Mac 上运行的个人助理", description: "Vunemi 帮你处理日常事务。AI 在你的 Mac 上运行，无需 Vunemi 云账号；由你选择要连接的外部服务。" },
-    features: { title: "Vunemi 能做什么", description: "邮件、日历、文件、网页和 Mac 应用，配有确认卡片、撤销功能和明确的限制。Vunemi 0.5.1 的全部功能。" },
+    features: { title: "Vunemi 能做什么", description: "邮件、日历、文件、网页和 Mac 应用，配有确认卡片、撤销功能和明确的限制。Vunemi 0.6.0 的全部功能。" },
     screens: { title: "Vunemi 应用画面", description: "Mac 版 Vunemi 的真实画面，使用示例数据截取。" },
-    download: { title: "下载 Mac 版 Vunemi", description: "下载 Vunemi 0.5.1，适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。免费且开源。" },
+    download: { title: "下载 Mac 版 Vunemi", description: "下载 Vunemi 0.6.0，适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。免费且开源。" },
   },
   hero: {
     eyebrow: "Mac 上的个人助理",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi 的全部功能",
-    intro: "详细了解 Vunemi 0.5.1：如何与它协作、它能连接什么，以及你如何保持掌控。",
+    intro: "详细了解 Vunemi 0.6.0：如何与它协作、它能连接什么，以及你如何保持掌控。",
     chatTitle: "与 Vunemi 协作",
     chat: [
       { title: "先看计划", body: "遇到需要多个步骤的任务，Vunemi 可以先给出计划。你可以开始执行、编辑步骤或取消。" },
@@ -192,10 +192,10 @@ export default {
   downloadPage: {
     highlightsTitle: "本次更新",
     highlights: [
-      "Vunemi 0.5.1 在同一天、用同一份代码发布到 Mac、Windows 和 Linux。从现在起，每个新功能都会同时来到这三个系统，只有 Mac 才有的功能除外。",
-      "卡片上的“仅允许这一次”现在会像它说的那样，只为这一次调用运行一个已关闭的工具；以前这次调用会失败。之后工具仍保持关闭。",
-      "以 Documents、Desktop 或 Downloads 开头的路径，现在会指向你主文件夹里的那个文件夹，而不是在桌面上新建一个同名文件夹。主文件夹里隐藏文件夹中的文件，无论怎样访问主文件夹，都依然被拒绝。",
-      "在 Windows 和 Linux 上，Vunemi 现在可以移动文件，绝不覆盖其他文件；Windows 有了听写，Linux 可以朗读回答。哪个系统能用什么，见下载页。",
+      "新功能：监控。监控按设定的时间查看一个网页或你的邮箱，只在有变化时才通知你，例如价格降到你设定的数字以下，或收到新的回复。大多数检查由普通代码完成，不用模型，所以没有变化的页面几乎没有成本，也不会产生通知。",
+      "在聊天里提出即可，例如“降到 100 元以下时告诉我”。商品下架时，Vunemi 会到其他卖家处查看，只有在商品编码完全一致、商品为全新且有货时才会自行切换；否则会先问你。它绝不会购买或发送任何东西。",
+      "只有页面不清楚时才会用到模型，效果取决于模型。有些商店会阻止自动读取，这时监控会如实说明。检查在 Vunemi 打开时进行，支持 Mac、Windows 和 Linux。没有监控时，计划任务照常工作。",
+      "在 Windows 上，稍后在通知中心点击的通知现在会打开 Vunemi，监控的通知会打开对应的监控；以前点击没有任何反应。",
     ],
     title: "下载 Vunemi",
     intro: "免费且开源。适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。",

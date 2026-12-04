@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: ein persönlicher Assistent, der auf deinem Mac läuft", description: "Vunemi hilft im Alltag. Die KI läuft auf deinem Mac, ohne Vunemi-Cloud-Konto. Du entscheidest, welche externen Dienste du verbindest." },
-    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.5.1 kann." },
+    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.6.0 kann." },
     screens: { title: "Vunemi-Ansichten", description: "Echte Ansichten der Vunemi-App für den Mac, mit Beispieldaten aufgenommen." },
-    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.5.1 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
+    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.6.0 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
   },
   hero: {
     eyebrow: "Persönlicher Assistent für den Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Alles, was Vunemi kann",
-    intro: "Vunemi 0.5.1 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
+    intro: "Vunemi 0.6.0 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
     chatTitle: "Mit Vunemi arbeiten",
     chat: [
       { title: "Erst der Plan", body: "Bei Aufgaben mit mehreren Schritten kann Vunemi zuerst den Plan zeigen. Leg los, bearbeite die Schritte oder brich ab." },
@@ -192,10 +192,10 @@ export default {
   downloadPage: {
     highlightsTitle: "Neu in dieser Version",
     highlights: [
-      "Vunemi 0.5.1 erscheint am selben Tag für Mac, Windows und Linux, aus demselben Code. Ab jetzt kommt jede neue Funktion auf alle drei, außer dem, was nur ein Mac hat.",
-      "„Nur dieses Mal erlauben“ auf einer Karte führt ein ausgeschaltetes Werkzeug jetzt wie angekündigt für diesen einen Aufruf aus; vorher schlug der Aufruf fehl. Das Werkzeug bleibt danach aus.",
-      "Ein Pfad, der mit Documents, Desktop oder Downloads beginnt, führt jetzt zu diesem Ordner in deinem Benutzerordner, nicht zu einem neuen gleichnamigen Ordner auf dem Schreibtisch. Eine Datei in einem versteckten Ordner deines Benutzerordners bleibt abgelehnt, wie auch immer er erreicht wird.",
-      "Unter Windows und Linux verschiebt Vunemi jetzt Dateien, nie über eine andere; Windows bekommt Diktieren, Linux liest Antworten vor. Die Download-Seite sagt, was wo funktioniert.",
+      "Neu: Beobachtungen. Eine Beobachtung sieht nach Zeitplan auf eine Webseite oder in dein Postfach und meldet sich nur, wenn sich etwas ändert, etwa ein Preis unter deiner Grenze oder eine neue Antwort. Die meisten Prüfungen macht einfacher Code ohne Modell; eine ruhige Seite kostet fast nichts.",
+      "Bitte im Chat, zum Beispiel: „Sag Bescheid, wenn das unter 50 € fällt.“ Ist ein Produkt weg, sieht Vunemi bei anderen Händlern nach und wechselt nur von selbst, wenn die Produktnummer genau passt und das Angebot neu und auf Lager ist; sonst fragt es. Es kauft und sendet nie etwas.",
+      "Das Modell kommt nur zum Einsatz, wenn eine Seite unklar ist, und das Ergebnis hängt vom Modell ab. Manche Shops sperren automatisches Lesen; dann sagt die Beobachtung das. Geprüft wird, solange Vunemi offen ist, auf Mac, Windows und Linux. Ohne Beobachtungen laufen geplante Aufgaben wie bisher.",
+      "Unter Windows öffnet eine Benachrichtigung, die später im Benachrichtigungscenter angeklickt wird, jetzt Vunemi, und die Benachrichtigung einer Beobachtung öffnet diese Beobachtung; vorher passierte nichts.",
     ],
     title: "Vunemi herunterladen",
     intro: "Kostenlos und Open Source. Für Macs mit Apple Silicon und macOS 14 oder neuer.",

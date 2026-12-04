@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: 내 Mac에서 실행되는 개인 비서", description: "Vunemi는 일상 업무를 돕습니다. AI는 Mac에서 실행되며 Vunemi 클라우드 계정이 필요 없습니다. 연결할 외부 서비스를 직접 선택합니다." },
-    features: { title: "Vunemi가 하는 일", description: "이메일, 캘린더, 파일, 웹, Mac 앱까지. 승인 카드, 실행 취소, 분명한 한계와 함께. Vunemi 0.5.1의 모든 기능입니다." },
+    features: { title: "Vunemi가 하는 일", description: "이메일, 캘린더, 파일, 웹, Mac 앱까지. 승인 카드, 실행 취소, 분명한 한계와 함께. Vunemi 0.6.0의 모든 기능입니다." },
     screens: { title: "Vunemi 화면", description: "Mac용 Vunemi 앱의 실제 화면으로, 샘플 데이터로 촬영했습니다." },
-    download: { title: "Mac용 Vunemi 다운로드", description: "Apple 실리콘, macOS 14 이상 Mac용 Vunemi 0.5.1을 다운로드하세요. 무료 오픈 소스입니다." },
+    download: { title: "Mac용 Vunemi 다운로드", description: "Apple 실리콘, macOS 14 이상 Mac용 Vunemi 0.6.0을 다운로드하세요. 무료 오픈 소스입니다." },
   },
   hero: {
     eyebrow: "Mac을 위한 개인 비서",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi가 할 수 있는 모든 것",
-    intro: "Vunemi 0.5.1 자세히 보기: 함께 일하는 방법, 연결할 수 있는 것, 그리고 주도권을 지키는 방법.",
+    intro: "Vunemi 0.6.0 자세히 보기: 함께 일하는 방법, 연결할 수 있는 것, 그리고 주도권을 지키는 방법.",
     chatTitle: "Vunemi와 함께 일하기",
     chat: [
       { title: "계획 먼저", body: "여러 단계가 필요한 작업이면 Vunemi가 먼저 계획을 보여 줄 수 있습니다. 진행하거나, 단계를 고치거나, 취소하세요." },
@@ -192,10 +192,10 @@ export default {
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
     highlights: [
-      "Vunemi 0.5.1은 Mac, Windows, Linux용으로 같은 날, 같은 코드에서 나옵니다. 이제부터 새 기능은 Mac에만 있는 것을 빼고 세 곳 모두에 들어갑니다.",
-      "카드의 '이번만 허용'은 이제 꺼 둔 도구를 그 한 번의 호출에 한해 표시된 대로 실행합니다. 전에는 호출이 실패했습니다. 도구는 그 후에도 꺼진 상태로 있습니다.",
-      "Documents, Desktop 또는 Downloads로 시작하는 경로는 이제 데스크탑에 같은 이름의 새 폴더를 만들지 않고 홈 폴더의 해당 폴더로 갑니다. 홈 폴더 안 숨김 폴더의 파일은 홈 폴더에 어떻게 접근하든 거부됩니다.",
-      "Windows와 Linux에서 Vunemi는 이제 파일을 옮기며 다른 파일을 덮어쓰지 않습니다. Windows에는 받아쓰기, Linux에는 답변 읽어 주기가 추가되었습니다. 어디서 무엇이 되는지는 다운로드 페이지에 있습니다.",
+      "새 기능: 모니터링. 모니터링은 정해 둔 간격으로 웹 페이지나 메일함을 살펴보고, 무언가 바뀌었을 때만 알려 줍니다. 예를 들어 가격이 정한 금액 아래로 내려갔거나 새 답장이 왔을 때입니다. 확인의 대부분은 모델 없이 일반 코드가 처리하므로, 바뀌지 않은 페이지는 비용이 거의 들지 않습니다.",
+      "채팅에서 \"이게 5만 원 아래로 내려가면 알려 줘\"처럼 요청하세요. 상품이 사라지면 Vunemi가 다른 판매처를 살펴보고, 상품 코드가 정확히 일치하며 새 상품이고 재고가 있을 때만 스스로 바꿉니다. 그렇지 않으면 물어봅니다. 무엇을 사거나 보내는 일은 절대 하지 않습니다.",
+      "모델은 페이지가 불분명할 때만 쓰이며, 결과는 모델에 따라 다릅니다. 자동 읽기를 막는 쇼핑몰도 있는데, 그러면 모니터링이 그렇다고 알려 줍니다. 확인은 Vunemi가 열려 있는 동안 Mac, Windows, Linux에서 이루어집니다. 모니터링이 없어도 예약된 작업은 전과 같이 동작합니다.",
+      "Windows에서 나중에 알림 센터에서 클릭한 알림이 이제 Vunemi를 엽니다. 모니터링 알림은 그 모니터링을 엽니다. 전에는 아무 일도 일어나지 않았습니다.",
     ],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",
