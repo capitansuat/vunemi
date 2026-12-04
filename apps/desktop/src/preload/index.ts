@@ -279,6 +279,7 @@ const api: VunemiApi = {
     ipcRenderer.on(CH.watchesOpen, handler);
     return () => ipcRenderer.removeListener(CH.watchesOpen, handler);
   },
+  takeWatchOpen: () => ipcRenderer.invoke(CH.watchesTakeOpen),
   sendBattery: (level) => ipcRenderer.send(CH.watchesBattery, level),
   onArtefacts: (listener) => {
     const handler = (_e: IpcRendererEvent, rows: ArtefactView[]) => listener(rows);

@@ -33,6 +33,12 @@ describe("remote debugging", () => {
     expect(remoteDebugging(["Vunemi"])).toBe(false);
   });
 
+  it("is not read from what comes after \"--\", where a vunemi: link's text lands", () => {
+    expect(remoteDebugging(["Vunemi.exe", "--", "vunemi://a", "--remote-debugging-port=1", "vunemi://watch/x"])).toBe(false);
+    expect(remoteDebugging(["Vunemi.exe", "--", "--remote-debugging-pipe"])).toBe(false);
+    expect(remoteDebugging(["Vunemi.exe", "--remote-debugging-port=9333", "--", "vunemi://open"])).toBe(true);
+  });
+
   it("is allowed only by a build that says it is a local test build", () => {
     expect(isLocalTestBuild(JSON.stringify({ name: "@vunemi/desktop", vunemiLocalTestBuild: true }))).toBe(true);
     expect(isLocalTestBuild(JSON.stringify({ name: "@vunemi/desktop" }))).toBe(false);

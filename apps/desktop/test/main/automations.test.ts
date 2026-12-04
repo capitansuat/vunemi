@@ -242,6 +242,9 @@ describe("suggested tasks", () => {
   it("finish with their first line, short and plain", () => {
     expect(summaryLine("\n\n## **3 emails** are waiting for your reply.\n- Ada: invoice")).toBe("3 emails are waiting for your reply.");
     expect(summaryLine("")).toBe("");
+    // Cut at the limit, an emoji is kept whole or left out, never halved.
+    const cut = summaryLine("x".repeat(198) + "\u{1F600}tail");
+    expect(cut).toBe("x".repeat(198) + "…");
     const long = summaryLine("x".repeat(500));
     expect(long).toHaveLength(200);
     expect(long.endsWith("…")).toBe(true);

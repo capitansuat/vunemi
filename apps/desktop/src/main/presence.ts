@@ -13,6 +13,7 @@ import { join } from "node:path";
 import type { AgentEvent } from "@vunemi/agent-core";
 import { onLocaleChange, t } from "@vunemi/i18n";
 import { emergencyStopAccelerator } from "../shared/ipc.js";
+import { cutText } from "./toast-xml.js";
 
 export interface RunControls {
   show(): void;
@@ -24,6 +25,8 @@ export interface RunControls {
   reportProblem(): void;
   /** While Vunemi is locked, a notification says that something happened, not what. */
   locked?(): boolean;
+  /** On Windows, the toast's own XML, so a click on it later in Action Center still opens Vunemi. */
+  toastXml?(title: string, body: string): string | undefined;
 }
 
 /** A meeting being recorded, as the menu bar offers it. */
@@ -151,7 +154,9 @@ export class Presence {
     if (!Notification.isSupported()) return;
     // A locked Vunemi shouldn't read the plan or the answer out on the screen.
     const hidden = this.controls.locked?.() === true;
-    const n = new Notification({ title, body: hidden ? t("lock.notification") : body.slice(0, 220), subtitle: hidden ? "" : subtitle.slice(0, 120), silent: false });
+    const shownBody = hidden ? t("lock.notification") : cutText(body, 220);
+    const xml = this.controls.toastXml?.(title, shownBody);
+    const n = new Notification({ title, body: shownBody, subtitle: hidden ? "" : cutText(subtitle, 120), silent: false, ...(xml && { toastXml: xml }) });
     n.on("click", () => this.controls.show());
     n.show();
   }

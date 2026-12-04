@@ -45,6 +45,8 @@ export function App() {
   // watches whether a model may be started (not on battery below 20%).
   useEffect(() => {
     const offWatch = window.vunemi.onWatchOpen((id) => useStore.getState().openWatch(id));
+    // One asked for before this page was listening (a cold start from a notification).
+    void window.vunemi.takeWatchOpen().then((id) => id && useStore.getState().openWatch(id)).catch(() => {});
     let battery: BatteryLike | null = null;
     const tell = () => window.vunemi.sendBattery(battery ? battery.level : null);
     void (navigator as Navigator & { getBattery?: () => Promise<BatteryLike> }).getBattery?.()
