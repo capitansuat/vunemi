@@ -10,6 +10,7 @@
  * strictly: `vunemi://watch/<id>` with an id as the store makes them, or
  * nothing but the window. It never starts, changes or says anything.
  */
+import { win32 } from "node:path";
 
 /** The installer's id (package.json build.appId): its Start menu shortcut carries it. */
 export const TOAST_APP_ID = "com.vunemi.app";
@@ -59,20 +60,44 @@ export function routeLaunch(launch: ToastLaunch, state: { locked: boolean; has: 
 interface ToastApp {
   setAppUserModelId(id: string): void;
   setAsDefaultProtocolClient(protocol: string, path?: string, args?: string[]): boolean;
+  isDefaultProtocolClient(protocol: string, path?: string, args?: string[]): boolean;
+  getApplicationInfoForProtocol(url: string): Promise<{ path: string }>;
 }
+
+/** The uninstaller NSIS leaves next to an installed Vunemi.exe (electron-builder's UNINSTALL_FILENAME). */
+const UNINSTALLER = "Uninstall Vunemi.exe";
 
 /**
  * Windows only, and only a packaged app (installed or copied): toasts go out
  * under the installer's id, so Windows files them under "Vunemi", and the
- * scheme points at this copy. A development run keeps Electron's own id and
- * leaves the scheme to the installed app. Returns whether toasts carry a launch URL.
+ * scheme is claimed for this exe (claimScheme). A development run keeps
+ * Electron's own id and leaves the scheme to the installed app. Returns
+ * whether toasts carry a launch URL.
  */
-export function registerToastLaunch(app: ToastApp, opts: { platform: string; packaged: boolean; execPath: string }): boolean {
+export function registerToastLaunch(app: ToastApp, opts: { platform: string; packaged: boolean; execPath: string; exists: (path: string) => boolean }): boolean {
   if (opts.platform !== "win32" || !opts.packaged) return false;
   app.setAppUserModelId(TOAST_APP_ID);
-  // "--" before the URL: nothing a link carries is ever read as a Chromium switch.
-  if (!app.setAsDefaultProtocolClient(SCHEME, opts.execPath, ["--"])) console.warn("[toast] could not register the vunemi: scheme");
+  void claimScheme(app, opts).then(
+    (outcome) => outcome === "left" && console.warn("[toast] vunemi: links stay with the Vunemi that has them"),
+    (err: unknown) => console.warn(`[toast] could not register the vunemi: scheme: ${String(err)}`),
+  );
   return true;
+}
+
+/**
+ * Points vunemi: links at this exe, with "--" before the URL so nothing a
+ * link carries is ever read as a Chromium switch. Not rewritten when it
+ * already does. The installed app (an uninstaller beside its exe) always
+ * takes it; a copy that isn't installed only when no handler is there or
+ * the handler's exe is gone, so it never takes links from an installed app.
+ */
+export async function claimScheme(app: ToastApp, opts: { execPath: string; exists: (path: string) => boolean }): Promise<"ours" | "registered" | "left"> {
+  if (app.isDefaultProtocolClient(SCHEME, opts.execPath, ["--"])) return "ours";
+  if (!opts.exists(win32.join(win32.dirname(opts.execPath), UNINSTALLER))) {
+    const handler = await app.getApplicationInfoForProtocol(OPEN_URL).then((info) => info.path, () => "");
+    if (handler && opts.exists(handler)) return "left";
+  }
+  return app.setAsDefaultProtocolClient(SCHEME, opts.execPath, ["--"]) ? "registered" : "left";
 }
 
 /**

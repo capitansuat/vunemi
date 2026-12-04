@@ -158,7 +158,7 @@ if (app.isPackaged) app.setPath("userData", join(app.getPath("appData"), "Vunemi
 if (!app.requestSingleInstanceLock()) app.exit(0);
 // Windows: toasts under the installer's id, with a vunemi:// URL a click in
 // Action Center still opens Vunemi with (toast-launch.ts). Before any toast.
-const toastLaunch = registerToastLaunch(app, { platform: platform.id, packaged: app.isPackaged, execPath: process.execPath });
+const toastLaunch = registerToastLaunch(app, { platform: platform.id, packaged: app.isPackaged, execPath: process.execPath, exists: existsSync });
 /** A toast's URL that came while the first window was not there yet. */
 let pendingLaunch: ToastLaunch | null = null;
 app.on("second-instance", (_event, argv) => {

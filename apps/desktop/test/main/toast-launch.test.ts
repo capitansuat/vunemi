@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { launchFromArgv, OPEN_URL, PendingOpen, parseLaunchUrl, registerToastLaunch, routeLaunch, TOAST_APP_ID, watchLaunchUrl } from "../../src/main/toast-launch.js";
+import { claimScheme, launchFromArgv, OPEN_URL, PendingOpen, parseLaunchUrl, registerToastLaunch, routeLaunch, TOAST_APP_ID, watchLaunchUrl } from "../../src/main/toast-launch.js";
 import { cutText, escapeXml, toastXml, xmlText } from "../../src/main/toast-xml.js";
 
 const ID = "3f2a9c1e-7b4d-4e8a-9c21-0d5e6f7a8b9c";
@@ -88,30 +88,69 @@ describe("what a launch may do", () => {
 });
 
 describe("registering for toasts", () => {
-  const fakeApp = () => ({ setAppUserModelId: vi.fn(), setAsDefaultProtocolClient: vi.fn(() => true) });
+  const INSTALLED = "C:\\Users\\u\\AppData\\Local\\Programs\\@vunemidesktop\\Vunemi.exe";
+  const UNINSTALLER = "C:\\Users\\u\\AppData\\Local\\Programs\\@vunemidesktop\\Uninstall Vunemi.exe";
+  const COPY = "C:\\tmp\\win-unpacked\\Vunemi.exe";
+  const fakeApp = (opts: { ours?: boolean; handler?: string | null } = {}) => ({
+    setAppUserModelId: vi.fn(),
+    setAsDefaultProtocolClient: vi.fn(() => true),
+    isDefaultProtocolClient: vi.fn(() => opts.ours === true),
+    getApplicationInfoForProtocol: vi.fn(async () => {
+      if (!opts.handler) throw new Error("no handler");
+      return { path: opts.handler };
+    }),
+  });
+  const files = (...present: string[]) => (path: string) => present.some((p) => p.toLowerCase() === path.toLowerCase());
 
-  it("an installed or copied Windows app: its installer's id, and the scheme for this copy", () => {
-    const app = fakeApp();
-    expect(registerToastLaunch(app, { platform: "win32", packaged: true, execPath: "C:\\V\\Vunemi.exe" })).toBe(true);
+  it("a packaged Windows app goes out under its installer's id", () => {
+    const app = fakeApp({ ours: true });
+    expect(registerToastLaunch(app, { platform: "win32", packaged: true, execPath: INSTALLED, exists: files(INSTALLED, UNINSTALLER) })).toBe(true);
     expect(app.setAppUserModelId).toHaveBeenCalledWith(TOAST_APP_ID);
     expect(TOAST_APP_ID).toBe("com.vunemi.app");
-    // Nothing after the URL is ever read as a switch.
-    expect(app.setAsDefaultProtocolClient).toHaveBeenCalledWith("vunemi", "C:\\V\\Vunemi.exe", ["--"]);
+  });
+
+  it("the scheme is left alone when it already opens this exe", async () => {
+    const app = fakeApp({ ours: true });
+    expect(await claimScheme(app, { execPath: INSTALLED, exists: files(INSTALLED, UNINSTALLER) })).toBe("ours");
+    expect(app.isDefaultProtocolClient).toHaveBeenCalledWith("vunemi", INSTALLED, ["--"]);
+    expect(app.setAsDefaultProtocolClient).not.toHaveBeenCalled();
+  });
+
+  it("the installed app takes it, from a copy too; nothing after the URL is read as a switch", async () => {
+    const app = fakeApp({ handler: COPY });
+    expect(await claimScheme(app, { execPath: INSTALLED, exists: files(INSTALLED, UNINSTALLER, COPY) })).toBe("registered");
+    expect(app.setAsDefaultProtocolClient).toHaveBeenCalledWith("vunemi", INSTALLED, ["--"]);
+  });
+
+  it("a copy that isn't installed never takes it from an app that is there", async () => {
+    const app = fakeApp({ handler: INSTALLED });
+    expect(await claimScheme(app, { execPath: COPY, exists: files(INSTALLED, UNINSTALLER, COPY) })).toBe("left");
+    expect(app.setAsDefaultProtocolClient).not.toHaveBeenCalled();
+  });
+
+  it("a copy takes it when there is none, or its exe is gone", async () => {
+    for (const handler of [null, "C:\\old\\Vunemi.exe"]) {
+      const app = fakeApp({ handler });
+      expect(await claimScheme(app, { execPath: COPY, exists: files(COPY) })).toBe("registered");
+      expect(app.setAsDefaultProtocolClient).toHaveBeenCalledWith("vunemi", COPY, ["--"]);
+    }
   });
 
   it("a development run keeps Electron's own id and takes no scheme from the installed app", () => {
     const app = fakeApp();
-    expect(registerToastLaunch(app, { platform: "win32", packaged: false, execPath: "electron.exe" })).toBe(false);
+    expect(registerToastLaunch(app, { platform: "win32", packaged: false, execPath: "electron.exe", exists: files() })).toBe(false);
     expect(app.setAppUserModelId).not.toHaveBeenCalled();
     expect(app.setAsDefaultProtocolClient).not.toHaveBeenCalled();
+    expect(app.isDefaultProtocolClient).not.toHaveBeenCalled();
   });
 
   it("the Mac and Linux are left as they are", () => {
     for (const platform of ["darwin", "linux"] as const) {
       const app = fakeApp();
-      expect(registerToastLaunch(app, { platform, packaged: true, execPath: "/x" })).toBe(false);
+      expect(registerToastLaunch(app, { platform, packaged: true, execPath: "/x", exists: files() })).toBe(false);
       expect(app.setAppUserModelId).not.toHaveBeenCalled();
       expect(app.setAsDefaultProtocolClient).not.toHaveBeenCalled();
+      expect(app.isDefaultProtocolClient).not.toHaveBeenCalled();
     }
   });
 });
@@ -196,5 +235,18 @@ describe("a watch to open while the window is still loading", () => {
     pending.keep("6b1c0f2e-1111-4222-8333-944455556666");
     pending.keep(ID);
     expect(pending.take(() => true)).toBe(ID);
+  });
+});
+
+describe("uninstalling", () => {
+  it("removes the vunemi: handler only when it opens the exe being uninstalled, and never on an update", async () => {
+    const { readFileSync } = await import("node:fs");
+    const nsh = readFileSync(new URL("../../build/installer.nsh", import.meta.url), "utf8");
+    const macro = /!macro customUnInstall\b([\s\S]*?)!macroend/.exec(nsh)?.[1] ?? "";
+    expect(macro).toMatch(/\$\{ifNot\} \$\{isUpdated\}/);
+    expect(macro).toContain('ReadRegStr $0 HKCU "Software\\Classes\\vunemi\\shell\\open\\command" ""');
+    // The command claimScheme writes: "<exe>" -- "%1".
+    expect(macro).toContain(`\${if} $0 == '"$INSTDIR\\\${APP_EXECUTABLE_FILENAME}" -- "%1"'`);
+    expect(macro).toContain('DeleteRegKey HKCU "Software\\Classes\\vunemi"');
   });
 });
