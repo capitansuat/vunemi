@@ -32,7 +32,9 @@ export function scrubEnv(env: NodeJS.ProcessEnv): string[] {
  * people must not start with it (see package.sh, VUNEMI_DISTRIBUTION).
  */
 export function remoteDebugging(argv: readonly string[]): boolean {
-  return argv.some((arg) => /^--remote-debugging-(port|pipe)(=|$)/.test(arg));
+  // After "--" nothing is a switch to Chromium; a vunemi: link's text lands there (toast-launch.ts).
+  const end = argv.indexOf("--");
+  return (end < 0 ? argv : argv.slice(0, end)).some((arg) => /^--remote-debugging-(port|pipe)(=|$)/.test(arg));
 }
 
 /** A local test build says so in its package.json (package.sh adds it unless VUNEMI_DISTRIBUTION=1). */
