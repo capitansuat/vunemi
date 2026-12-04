@@ -58,6 +58,8 @@ import { migrateMcpSecrets, removeMcpSecrets, sealMcpServer, unsealed } from "./
 import { vaultMcpIO } from "./remote-mcp.js";
 import { checkAgentModel, modelConfig, modelLoaded, probeProviders } from "./providers.js";
 import { onLastPageWatch, watchWindow } from "./watches/ipc.js";
+import { launchFromArgv, OPEN_URL, registerToastLaunch, routeLaunch, watchLaunchUrl, type ToastLaunch } from "./toast-launch.js";
+import { toastXml } from "./toast-xml.js";
 import { PageReader } from "./watches/reader.js";
 import { chosenModel, type WatchModel } from "./watches/model.js";
 import { stopWithWindow, WatchService } from "./watches/service.js";
@@ -154,12 +156,19 @@ if (app.isPackaged) app.setPath("userData", join(app.getPath("appData"), "Vunemi
 // Sessions, checkpoints, the model server, and the embedded browser all use
 // this profile. Two processes must never read or write it at the same time.
 if (!app.requestSingleInstanceLock()) app.exit(0);
-app.on("second-instance", () => {
+// Windows: toasts under the installer's id, with a vunemi:// URL a click in
+// Action Center still opens Vunemi with (toast-launch.ts). Before any toast.
+const toastLaunch = registerToastLaunch(app, { platform: platform.id, packaged: app.isPackaged, execPath: process.execPath });
+/** A toast's URL that came while the first window was not there yet. */
+let pendingLaunch: ToastLaunch | null = null;
+app.on("second-instance", (_event, argv) => {
   // Opened again while closing: that launch has already given way to this one.
   if (quitting) return reopenAfterQuit();
+  const launch = toastLaunch ? launchFromArgv(argv) : null;
   // The first launch creates its window after the vault startup check. A
   // second launch during that check must not create an extra window early.
-  if (win && !win.isDestroyed()) showWindow();
+  if (win && !win.isDestroyed()) return launch ? openLaunch(launch, false) : showWindow();
+  if (launch) pendingLaunch = launch;
 });
 carryOverBrowserData(app.getPath("userData"));
 
@@ -503,7 +512,7 @@ mailOutbox.on((event) => {
   if (mailEvents.length > 100) mailEvents.shift();
   send(CH.outboxChanged, event);
   if (event.kind === "failed" && app.isReady() && Notification.isSupported()) {
-    new Notification({ title: t("main.outbox.unverified") }).show();
+    new Notification(withLaunch({ title: t("main.outbox.unverified") }, OPEN_URL)).show();
   }
 });
 // Settings from before the Vault held MCP secrets: shown but not run until they are sealed.
@@ -795,7 +804,7 @@ const watchService: WatchService = new WatchService({
     // libnotify reads a body as markup: on Linux a page's "<" stays a "<".
     const notice = watchNotice(w, e, { locked: appLock.isLocked, userMade: watchActions.answering, markup: platform.id === "linux" });
     if (!notice || !Notification.isSupported()) return;
-    const shown = new Notification(notice);
+    const shown = new Notification(withLaunch(notice, watchLaunchUrl(w.id)));
     shown.on("click", () => openWatch(w.id));
     shown.show();
   },
@@ -813,6 +822,22 @@ watchStore.onChange = () => {
   send(CH.watchesChanged, watchActions.list());
   lastPageWatch();
 };
+
+/**
+ * A toast's vunemi:// URL (Windows): a watch's row when it exists and Vunemi
+ * is unlocked, otherwise only the window. `starting`: the first window is
+ * already on its way and shows itself.
+ */
+function openLaunch(launch: ToastLaunch, starting: boolean): void {
+  const to = routeLaunch(launch, { locked: appLock.isLocked, has: (id) => watchStore.get(id) !== undefined });
+  if (to.kind === "watch") openWatch(to.id);
+  else if (!starting) showWindow();
+}
+
+/** On Windows, the toast's XML with its launch URL; elsewhere the options as they are. */
+function withLaunch<T extends { title: string; body?: string }>(options: T, launch: string): T | (T & { toastXml: string }) {
+  return toastLaunch ? { ...options, toastXml: toastXml({ title: options.title, body: options.body ?? "", launch }) } : options;
+}
 
 /** A watch's notification was clicked: the window, on its row. */
 function openWatch(id: string): void {
@@ -1005,6 +1030,7 @@ const presence = new Presence(
     emergencyStop: () => emergencyStop(),
     reportProblem: () => reportProblem(),
     locked: () => appLock.isLocked,
+    toastXml: (title, body) => (toastLaunch ? toastXml({ title, body, launch: OPEN_URL }) : undefined),
   },
   () => win,
   app.isPackaged ? process.resourcesPath : join(here, "../../resources"),
@@ -1409,7 +1435,7 @@ const scheduler = new Scheduler({
     await switchConversation([]);
     syncProjectFolders();
     send(CH.sessionsChanged, sessionList());
-    new Notification({ title: t("automations.notify"), body: appLock.isLocked ? "" : item.title }).show();
+    new Notification(withLaunch({ title: t("automations.notify"), body: appLock.isLocked ? "" : item.title }, OPEN_URL)).show();
     // The user is not watching: say so, so the model neither waits for a reply nor mistakes old wording for new.
     const goal = scheduledGoal(item);
     const standingGrant = createStandingGrant(item, {
@@ -1441,13 +1467,13 @@ const scheduler = new Scheduler({
       scheduledRun = false;
     }
     if (status === "stopped" && standingGrant) {
-      const stopped = new Notification({ title: t("automations.stopped", { title: item.title }), body: appLock.isLocked ? "" : summaryLine(session.lastDetail) });
+      const stopped = new Notification(withLaunch({ title: t("automations.stopped", { title: item.title }), body: appLock.isLocked ? "" : summaryLine(session.lastDetail) }, OPEN_URL));
       stopped.on("click", showWindow);
       stopped.show();
     }
     if (status === "done") {
       // What it found, where the user will see it; nothing of it while Vunemi is locked.
-      const done = new Notification({ title: t("automations.finished", { title: item.title }), body: appLock.isLocked ? "" : summaryLine(session.lastAnswer) });
+      const done = new Notification(withLaunch({ title: t("automations.finished", { title: item.title }), body: appLock.isLocked ? "" : summaryLine(session.lastAnswer) }, OPEN_URL));
       done.on("click", showWindow);
       done.show();
     }
@@ -2794,6 +2820,10 @@ void app.whenReady().then(async () => {
   // Startup never requests Keychain UI, including legacy safeStorage migration.
   // Show chat immediately; Vault operations wait for the silent startup result.
   createWindow();
+  // Started by a click on a toast in Action Center (Windows), or one came while starting.
+  const launch = (toastLaunch ? launchFromArgv(process.argv) : null) ?? pendingLaunch;
+  pendingLaunch = null;
+  if (launch) openLaunch(launch, true);
   setAppMenu();
   presence.start();
   tendLibrary();
