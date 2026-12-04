@@ -159,14 +159,15 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 // Windows: toasts under the installer's id, with a vunemi:// URL a click in
 // Action Center still opens Vunemi with (toast-launch.ts). Before any toast.
 const toastLaunch = registerToastLaunch(app, { platform: platform.id, packaged: app.isPackaged, execPath: process.execPath, exists: existsSync });
-/** A toast's URL that came while the first window was not there yet. */
+/** A toast's URL that came before the first window was made; whenReady opens it. */
 let pendingLaunch: ToastLaunch | null = null;
 app.on("second-instance", (_event, argv) => {
   // Opened again while closing: that launch has already given way to this one.
   if (quitting) return reopenAfterQuit();
   const launch = toastLaunch ? launchFromArgv(argv) : null;
-  // The first launch creates its window after the vault startup check. A
-  // second launch during that check must not create an extra window early.
+  // The first window is made in whenReady, after the Mac's move-to-Applications
+  // offer. A launch before that makes no window of its own; a toast's URL
+  // waits for that window (pendingLaunch).
   if (win && !win.isDestroyed()) return launch ? openLaunch(launch, false) : showWindow();
   if (launch) pendingLaunch = launch;
 });
