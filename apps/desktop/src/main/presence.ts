@@ -13,6 +13,7 @@ import { join } from "node:path";
 import type { AgentEvent } from "@vunemi/agent-core";
 import { onLocaleChange, t } from "@vunemi/i18n";
 import { emergencyStopAccelerator } from "../shared/ipc.js";
+import { cutText } from "./toast-xml.js";
 
 export interface RunControls {
   show(): void;
@@ -153,9 +154,9 @@ export class Presence {
     if (!Notification.isSupported()) return;
     // A locked Vunemi shouldn't read the plan or the answer out on the screen.
     const hidden = this.controls.locked?.() === true;
-    const shownBody = hidden ? t("lock.notification") : body.slice(0, 220);
+    const shownBody = hidden ? t("lock.notification") : cutText(body, 220);
     const xml = this.controls.toastXml?.(title, shownBody);
-    const n = new Notification({ title, body: shownBody, subtitle: hidden ? "" : subtitle.slice(0, 120), silent: false, ...(xml && { toastXml: xml }) });
+    const n = new Notification({ title, body: shownBody, subtitle: hidden ? "" : cutText(subtitle, 120), silent: false, ...(xml && { toastXml: xml }) });
     n.on("click", () => this.controls.show());
     n.show();
   }

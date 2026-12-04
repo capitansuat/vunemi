@@ -15,6 +15,7 @@ import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { normalizeModelSpec, type ToolDef } from "@vunemi/agent-core";
 import { formatDate, t } from "@vunemi/i18n";
+import { cutText } from "./toast-xml.js";
 
 export type Schedule =
   /** Once, at a local date and time "YYYY-MM-DDTHH:MM". */
@@ -352,7 +353,7 @@ export function suggestion(id: string): { title: string; task: string; schedule:
 /** The first thing a finished task said, short enough for a notification. */
 export function summaryLine(answer: string, max = 200): string {
   const line = answer.split("\n").map((l) => l.replace(/^[#>*\-\s]+|[*_`]+/g, "").trim()).find((l) => l.length > 0) ?? "";
-  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+  return line.length > max ? `${cutText(line, max - 1).trimEnd()}…` : line;
 }
 
 export const AUTOMATION_INSTRUCTIONS = `Scheduled tasks:

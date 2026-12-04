@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { launchFromArgv, OPEN_URL, parseLaunchUrl, registerToastLaunch, routeLaunch, TOAST_APP_ID, watchLaunchUrl } from "../../src/main/toast-launch.js";
-import { escapeXml, toastXml } from "../../src/main/toast-xml.js";
+import { cutText, escapeXml, toastXml, xmlText } from "../../src/main/toast-xml.js";
 
 const ID = "3f2a9c1e-7b4d-4e8a-9c21-0d5e6f7a8b9c";
 
@@ -148,5 +148,27 @@ describe("a toast's XML", () => {
   it("refuses a launch URL that isn't one of its own", () => {
     expect(() => toastXml({ title: "T", body: "", launch: "https://evil.example" })).toThrow();
     expect(() => toastXml({ title: "T", body: "", launch: `vunemi://watch/${ID}?x=1` })).toThrow();
+  });
+
+  it("drops what XML 1.0 forbids, so Windows never rejects the toast", () => {
+    expect(xmlText("a\u0001b\u001bc\u000cd")).toBe("abcd");
+    expect(xmlText("tab\tline\nret\r")).toBe("tab\tline\nret\r");
+    expect(xmlText("x\uFFFEy\uFFFFz")).toBe("xyz");
+    expect(xmlText("a\uD83D")).toBe("a");
+    expect(xmlText("\uDE00b")).toBe("b");
+    expect(xmlText("ok \u{1F600} £")).toBe("ok \u{1F600} £");
+    const xml = toastXml({ title: "T\u0001", body: "a\uD83D\uFFFE", launch: OPEN_URL });
+    expect(xml).toContain("<text>T</text><text>a</text>");
+    // A body that is nothing but forbidden characters adds no line.
+    expect(toastXml({ title: "T", body: "\u0001", launch: OPEN_URL })).not.toContain("<text></text>");
+  });
+});
+
+describe("cutting a text", () => {
+  it("never leaves half of a surrogate pair", () => {
+    expect(cutText("ab\u{1F600}cd", 3)).toBe("ab");
+    expect(cutText("ab\u{1F600}cd", 4)).toBe("ab\u{1F600}");
+    expect(cutText("abc", 5)).toBe("abc");
+    expect(cutText("abcdef", 3)).toBe("abc");
   });
 });
