@@ -1039,6 +1039,8 @@ export interface VunemiApi {
   onWatches(listener: (rows: WatchView[]) => void): () => void;
   /** A watch's notification was clicked: show it. */
   onWatchOpen(listener: (id: string) => void): () => void;
+  /** A watch a notification asked to open before this page could hear it; null when none. Asked once, on mount. */
+  takeWatchOpen(): Promise<string | null>;
   /** The battery's level, 0 to 1, from navigator.getBattery(); null when unknown. Model calls wait below 20% on battery. */
   sendBattery(level: number | null): void;
 
@@ -1310,6 +1312,7 @@ export const CH = {
   watchesEvery: "watches:every",
   watchesChanged: "watches:changed",
   watchesOpen: "watches:open",
+  watchesTakeOpen: "watches:take-open",
   watchesBattery: "watches:battery",
   readImage: "artifact:image",
   voiceStatus: "voice:status",

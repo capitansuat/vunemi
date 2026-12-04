@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { launchFromArgv, OPEN_URL, parseLaunchUrl, registerToastLaunch, routeLaunch, TOAST_APP_ID, watchLaunchUrl } from "../../src/main/toast-launch.js";
+import { launchFromArgv, OPEN_URL, PendingOpen, parseLaunchUrl, registerToastLaunch, routeLaunch, TOAST_APP_ID, watchLaunchUrl } from "../../src/main/toast-launch.js";
 import { cutText, escapeXml, toastXml, xmlText } from "../../src/main/toast-xml.js";
 
 const ID = "3f2a9c1e-7b4d-4e8a-9c21-0d5e6f7a8b9c";
@@ -170,5 +170,31 @@ describe("cutting a text", () => {
     expect(cutText("ab\u{1F600}cd", 4)).toBe("ab\u{1F600}");
     expect(cutText("abc", 5)).toBe("abc");
     expect(cutText("abcdef", 3)).toBe("abc");
+  });
+});
+
+describe("a watch to open while the window is still loading", () => {
+  const has = (id: string) => id === ID;
+
+  it("is kept until the page asks, once", () => {
+    const pending = new PendingOpen();
+    expect(pending.take(has)).toBeNull();
+    pending.keep(ID);
+    expect(pending.take(has)).toBe(ID);
+    expect(pending.take(has)).toBeNull();
+  });
+
+  it("is dropped when the watch is gone by then", () => {
+    const pending = new PendingOpen();
+    pending.keep(ID);
+    expect(pending.take(() => false)).toBeNull();
+    expect(pending.take(has)).toBeNull();
+  });
+
+  it("the latest one wins", () => {
+    const pending = new PendingOpen();
+    pending.keep("6b1c0f2e-1111-4222-8333-944455556666");
+    pending.keep(ID);
+    expect(pending.take(() => true)).toBe(ID);
   });
 });

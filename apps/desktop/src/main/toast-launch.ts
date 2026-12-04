@@ -74,3 +74,22 @@ export function registerToastLaunch(app: ToastApp, opts: { platform: string; pac
   if (!app.setAsDefaultProtocolClient(SCHEME, opts.execPath, ["--"])) console.warn("[toast] could not register the vunemi: scheme");
   return true;
 }
+
+/**
+ * A watch to open in a window that is still loading. The page may subscribe
+ * after its load event, so it also asks once when it mounts; main keeps the
+ * id until then. Taken once, and only while the watch still exists.
+ */
+export class PendingOpen {
+  private id: string | null = null;
+
+  keep(id: string): void {
+    this.id = id;
+  }
+
+  take(has: (id: string) => boolean): string | null {
+    const id = this.id;
+    this.id = null;
+    return id !== null && has(id) ? id : null;
+  }
+}

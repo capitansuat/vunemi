@@ -58,7 +58,7 @@ import { migrateMcpSecrets, removeMcpSecrets, sealMcpServer, unsealed } from "./
 import { vaultMcpIO } from "./remote-mcp.js";
 import { checkAgentModel, modelConfig, modelLoaded, probeProviders } from "./providers.js";
 import { onLastPageWatch, watchWindow } from "./watches/ipc.js";
-import { launchFromArgv, OPEN_URL, registerToastLaunch, routeLaunch, watchLaunchUrl, type ToastLaunch } from "./toast-launch.js";
+import { launchFromArgv, OPEN_URL, PendingOpen, registerToastLaunch, routeLaunch, watchLaunchUrl, type ToastLaunch } from "./toast-launch.js";
 import { toastXml } from "./toast-xml.js";
 import { PageReader } from "./watches/reader.js";
 import { chosenModel, type WatchModel } from "./watches/model.js";
@@ -839,14 +839,19 @@ function withLaunch<T extends { title: string; body?: string }>(options: T, laun
   return toastLaunch ? { ...options, toastXml: toastXml({ title: options.title, body: options.body ?? "", launch }) } : options;
 }
 
+/** A watch to open that the loading page may not hear in time; it asks for it on mount. */
+const pendingWatchOpen = new PendingOpen();
+
 /** A watch's notification was clicked: the window, on its row. */
 function openWatch(id: string): void {
   showWindow();
   const wc = win?.webContents;
   if (!wc || wc.isDestroyed()) return;
-  // A window opened just now hears it once its page is there.
-  if (wc.isLoading()) wc.once("did-finish-load", () => send(CH.watchesOpen, id));
-  else send(CH.watchesOpen, id);
+  // A window opened just now hears it once its page is there; the page also asks when it mounts.
+  if (wc.isLoading()) {
+    pendingWatchOpen.keep(id);
+    wc.once("did-finish-load", () => send(CH.watchesOpen, id));
+  } else send(CH.watchesOpen, id);
 }
 
 const connectors = buildConnectors({
@@ -1583,6 +1588,7 @@ handle(CH.automationsRevoke, (_e, id: string, what: { bundleId?: unknown; file?:
 
 // The watches' rows; every argument is checked in watches/ipc.ts, and nothing of it reaches a model.
 handle(CH.watchesList, () => watchActions.list());
+handle(CH.watchesTakeOpen, () => pendingWatchOpen.take((id) => watchStore.get(id) !== undefined));
 handle(CH.watchesSet, (_e, id: unknown, enabled: unknown) => watchActions.set(id, enabled));
 handle(CH.watchesEvery, (_e, id: unknown, schedule: unknown) => watchActions.every(id, schedule));
 handle(CH.watchesDelete, (_e, id: unknown) => watchActions.remove(id));
