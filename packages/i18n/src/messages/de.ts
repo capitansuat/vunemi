@@ -588,6 +588,8 @@ export const messages: Catalogue = {
     autoOpenHint: "Dieses Feld öffnen, sobald eine Seite aufgeht. Sonst surft Vunemi im Hintergrund, und du kannst jederzeit zusehen.",
     background: "Vunemi nutzt den Browser im Hintergrund: {title}",
     watch: "Zusehen",
+    passkey: "Diese Seite fragt nach einem Passkey. Öffnet sich kein Passkey-Fenster, kann der Browser von Vunemi keinen liefern: Wähle eine andere Anmeldung oder öffne die Seite in deinem eigenen Browser. Angemeldet bist du dann dort, nicht hier.",
+    openOutside: "In meinem Browser öffnen",
   },
 
   model: {

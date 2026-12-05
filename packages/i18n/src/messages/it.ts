@@ -588,6 +588,8 @@ export const messages: Catalogue = {
     autoOpenHint: "Apri questo pannello quando si apre una pagina. Altrimenti Vunemi naviga in background e puoi guardare quando vuoi.",
     background: "Vunemi sta usando il browser in background: {title}",
     watch: "Guarda",
+    passkey: "Questa pagina chiede una passkey. Se non si apre nessuna finestra della passkey, il browser di Vunemi non può fornirla: scegli un altro modo di accedere o apri la pagina nel tuo browser. L'accesso resterà lì, non qui.",
+    openOutside: "Apri nel mio browser",
   },
 
   model: {

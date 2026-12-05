@@ -588,6 +588,8 @@ export const messages: Catalogue = {
     autoOpenHint: "Open this panel whenever a page opens. Otherwise Vunemi browses in the background and you can watch whenever you like.",
     background: "Vunemi is using the browser in the background: {title}",
     watch: "Watch",
+    passkey: "This page asks for a passkey. If no passkey window opens, Vunemi's browser can't give one: choose another way to sign in, or open the page in your own browser. You'd be signed in there, not here.",
+    openOutside: "Open in my browser",
   },
 
   model: {

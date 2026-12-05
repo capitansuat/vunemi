@@ -588,6 +588,8 @@ export const messages: Catalogue = {
     autoOpenHint: "有页面打开时显示此面板。关闭时 Vunemi 在后台浏览，你可以随时查看。",
     background: "Vunemi 正在后台使用浏览器：{title}",
     watch: "查看",
+    passkey: "此页面要求使用通行密钥。如果没有弹出通行密钥窗口，说明 Vunemi 的浏览器无法提供：请选择其他登录方式，或在你自己的浏览器中打开此页面。登录会在那里完成，而不是在这里。",
+    openOutside: "在我的浏览器中打开",
   },
 
   model: {

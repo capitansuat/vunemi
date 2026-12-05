@@ -65,6 +65,8 @@ interface Tab {
    * Google's once, as its question can come back; Trivago's whenever asked.
    */
   consent?: "decline" | "declined";
+  /** The page asked for a passkey, which Electron can't give; until it navigates again or the user closes the note. */
+  passkey?: boolean;
 }
 
 /** The part of Electron's debugger a tab's session is built on. */
@@ -148,7 +150,11 @@ export class EmbeddedBrowser {
   private ses: Session | null = null;
 
   /** `trusted` is the user's list of private-network sites pages may open. */
-  constructor(private readonly trusted: () => TrustedSites = () => new Set()) {}
+  constructor(
+    private readonly trusted: () => TrustedSites = () => new Set(),
+    /** Runs in each tab's frames before the page: says when it asks for a passkey. */
+    private readonly preload?: string,
+  ) {}
 
   /** Call once the window exists; tabs live in it. */
   setHost(win: BrowserWindow): void {
@@ -187,6 +193,7 @@ export class EmbeddedBrowser {
           canGoForward: wc.navigationHistory.canGoForward(),
           agent: t.session !== null,
           blocked: t.blocked ? { host: t.blocked.host, trustable: t.blocked.trustable } : null,
+          passkey: t.passkey === true,
         };
       }),
       activeId: this.active,
@@ -244,6 +251,7 @@ export class EmbeddedBrowser {
         nodeIntegration: false,
         backgroundThrottling: false,
         spellcheck: false,
+        ...(this.preload && { preload: this.preload, nodeIntegrationInSubFrames: true }), // with the sandbox on it brings no Node
       },
     });
     this.secureSession(view.webContents.session);
@@ -278,6 +286,14 @@ export class EmbeddedBrowser {
     this.get(id);
     this.active = id;
     this.layout();
+    this.changed();
+  }
+
+  /** Closes the note that the page asked for a passkey. */
+  dismissPasskey(id: string): void {
+    const tab = this.get(id);
+    if (!tab.passkey) return;
+    tab.passkey = false;
     this.changed();
   }
 
@@ -445,8 +461,15 @@ export class EmbeddedBrowser {
     wc.on("page-title-updated", update);
     wc.on("render-process-gone", update);
     wc.on("did-start-navigation", (details) => {
-      if (!details.isMainFrame || details.isSameDocument || !tab.blocked) return;
+      if (!details.isMainFrame || details.isSameDocument || (!tab.blocked && !tab.passkey)) return;
       tab.blocked = null;
+      tab.passkey = false;
+      this.changed();
+    });
+    // Electron has no passkey window: the request would wait with nothing on screen.
+    wc.ipc.on("vunemi:passkey", () => {
+      if (tab.passkey) return;
+      tab.passkey = true;
       this.changed();
     });
     this.wireDetach(tab);
