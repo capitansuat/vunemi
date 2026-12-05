@@ -1,4 +1,4 @@
-import type { ModelSource } from "./catalog.js";
+import type { ModelSource, PartSource } from "./catalog.js";
 
 /**
  * Finding a model on Hugging Face, for someone who wants something newer
@@ -62,12 +62,82 @@ export async function searchModels(text: string, opts: HubOptions = {}): Promise
   return [...hits.filter((h) => h.trusted), ...hits.filter((h) => !h.trusted)];
 }
 
-export function pickFile(files: RepoFile[], budget: number): RepoFile | "tooBig" | "none" {
-  const usable = files.filter((f) =>
-    /^[^/\\]+\.gguf$/i.test(f.name) && !/mmproj|^mtp-|-\d{5}-of-\d{5}\.gguf$/i.test(f.name));
+/** What `pickFile` chose: one file, or the first part of a split model with all its parts. */
+export interface PickedFile {
+  /** The name on disk; for a split model, its first part's. */
+  name: string;
+  /** Every part together. */
+  size: number;
+  sha256: string;
+  remote?: string;
+  parts?: PartSource[];
+}
+
+/** A folder or file name in a repository path: no `..`, no hidden files, no backslashes. */
+const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_.+-]*$/;
+const SPLIT = /^(.+)-(\d{5})-of-(\d{5})\.gguf$/i;
+
+/** A repository path Vunemi will download from: plain folder names, ending in a GGUF file. */
+export function safeRemote(path: string): boolean {
+  const segments = path.split("/");
+  return /\.gguf$/i.test(path) && segments.every((s) => SEGMENT.test(s) && !s.includes(".."));
+}
+
+function baseName(path: string): string {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
+function partOf(f: RepoFile): PartSource {
+  const file = baseName(f.name);
+  return { file, ...(f.name !== file && { remote: f.name }), size: f.size, sha256: f.sha256 };
+}
+
+/**
+ * The models a repository offers, each with a stem to match quantisations
+ * against. Big models come split into numbered parts, often one folder per
+ * quantisation (unsloth's do): a split model counts only with every part there.
+ */
+function candidates(files: RepoFile[]): { stem: string; picked: PickedFile }[] {
+  const usable = files.filter((f) => {
+    const name = baseName(f.name);
+    return safeRemote(f.name) && !/mmproj|^mtp-|imatrix/i.test(name);
+  });
+  const found: { stem: string; picked: PickedFile }[] = [];
+  const groups = new Map<string, Map<number, RepoFile>>();
+  for (const f of usable) {
+    const split = SPLIT.exec(f.name);
+    if (!split) {
+      const p = partOf(f);
+      found.push({ stem: p.file.replace(/\.gguf$/i, ""), picked: { name: p.file, size: f.size, sha256: f.sha256, ...(p.remote && { remote: p.remote }) } });
+      continue;
+    }
+    const key = `${split[1]}|${Number(split[3])}`;
+    if (!groups.has(key)) groups.set(key, new Map());
+    groups.get(key)!.set(Number(split[2]), f);
+  }
+  for (const [key, members] of groups) {
+    const count = Number(key.slice(key.lastIndexOf("|") + 1));
+    if (count < 1 || members.size !== count) continue;
+    const ordered = Array.from({ length: count }, (_, i) => members.get(i + 1));
+    if (ordered.some((f) => !f)) continue;
+    const parts = (ordered as RepoFile[]).map(partOf);
+    const first = parts[0]!;
+    found.push({
+      stem: baseName(key.slice(0, key.lastIndexOf("|"))),
+      picked: {
+        name: first.file, size: parts.reduce((n, p) => n + p.size, 0), sha256: first.sha256,
+        ...(first.remote && { remote: first.remote }), parts,
+      },
+    });
+  }
+  return found;
+}
+
+export function pickFile(files: RepoFile[], budget: number): PickedFile | "tooBig" | "none" {
+  const all = candidates(files);
   let sawPreferred = false;
   for (const quant of PREFERRED) {
-    const matches = usable.filter((f) => f.name.toLowerCase().endsWith(`${quant.toLowerCase()}.gguf`));
+    const matches = all.filter((c) => c.stem.toLowerCase().endsWith(quant.toLowerCase())).map((c) => c.picked);
     if (matches.length > 0) sawPreferred = true;
     const fits = matches.filter((f) => f.size <= budget).sort((a, b) => b.size - a.size)[0];
     if (fits) return fits;
@@ -123,10 +193,12 @@ function readRepo(repo: string, body: RepoBody | null, budget: number, baseLicen
   const projector = pickProjector(files);
   return {
     ok: true,
-    name: picked.name.replace(/\.gguf$/i, ""),
+    name: picked.name.replace(/\.gguf$/i, "").replace(/-\d{5}-of-\d{5}$/, ""),
     license,
     source: {
       repo, commit: body.sha, file: picked.name, size: picked.size, sha256: picked.sha256,
+      ...(picked.remote && { remote: picked.remote }),
+      ...(picked.parts && { parts: picked.parts }),
       ...(projector && { projector: { file: projector.name, size: projector.size, sha256: projector.sha256 } }),
     },
   };

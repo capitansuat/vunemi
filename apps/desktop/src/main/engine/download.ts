@@ -4,7 +4,7 @@ import { statfs } from "node:fs/promises";
 import { once } from "node:events";
 import { join } from "node:path";
 import { GiB, type ModelSource } from "./catalog.js";
-import { HF } from "./search.js";
+import { HF, safeRemote } from "./search.js";
 
 /**
  * Downloads a model file the user asked for. The address comes from a pinned
@@ -52,8 +52,9 @@ export function allowedUrl(url: URL): boolean {
     (host === "huggingface.co" || host.endsWith(".huggingface.co") || host.endsWith(".hf.co"));
 }
 
-export function downloadUrl(src: ModelSource, base = HF): string {
-  return `${base}/${src.repo}/resolve/${src.commit}/${encodeURIComponent(src.file)}`;
+export function downloadUrl(src: Pick<ModelSource, "repo" | "commit" | "file" | "remote">, base = HF): string {
+  const path = (src.remote ?? src.file).split("/").map(encodeURIComponent).join("/");
+  return `${base}/${src.repo}/resolve/${src.commit}/${path}`;
 }
 
 export function partPath(dir: string, file: string): string {
@@ -66,12 +67,54 @@ export async function freeBytesOf(dir: string): Promise<number> {
 }
 
 export async function download(src: ModelSource, dir: string, opts: DownloadOptions): Promise<string> {
+  if (src.parts?.length) return downloadParts(src, dir, opts);
   const name = opts.saveAs ?? src.file;
   // GGUF for language models, ggml .bin for the speech model, ONNX for telling speakers apart; nothing else.
   if (!MODEL_FILE.test(src.file) || !MODEL_FILE.test(name) || name.startsWith(".")) {
     throw new DownloadError("host", `Refusing file name ${name}`);
   }
+  if (src.remote !== undefined && !safeRemote(src.remote)) throw new DownloadError("host", `Refusing path ${src.remote}`);
   return downloadPinned({ url: downloadUrl(src, opts.base), name, size: src.size, sha256: src.sha256 }, dir, opts);
+}
+
+/**
+ * A model split into numbered parts: each part is pinned and checked like a
+ * single file, and they are kept side by side, where the engine looks for
+ * the rest when it opens the first. Room for all of them is asked for before
+ * any is fetched, so a full disk doesn't stop it halfway through.
+ */
+async function downloadParts(src: ModelSource, dir: string, opts: DownloadOptions): Promise<string> {
+  const parts = src.parts!;
+  for (const p of parts) {
+    if (!MODEL_FILE.test(p.file) || p.file.startsWith(".") || (p.remote !== undefined && !safeRemote(p.remote))) {
+      throw new DownloadError("host", `Refusing file name ${p.remote ?? p.file}`);
+    }
+  }
+  if (parts[0]!.file !== src.file || opts.saveAs !== undefined) throw new DownloadError("host", `Refusing file name ${src.file}`);
+  const left = parts.reduce((n, p) => {
+    if (existsSync(join(dir, p.file))) return n;
+    const part = partPath(dir, p.file);
+    return n + p.size - (existsSync(part) ? Math.min(statSync(part).size, p.size) : 0);
+  }, 0);
+  mkdirSync(dir, { recursive: true });
+  if (left > 0 && (await (opts.freeBytes ?? freeBytesOf)(dir)) < left + SPARE) {
+    throw new DownloadError("space", "Not enough disk space", left + SPARE);
+  }
+  let done = 0;
+  let first = "";
+  for (const p of parts) {
+    const offset = done;
+    const path = await downloadPinned({ url: downloadUrl({ ...src, file: p.file, remote: p.remote }, opts.base), name: p.file, size: p.size, sha256: p.sha256 }, dir, {
+      ...opts,
+      // Each part's own check was made above, for all of them at once.
+      freeBytes: async () => Number.MAX_SAFE_INTEGER,
+      onProgress: (q) => opts.onProgress?.({ received: offset + q.received, total: src.size, bytesPerSecond: q.bytesPerSecond }),
+    });
+    first ||= path;
+    done += p.size;
+  }
+  opts.onProgress?.({ received: src.size, total: src.size, bytesPerSecond: 0 });
+  return first;
 }
 
 /** One file at a fixed address, of a known size and SHA-256. */

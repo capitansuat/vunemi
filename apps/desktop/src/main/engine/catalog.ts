@@ -16,13 +16,29 @@ export interface ProjectorSource {
   sha256: string;
 }
 
-/** Where a model file comes from, pinned so the bytes can be checked. */
+/** One file of a model split into several; on disk they sit side by side under these names. */
+export interface PartSource {
+  file: string;
+  /** Its path in the repository, when it is kept in a folder there. */
+  remote?: string;
+  size: number;
+  sha256: string;
+}
+
+/**
+ * Where a model file comes from, pinned so the bytes can be checked. A model
+ * split into parts names its first part in `file` and lists every part,
+ * that one included, in `parts`; `size` is then all of them together.
+ */
 export interface ModelSource {
   repo: string;
   commit: string;
   file: string;
+  /** Its path in the repository, when it is kept in a folder there. */
+  remote?: string;
   size: number;
   sha256: string;
+  parts?: PartSource[];
   /** For a model that can see; downloaded beside it. */
   projector?: ProjectorSource;
 }
@@ -115,9 +131,9 @@ export function displayName(file: string, stored: string): string {
   return entry.variant ? t("engine.variant.compact", { name: entry.name }) : entry.name;
 }
 
-/** A model's id in `vunemi:<id>`: its file name, lower-case, without `.gguf`. */
+/** A model's id in `vunemi:<id>`: its file name, lower-case, without `.gguf` or a split model's part number. */
 export function modelId(file: string): string {
-  return file.replace(/\.gguf$/i, "").toLowerCase();
+  return file.replace(/\.gguf$/i, "").replace(/-\d{5}-of-\d{5}$/, "").toLowerCase();
 }
 
 export function recommend(totalMemory: number): CatalogEntry {

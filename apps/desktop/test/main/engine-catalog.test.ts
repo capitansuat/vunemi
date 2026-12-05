@@ -46,6 +46,7 @@ describe("the recommended models", () => {
 
   it("names a model after its file", () => {
     expect(modelId("Qwen3.5-4B-UD-Q4_K_XL.gguf")).toBe("qwen3.5-4b-ud-q4_k_xl");
+    expect(modelId("Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf")).toBe("qwen4-35b-a3b-ud-q3_k_xl");
   });
 });
 
