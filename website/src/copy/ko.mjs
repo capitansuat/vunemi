@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: 내 Mac에서 실행되는 개인 비서", description: "Vunemi는 일상 업무를 돕습니다. AI는 Mac에서 실행되며 Vunemi 클라우드 계정이 필요 없습니다. 연결할 외부 서비스를 직접 선택합니다." },
-    features: { title: "Vunemi가 하는 일", description: "이메일, 캘린더, 파일, 웹, Mac 앱까지. 승인 카드, 실행 취소, 분명한 한계와 함께. Vunemi 0.6.4의 모든 기능입니다." },
+    features: { title: "Vunemi가 하는 일", description: "이메일, 캘린더, 파일, 웹, Mac 앱까지. 승인 카드, 실행 취소, 분명한 한계와 함께. Vunemi 0.6.5의 모든 기능입니다." },
     screens: { title: "Vunemi 화면", description: "Mac용 Vunemi 앱의 실제 화면으로, 샘플 데이터로 촬영했습니다." },
-    download: { title: "Mac용 Vunemi 다운로드", description: "Apple 실리콘, macOS 14 이상 Mac용 Vunemi 0.6.4를 다운로드하세요. 무료 오픈 소스입니다." },
+    download: { title: "Mac용 Vunemi 다운로드", description: "Apple 실리콘, macOS 14 이상 Mac용 Vunemi 0.6.5를 다운로드하세요. 무료 오픈 소스입니다." },
   },
   hero: {
     eyebrow: "Mac을 위한 개인 비서",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi가 할 수 있는 모든 것",
-    intro: "Vunemi 0.6.4 자세히 보기: 함께 일하는 방법, 연결할 수 있는 것, 그리고 주도권을 지키는 방법.",
+    intro: "Vunemi 0.6.5 자세히 보기: 함께 일하는 방법, 연결할 수 있는 것, 그리고 주도권을 지키는 방법.",
     chatTitle: "Vunemi와 함께 일하기",
     chat: [
       { title: "계획 먼저", body: "여러 단계가 필요한 작업이면 Vunemi가 먼저 계획을 보여 줄 수 있습니다. 진행하거나, 단계를 고치거나, 취소하세요." },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
     highlights: [
-      "로그인에 패스키를 요구하는 사이트가 있습니다. Vunemi의 브라우저는 패스키를 줄 수 없어서, 예전에는 화면에 아무것도 없이 기다리기만 했습니다. 이제 안내가 나옵니다. 비밀번호나 코드 같은 다른 로그인 방법을 고르거나 내 브라우저에서 페이지를 여세요.",
-      "\"…로 로그인\" 버튼은 작은 창을 엽니다. Vunemi는 이를 사이트에 결과를 돌려줄 수 없는 탭으로 열어서 로그인이 멈췄습니다. 이제 그 탭이 자신을 연 페이지로 로그인을 돌려줍니다.",
+      "Vunemi 브라우저에서 Google 로그인이 \"This browser or app may not be secure\"로 거부되었습니다. Vunemi를 연 뒤 첫 탭과 모든 로그인 창이 자신을 Electron이라고 알렸기 때문입니다. 이제 모든 탭과 창이 기반인 Chrome으로 알립니다.",
+      "다른 사이트가 여는 \"Google로 로그인\" 창도 마찬가지입니다. 그래도 Google이 거부하면 그 사이트에 다른 방법으로 로그인하거나 내 브라우저에서 페이지를 여세요.",
     ],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",

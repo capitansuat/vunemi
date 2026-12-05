@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: ein persönlicher Assistent, der auf deinem Mac läuft", description: "Vunemi hilft im Alltag. Die KI läuft auf deinem Mac, ohne Vunemi-Cloud-Konto. Du entscheidest, welche externen Dienste du verbindest." },
-    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.6.4 kann." },
+    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.6.5 kann." },
     screens: { title: "Vunemi-Ansichten", description: "Echte Ansichten der Vunemi-App für den Mac, mit Beispieldaten aufgenommen." },
-    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.6.4 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
+    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.6.5 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
   },
   hero: {
     eyebrow: "Persönlicher Assistent für den Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Alles, was Vunemi kann",
-    intro: "Vunemi 0.6.4 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
+    intro: "Vunemi 0.6.5 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
     chatTitle: "Mit Vunemi arbeiten",
     chat: [
       { title: "Erst der Plan", body: "Bei Aufgaben mit mehreren Schritten kann Vunemi zuerst den Plan zeigen. Leg los, bearbeite die Schritte oder brich ab." },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Neu in dieser Version",
     highlights: [
-      "Manche Seiten verlangen zur Anmeldung einen Passkey. Der Browser von Vunemi kann keinen liefern, die Anmeldung wartete also ohne Anzeige. Jetzt sagt ein Hinweis das: Wähle eine andere Anmeldung, etwa Passwort oder Code, oder öffne die Seite in deinem Browser.",
-      "„Anmelden mit …“-Knöpfe öffnen ein kleines Fenster. Vunemi öffnete es als Tab, der der Seite nichts zurückmelden konnte, und die Anmeldung hing. Jetzt gibt dieser Tab die Anmeldung an die Seite zurück, die ihn geöffnet hat.",
+      "Die Google-Anmeldung im Browser von Vunemi wurde mit „This browser or app may not be secure“ abgelehnt. Der erste Tab nach dem Start und jedes Anmeldefenster gaben sich als Electron aus. Jetzt nennt sich jeder Tab und jedes Fenster Chrome, worauf der Browser beruht.",
+      "Dasselbe gilt für „Mit Google anmelden“-Fenster anderer Seiten. Lehnt Google trotzdem ab, melde dich dort anders an oder öffne die Seite in deinem eigenen Browser.",
     ],
     title: "Vunemi herunterladen",
     intro: "Kostenlos und Open Source. Für Macs mit Apple Silicon und macOS 14 oder neuer.",

@@ -15,7 +15,7 @@ export const linuxCopy = {
     appImageButton: "Download AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Linux release notes",
-    updateNotes: ["\"Sign in with…\" windows in Vunemi's browser can now hand the sign-in back to the site; a page asking for a passkey shows a note."],
+    updateNotes: ["Google sign-in in Vunemi's browser is no longer refused for saying Electron: every tab and window now says Chrome."],
   },
   de: {
     title: "Vunemi für Linux (Vorschau)",
@@ -31,7 +31,7 @@ export const linuxCopy = {
     appImageButton: "Download AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Linux-Versionshinweise",
-    updateNotes: ["„Anmelden mit …“-Fenster im Browser von Vunemi geben die Anmeldung jetzt an die Seite zurück; verlangt eine Seite einen Passkey, erscheint ein Hinweis."],
+    updateNotes: ["Die Google-Anmeldung im Browser von Vunemi wird nicht mehr wegen „Electron“ abgelehnt: jeder Tab und jedes Fenster nennt sich Chrome."],
   },
   es: {
     title: "Vunemi para Linux (versión preliminar)",
@@ -47,7 +47,7 @@ export const linuxCopy = {
     appImageButton: "Descargar AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Notas de la versión para Linux",
-    updateNotes: ["Las ventanas «Iniciar sesión con…» del navegador de Vunemi ya devuelven el inicio de sesión al sitio; una página que pide una llave de acceso muestra una nota."],
+    updateNotes: ["Google ya no rechaza el inicio de sesión en el navegador de Vunemi por decir Electron: cada pestaña y ventana dice Chrome."],
   },
   fr: {
     title: "Vunemi pour Linux (préversion)",
@@ -63,7 +63,7 @@ export const linuxCopy = {
     appImageButton: "Télécharger l’AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Notes de version Linux",
-    updateNotes: ["Les fenêtres « Se connecter avec… » du navigateur de Vunemi renvoient désormais la connexion au site ; une page qui demande une clé d'accès affiche une note."],
+    updateNotes: ["Google ne refuse plus la connexion dans le navigateur de Vunemi parce qu'il se disait Electron : chaque onglet et fenêtre se dit Chrome."],
   },
   it: {
     title: "Vunemi per Linux (anteprima)",
@@ -79,7 +79,7 @@ export const linuxCopy = {
     appImageButton: "Scarica l’AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Note di rilascio per Linux",
-    updateNotes: ["Le finestre «Accedi con…» nel browser di Vunemi ora restituiscono l'accesso al sito; una pagina che chiede una passkey mostra una nota."],
+    updateNotes: ["Google non rifiuta più l'accesso nel browser di Vunemi perché si presentava come Electron: ogni scheda e finestra dice Chrome."],
   },
   tr: {
     title: "Linux için Vunemi (önizleme)",
@@ -95,7 +95,7 @@ export const linuxCopy = {
     appImageButton: "AppImage indir",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Linux sürüm notları",
-    updateNotes: ["Vunemi'nin tarayıcısında \"… ile giriş\" pencereleri girişi artık siteye geri iletebiliyor; passkey isteyen sayfada bir not çıkıyor."],
+    updateNotes: ["Vunemi'nin tarayıcısında Google girişi artık Electron dediği için reddedilmiyor: her sekme ve pencere Chrome diyor."],
   },
   pt: {
     title: "Vunemi para Linux (prévia)",
@@ -111,7 +111,7 @@ export const linuxCopy = {
     appImageButton: "Baixar AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Notas da versão para Linux",
-    updateNotes: ["As janelas \"Entrar com…\" no navegador do Vunemi agora devolvem o login ao site; uma página que pede chave de acesso mostra uma nota."],
+    updateNotes: ["O Google não recusa mais o login no navegador do Vunemi por ele dizer Electron: cada aba e janela diz Chrome."],
   },
   ru: {
     title: "Vunemi для Linux (предварительная версия)",
@@ -127,7 +127,7 @@ export const linuxCopy = {
     appImageButton: "Скачать AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Примечания к выпуску для Linux",
-    updateNotes: ["Окна «Войти через…» в браузере Vunemi теперь передают вход обратно сайту; страница, запрашивающая ключ доступа, показывает заметку."],
+    updateNotes: ["Google больше не отклоняет вход в браузере Vunemi из-за «Electron»: каждая вкладка и окно представляются как Chrome."],
   },
   zh: {
     title: "Vunemi Linux 版（预览）",
@@ -143,7 +143,7 @@ export const linuxCopy = {
     appImageButton: "下载 AppImage",
     archNames: {"x64": "x64", "arm64": "ARM（arm64）"},
     notes: "Linux 版发布说明",
-    updateNotes: ["Vunemi 浏览器中的“使用…登录”窗口现在可以把登录交回网站；要求通行密钥的页面会显示提示。"],
+    updateNotes: ["Vunemi 的浏览器不再因自称 Electron 而被 Google 拒绝登录：每个标签页和窗口都自称 Chrome。"],
   },
   ja: {
     title: "Linux 版 Vunemi（プレビュー）",
@@ -159,7 +159,7 @@ export const linuxCopy = {
     appImageButton: "AppImage をダウンロード",
     archNames: {"x64": "x64", "arm64": "ARM（arm64）"},
     notes: "Linux 版リリースノート",
-    updateNotes: ["Vunemi のブラウザで「…でサインイン」のウインドウがサイトにサインインを返せるようになりました。パスキーを求めるページではお知らせが出ます。"],
+    updateNotes: ["Vunemi のブラウザが Electron と名乗るために Google のサインインを拒否されることはなくなりました。すべてのタブとウインドウが Chrome と名乗ります。"],
   },
   ko: {
     title: "Linux용 Vunemi(미리 보기)",
@@ -175,6 +175,6 @@ export const linuxCopy = {
     appImageButton: "AppImage 다운로드",
     archNames: {"x64": "x64", "arm64": "ARM(arm64)"},
     notes: "Linux 릴리스 노트",
-    updateNotes: ["Vunemi 브라우저의 \"…로 로그인\" 창이 이제 사이트로 로그인을 돌려줍니다. 패스키를 요구하는 페이지에는 안내가 나옵니다."],
+    updateNotes: ["Vunemi 브라우저가 Electron이라고 알려 Google 로그인이 거부되는 일이 없어졌습니다. 모든 탭과 창이 Chrome이라고 알립니다."],
   },
 };

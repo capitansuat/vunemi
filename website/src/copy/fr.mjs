@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi : un assistant personnel qui fonctionne sur votre Mac", description: "Vunemi aide au quotidien. Son IA fonctionne sur votre Mac, sans compte cloud Vunemi. Vous choisissez les services externes à connecter." },
-    features: { title: "Ce que fait Vunemi", description: "E-mail, calendrier, fichiers, web et vos apps Mac, avec cartes d'approbation, annulation et limites strictes. Tout ce que sait faire Vunemi 0.6.4." },
+    features: { title: "Ce que fait Vunemi", description: "E-mail, calendrier, fichiers, web et vos apps Mac, avec cartes d'approbation, annulation et limites strictes. Tout ce que sait faire Vunemi 0.6.5." },
     screens: { title: "Captures de Vunemi", description: "De vraies captures de l'app Vunemi pour Mac, réalisées avec des données d'exemple." },
-    download: { title: "Télécharger Vunemi pour Mac", description: "Téléchargez Vunemi 0.6.4 pour Mac avec puce Apple et macOS 14 ou ultérieur. Gratuit et open source." },
+    download: { title: "Télécharger Vunemi pour Mac", description: "Téléchargez Vunemi 0.6.5 pour Mac avec puce Apple et macOS 14 ou ultérieur. Gratuit et open source." },
   },
   hero: {
     eyebrow: "Assistant personnel pour Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Tout ce que Vunemi sait faire",
-    intro: "Vunemi 0.6.4 en détail : comment travailler avec lui, à quoi il peut se connecter et comment vous gardez le contrôle.",
+    intro: "Vunemi 0.6.5 en détail : comment travailler avec lui, à quoi il peut se connecter et comment vous gardez le contrôle.",
     chatTitle: "Travailler avec Vunemi",
     chat: [
       { title: "D'abord le plan", body: "Pour une tâche en plusieurs étapes, Vunemi peut d'abord présenter son plan. Lancez-le, modifiez les étapes ou annulez." },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Nouveautés de cette version",
     highlights: [
-      "Certains sites demandent une clé d'accès pour se connecter. Le navigateur de Vunemi ne peut pas en fournir : la connexion attendait sans rien afficher. Une note le dit désormais : choisis un autre moyen, mot de passe ou code, ou ouvre la page dans ton navigateur.",
-      "Les boutons « Se connecter avec… » ouvrent une petite fenêtre. Vunemi la rouvrait dans un onglet incapable de répondre au site, et la connexion restait bloquée. Désormais, cet onglet renvoie la connexion à la page qui l'a ouvert.",
+      "Google refusait la connexion dans le navigateur de Vunemi avec « This browser or app may not be secure ». Le premier onglet après le démarrage et chaque fenêtre de connexion se présentaient comme Electron. Désormais, chaque onglet et fenêtre se dit Chrome, sa base.",
+      "Il en va de même pour les fenêtres « Se connecter avec Google » d'autres sites. Si Google refuse encore, connecte-toi autrement à ce site ou ouvre la page dans ton propre navigateur.",
     ],
     title: "Télécharger Vunemi",
     intro: "Gratuit et open source. Pour les Mac avec puce Apple et macOS 14 ou ultérieur.",

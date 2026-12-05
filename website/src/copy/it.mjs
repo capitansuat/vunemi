@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: un assistente personale che funziona sul tuo Mac", description: "Vunemi aiuta nelle attività quotidiane. L’IA funziona sul tuo Mac, senza account cloud Vunemi. Scegli tu quali servizi esterni collegare." },
-    features: { title: "Cosa fa Vunemi", description: "Email, calendario, file, web e le tue app per Mac, con schede di approvazione, annulla e limiti precisi. Tutto ciò che fa Vunemi 0.6.4." },
+    features: { title: "Cosa fa Vunemi", description: "Email, calendario, file, web e le tue app per Mac, con schede di approvazione, annulla e limiti precisi. Tutto ciò che fa Vunemi 0.6.5." },
     screens: { title: "Schermate di Vunemi", description: "Schermate reali dell'app Vunemi per Mac, catturate con dati di esempio." },
-    download: { title: "Scarica Vunemi per Mac", description: "Scarica Vunemi 0.6.4 per Mac con Apple Silicon e macOS 14 o successivo. Gratuito e open source." },
+    download: { title: "Scarica Vunemi per Mac", description: "Scarica Vunemi 0.6.5 per Mac con Apple Silicon e macOS 14 o successivo. Gratuito e open source." },
   },
   hero: {
     eyebrow: "Assistente personale per Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Tutto ciò che Vunemi sa fare",
-    intro: "Vunemi 0.6.4 nel dettaglio: come lavori con lui, a cosa si collega e come mantieni il controllo.",
+    intro: "Vunemi 0.6.5 nel dettaglio: come lavori con lui, a cosa si collega e come mantieni il controllo.",
     chatTitle: "Lavorare con Vunemi",
     chat: [
       { title: "Prima il piano", body: "Per un'attività con più passaggi, Vunemi può mostrarti prima il piano. Vai avanti, modifica i passaggi o annulla." },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Novità di questa versione",
     highlights: [
-      "Alcuni siti chiedono una passkey per accedere. Il browser di Vunemi non può fornirla, quindi l'accesso restava in attesa senza mostrare nulla. Ora una nota lo dice: scegli un altro modo di accedere, come password o codice, o apri la pagina nel tuo browser.",
-      "I pulsanti «Accedi con…» aprono una piccola finestra. Vunemi la riapriva come una scheda che non poteva rispondere al sito, e l'accesso si bloccava. Ora quella scheda restituisce l'accesso alla pagina che l'ha aperta.",
+      "Google rifiutava l'accesso nel browser di Vunemi con «This browser or app may not be secure». La prima scheda dopo l'avvio e ogni finestra di accesso si presentavano come Electron. Ora ogni scheda e finestra si presenta come Chrome, su cui il browser si basa.",
+      "Lo stesso vale per le finestre «Accedi con Google» aperte da altri siti. Se Google rifiuta ancora, accedi a quel sito in un altro modo o apri la pagina nel tuo browser.",
     ],
     title: "Scarica Vunemi",
     intro: "Gratuito e open source. Per Mac con Apple Silicon e macOS 14 o successivo.",

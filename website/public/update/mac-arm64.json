@@ -1,62 +1,62 @@
 {
-  "currentRelease": "0.6.4",
+  "currentRelease": "0.6.5",
   "releases": [
     {
-      "version": "0.6.4",
+      "version": "0.6.5",
       "updateTo": {
-        "version": "0.6.4",
-        "name": "Vunemi 0.6.4",
+        "version": "0.6.5",
+        "name": "Vunemi 0.6.5",
         "pub_date": "2026-12-05T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.4/Vunemi-0.6.4-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.5/Vunemi-0.6.5-arm64.zip"
       }
     }
   ],
   "sizeMb": 243,
   "notes": {
     "en": [
-      "Some sites ask for a passkey to sign in. Vunemi's browser can't offer one, so the sign-in used to wait with nothing on screen. Now a note says so: choose another way to sign in, such as a password or a code, or open the page in your own browser.",
-      "\"Sign in with…\" buttons open a small window. Vunemi used to reopen it as a tab that couldn't report back to the site, so the sign-in stalled. Now that tab can hand the sign-in back to the page that opened it."
+      "Google sign-in in Vunemi's browser was refused with \"This browser or app may not be secure\". The first tab after starting Vunemi, and every sign-in window, told sites it was Electron. Now every tab and window says Chrome, the browser it is built on.",
+      "The same goes for \"Sign in with Google\" windows that other sites open. If Google still refuses, sign in to that site another way, or open the page in your own browser."
     ],
     "de": [
-      "Manche Seiten verlangen zur Anmeldung einen Passkey. Der Browser von Vunemi kann keinen liefern, die Anmeldung wartete also ohne Anzeige. Jetzt sagt ein Hinweis das: Wähle eine andere Anmeldung, etwa Passwort oder Code, oder öffne die Seite in deinem Browser.",
-      "„Anmelden mit …“-Knöpfe öffnen ein kleines Fenster. Vunemi öffnete es als Tab, der der Seite nichts zurückmelden konnte, und die Anmeldung hing. Jetzt gibt dieser Tab die Anmeldung an die Seite zurück, die ihn geöffnet hat."
+      "Die Google-Anmeldung im Browser von Vunemi wurde mit „This browser or app may not be secure“ abgelehnt. Der erste Tab nach dem Start und jedes Anmeldefenster gaben sich als Electron aus. Jetzt nennt sich jeder Tab und jedes Fenster Chrome, worauf der Browser beruht.",
+      "Dasselbe gilt für „Mit Google anmelden“-Fenster anderer Seiten. Lehnt Google trotzdem ab, melde dich dort anders an oder öffne die Seite in deinem eigenen Browser."
     ],
     "es": [
-      "Algunos sitios piden una llave de acceso para iniciar sesión. El navegador de Vunemi no puede darla, así que el inicio de sesión esperaba sin mostrar nada. Ahora una nota lo indica: elige otra forma de entrar, como contraseña o código, o abre la página en tu navegador.",
-      "Los botones «Iniciar sesión con…» abren una ventana pequeña. Vunemi la abría como una pestaña que no podía avisar al sitio, y el inicio de sesión se quedaba parado. Ahora esa pestaña devuelve el inicio de sesión a la página que la abrió."
+      "Google rechazaba el inicio de sesión en el navegador de Vunemi con «This browser or app may not be secure». La primera pestaña tras abrir Vunemi y cada ventana de inicio de sesión se presentaban como Electron. Ahora cada pestaña y ventana dice Chrome, en el que se basa.",
+      "Lo mismo vale para las ventanas «Iniciar sesión con Google» que abren otros sitios. Si Google aún lo rechaza, entra en ese sitio de otra forma o abre la página en tu propio navegador."
     ],
     "fr": [
-      "Certains sites demandent une clé d'accès pour se connecter. Le navigateur de Vunemi ne peut pas en fournir : la connexion attendait sans rien afficher. Une note le dit désormais : choisis un autre moyen, mot de passe ou code, ou ouvre la page dans ton navigateur.",
-      "Les boutons « Se connecter avec… » ouvrent une petite fenêtre. Vunemi la rouvrait dans un onglet incapable de répondre au site, et la connexion restait bloquée. Désormais, cet onglet renvoie la connexion à la page qui l'a ouvert."
+      "Google refusait la connexion dans le navigateur de Vunemi avec « This browser or app may not be secure ». Le premier onglet après le démarrage et chaque fenêtre de connexion se présentaient comme Electron. Désormais, chaque onglet et fenêtre se dit Chrome, sa base.",
+      "Il en va de même pour les fenêtres « Se connecter avec Google » d'autres sites. Si Google refuse encore, connecte-toi autrement à ce site ou ouvre la page dans ton propre navigateur."
     ],
     "it": [
-      "Alcuni siti chiedono una passkey per accedere. Il browser di Vunemi non può fornirla, quindi l'accesso restava in attesa senza mostrare nulla. Ora una nota lo dice: scegli un altro modo di accedere, come password o codice, o apri la pagina nel tuo browser.",
-      "I pulsanti «Accedi con…» aprono una piccola finestra. Vunemi la riapriva come una scheda che non poteva rispondere al sito, e l'accesso si bloccava. Ora quella scheda restituisce l'accesso alla pagina che l'ha aperta."
+      "Google rifiutava l'accesso nel browser di Vunemi con «This browser or app may not be secure». La prima scheda dopo l'avvio e ogni finestra di accesso si presentavano come Electron. Ora ogni scheda e finestra si presenta come Chrome, su cui il browser si basa.",
+      "Lo stesso vale per le finestre «Accedi con Google» aperte da altri siti. Se Google rifiuta ancora, accedi a quel sito in un altro modo o apri la pagina nel tuo browser."
     ],
     "tr": [
-      "Bazı siteler giriş için passkey istiyor. Vunemi'nin tarayıcısı passkey veremiyor; önceden giriş ekranda hiçbir şey olmadan bekliyordu. Artık bir not bunu söylüyor: şifre ya da kod gibi başka bir giriş yolu seç veya sayfayı kendi tarayıcında aç.",
-      "\"… ile giriş yap\" düğmeleri küçük bir pencere açar. Vunemi bunu siteye geri haber veremeyen bir sekme olarak açıyordu, giriş takılıyordu. Artık o sekme girişi, onu açan sayfaya geri iletebiliyor."
+      "Vunemi'nin tarayıcısında Google girişi \"This browser or app may not be secure\" diye reddediliyordu. Vunemi açıldıktan sonraki ilk sekme ve her giriş penceresi sitelere kendini Electron olarak tanıtıyordu. Artık her sekme ve pencere, üzerine kurulduğu Chrome olarak tanıtıyor.",
+      "Başka sitelerin açtığı \"Google ile giriş\" pencereleri için de aynısı geçerli. Google yine reddederse o siteye başka bir yolla gir ya da sayfayı kendi tarayıcında aç."
     ],
     "pt": [
-      "Alguns sites pedem uma chave de acesso para entrar. O navegador do Vunemi não consegue fornecê-la, então o login esperava sem mostrar nada. Agora uma nota avisa: escolha outra forma de entrar, como senha ou código, ou abra a página no seu navegador.",
-      "Botões \"Entrar com…\" abrem uma janela pequena. O Vunemi a reabria como uma aba que não conseguia responder ao site, e o login travava. Agora essa aba devolve o login à página que a abriu."
+      "O Google recusava o login no navegador do Vunemi com \"This browser or app may not be secure\". A primeira aba após abrir o Vunemi e cada janela de login se apresentavam como Electron. Agora cada aba e janela se apresenta como Chrome, base do navegador.",
+      "O mesmo vale para as janelas \"Entrar com o Google\" que outros sites abrem. Se o Google ainda recusar, entre nesse site de outra forma ou abra a página no seu próprio navegador."
     ],
     "ru": [
-      "Некоторые сайты просят ключ доступа для входа. Браузер Vunemi не может его предоставить, и вход ждал, ничего не показывая. Теперь об этом говорит заметка: выберите другой способ входа, например пароль или код, или откройте страницу в своём браузере.",
-      "Кнопки «Войти через…» открывают маленькое окно. Vunemi открывал его вкладкой, которая не могла ответить сайту, и вход зависал. Теперь эта вкладка передаёт вход обратно странице, которая её открыла."
+      "Google отклонял вход в браузере Vunemi с сообщением «This browser or app may not be secure». Первая вкладка после запуска и каждое окно входа представлялись сайтам как Electron. Теперь каждая вкладка и окно представляются как Chrome, на котором браузер основан.",
+      "То же касается окон «Войти через Google», которые открывают другие сайты. Если Google всё равно откажет, войдите на этот сайт иначе или откройте страницу в своём браузере."
     ],
     "zh": [
-      "有些网站要求用通行密钥登录。Vunemi 的浏览器无法提供通行密钥，所以以前登录会在屏幕上毫无提示地一直等待。现在会有提示说明：请选择其他登录方式，例如密码或验证码，或在你自己的浏览器中打开此页面。",
-      "“使用…登录”按钮会打开一个小窗口。Vunemi 以前把它开成一个无法回传给网站的标签页，登录因此卡住。现在这个标签页可以把登录结果交回打开它的页面。"
+      "在 Vunemi 的浏览器中登录 Google 时，会被“This browser or app may not be secure”拒绝。原因是启动后的第一个标签页和每个登录窗口都向网站自称 Electron。现在每个标签页和窗口都自称其所基于的 Chrome。",
+      "其他网站打开的“使用 Google 登录”窗口也是如此。如果 Google 仍然拒绝，请用其他方式登录该网站，或在你自己的浏览器中打开页面。"
     ],
     "ja": [
-      "サインインにパスキーを求めるサイトがあります。Vunemi のブラウザはパスキーを使えないため、これまでは画面に何も出ないまま待ち続けていました。今はそのことをお知らせします。パスワードやコードなど別の方法を選ぶか、ご自分のブラウザで開いてください。",
-      "「…でサインイン」ボタンは小さなウインドウを開きます。Vunemi はこれをサイトに結果を返せないタブとして開いていたため、サインインが止まっていました。今はそのタブが、開いたページにサインインを返せます。"
+      "Vunemi のブラウザで Google にサインインすると「This browser or app may not be secure」と拒否されていました。起動後最初のタブとサインインのウインドウが Electron と名乗っていたためです。今はすべてのタブとウインドウが、基になっている Chrome と名乗ります。",
+      "ほかのサイトが開く「Google でログイン」のウインドウも同じです。それでも Google に拒否された場合は、そのサイトに別の方法でサインインするか、ご自分のブラウザでページを開いてください。"
     ],
     "ko": [
-      "로그인에 패스키를 요구하는 사이트가 있습니다. Vunemi의 브라우저는 패스키를 줄 수 없어서, 예전에는 화면에 아무것도 없이 기다리기만 했습니다. 이제 안내가 나옵니다. 비밀번호나 코드 같은 다른 로그인 방법을 고르거나 내 브라우저에서 페이지를 여세요.",
-      "\"…로 로그인\" 버튼은 작은 창을 엽니다. Vunemi는 이를 사이트에 결과를 돌려줄 수 없는 탭으로 열어서 로그인이 멈췄습니다. 이제 그 탭이 자신을 연 페이지로 로그인을 돌려줍니다."
+      "Vunemi 브라우저에서 Google 로그인이 \"This browser or app may not be secure\"로 거부되었습니다. Vunemi를 연 뒤 첫 탭과 모든 로그인 창이 자신을 Electron이라고 알렸기 때문입니다. 이제 모든 탭과 창이 기반인 Chrome으로 알립니다.",
+      "다른 사이트가 여는 \"Google로 로그인\" 창도 마찬가지입니다. 그래도 Google이 거부하면 그 사이트에 다른 방법으로 로그인하거나 내 브라우저에서 페이지를 여세요."
     ]
   }
 }
