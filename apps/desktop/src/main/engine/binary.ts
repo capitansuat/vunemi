@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 /** The llama.cpp release the engine is built from; scripts/engine-version.sh must agree. */
-export const ENGINE_TAG = "b12633";
+export const ENGINE_TAG = "v1.1.1";
 
 /**
  * The installed app carries the engine in its resources; a development run
