@@ -243,6 +243,9 @@ export class EmbeddedBrowser {
     const url = webUrl(raw);
     if (!url) throw new Error("Only http(s) pages can be opened.");
 
+    // Before the first page: a page made earlier keeps Electron's own user agent,
+    // and so does every pop-up it opens.
+    this.secureSession(session.fromPartition(PARTITION));
     const view = new WebContentsView({ webPreferences: this.tabPreferences() });
     const tab = this.adopt(view, opts);
     void view.webContents.loadURL(url, newTabLoad(opts)).catch(() => {});

@@ -15,10 +15,21 @@ export interface WebSessionOptions {
   allow?: (url: string) => boolean;
 }
 
+/**
+ * The Chrome this is, without "Electron/…" or the app's own name, which some
+ * sites block or serve a degraded page to. A development run names itself
+ * "@vunemi/desktop-dev/…", a packaged one "Vunemi/…".
+ */
+export function chromeUserAgent(fallback: string): string {
+  return fallback.replace(/\s(Electron|vunemi|@vunemi\/[\w.-]+)\/\S+/gi, "");
+}
+
 export function secureWebSession(ses: Session, opts: WebSessionOptions): void {
-  // Look like the Chrome this is, not "Electron"/"vunemi", which some sites
-  // block or serve a degraded page to.
-  ses.setUserAgent(app.userAgentFallback.replace(/\s(Electron|vunemi|@vunemi\/desktop)\/\S+/gi, ""));
+  // A page Chromium makes itself (a pop-up, a link to a new tab) starts with
+  // the app's fallback, not the session's: both say Chrome. Only pages made
+  // after this get it: call before the session's first page.
+  app.userAgentFallback = chromeUserAgent(app.userAgentFallback);
+  ses.setUserAgent(app.userAgentFallback);
   ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   ses.setPermissionCheckHandler(() => false);
   // Every request, not only the address the agent opened: a page redirects,
