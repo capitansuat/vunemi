@@ -30,7 +30,7 @@ export const windowsCopy = {
     x64Button: "Download for x64",
     arm64Button: "Download for ARM (arm64)",
     notes: "Windows release notes",
-    updateNotes: ["The built-in engine now runs Qwen 4."],
+    updateNotes: ["Pages Vunemi opens to research the web now close when the task ends."],
   },
   tr: {
     title: "Windows için Vunemi (önizleme)",
@@ -57,7 +57,7 @@ export const windowsCopy = {
     x64Button: "x64 için indir",
     arm64Button: "ARM (arm64) için indir",
     notes: "Windows sürüm notları",
-    updateNotes: ["Yerleşik motor artık Qwen 4'ü çalıştırıyor."],
+    updateNotes: ["Vunemi'nin web'de araştırmak için açtığı sayfalar artık iş bitince kapanıyor."],
   },
   de: {
     title: "Vunemi für Windows (Vorschau)",
@@ -84,7 +84,7 @@ export const windowsCopy = {
     x64Button: "Für x64 herunterladen",
     arm64Button: "Für ARM (arm64) herunterladen",
     notes: "Versionshinweise für Windows",
-    updateNotes: ["Die eingebaute Engine führt jetzt Qwen 4 aus."],
+    updateNotes: ["Seiten, die Vunemi für eine Web-Recherche öffnet, schließen jetzt am Ende der Aufgabe."],
   },
   fr: {
     title: "Vunemi pour Windows (aperçu)",
@@ -111,7 +111,7 @@ export const windowsCopy = {
     x64Button: "Télécharger pour x64",
     arm64Button: "Télécharger pour ARM (arm64)",
     notes: "Notes de version Windows",
-    updateNotes: ["Le moteur intégré fait désormais tourner Qwen 4."],
+    updateNotes: ["Les pages que Vunemi ouvre pour ses recherches web se ferment désormais à la fin de la tâche."],
   },
   es: {
     title: "Vunemi para Windows (versión preliminar)",
@@ -138,7 +138,7 @@ export const windowsCopy = {
     x64Button: "Descargar para x64",
     arm64Button: "Descargar para ARM (arm64)",
     notes: "Notas de la versión para Windows",
-    updateNotes: ["El motor integrado ya ejecuta Qwen 4."],
+    updateNotes: ["Las páginas que Vunemi abre para investigar en la web ahora se cierran al terminar la tarea."],
   },
   it: {
     title: "Vunemi per Windows (anteprima)",
@@ -165,7 +165,7 @@ export const windowsCopy = {
     x64Button: "Scarica per x64",
     arm64Button: "Scarica per ARM (arm64)",
     notes: "Note di rilascio per Windows",
-    updateNotes: ["Il motore integrato ora esegue Qwen 4."],
+    updateNotes: ["Le pagine che Vunemi apre per le ricerche web ora si chiudono alla fine dell'attività."],
   },
   pt: {
     title: "Vunemi para Windows (prévia)",
@@ -192,7 +192,7 @@ export const windowsCopy = {
     x64Button: "Baixar para x64",
     arm64Button: "Baixar para ARM (arm64)",
     notes: "Notas da versão para Windows",
-    updateNotes: ["O motor integrado agora executa o Qwen 4."],
+    updateNotes: ["As páginas que o Vunemi abre para pesquisar na web agora fecham quando a tarefa termina."],
   },
   ru: {
     title: "Vunemi для Windows (предварительная версия)",
@@ -219,7 +219,7 @@ export const windowsCopy = {
     x64Button: "Скачать для x64",
     arm64Button: "Скачать для ARM (arm64)",
     notes: "Примечания к выпуску для Windows",
-    updateNotes: ["Встроенный движок теперь запускает Qwen 4."],
+    updateNotes: ["Страницы, которые Vunemi открывает для поиска в интернете, теперь закрываются по окончании задачи."],
   },
   ja: {
     title: "Windows 版 Vunemi(プレビュー)",
@@ -246,7 +246,7 @@ export const windowsCopy = {
     x64Button: "x64 版をダウンロード",
     arm64Button: "ARM(arm64)版をダウンロード",
     notes: "Windows 版リリースノート",
-    updateNotes: ["内蔵エンジンで Qwen 4 が動くようになりました。"],
+    updateNotes: ["Vunemi が Web の調べもので開いたページは、タスクの終了時に閉じるようになりました。"],
   },
   ko: {
     title: "Windows용 Vunemi(미리 보기)",
@@ -273,7 +273,7 @@ export const windowsCopy = {
     x64Button: "x64용 다운로드",
     arm64Button: "ARM(arm64)용 다운로드",
     notes: "Windows 릴리스 노트",
-    updateNotes: ["내장 엔진에서 이제 Qwen 4가 실행됩니다."],
+    updateNotes: ["Vunemi가 웹 조사를 위해 연 페이지가 이제 작업이 끝나면 닫힙니다."],
   },
   zh: {
     title: "Windows 版 Vunemi(预览)",
@@ -300,6 +300,6 @@ export const windowsCopy = {
     x64Button: "下载 x64 版",
     arm64Button: "下载 ARM(arm64)版",
     notes: "Windows 版发布说明",
-    updateNotes: ["内置引擎现在可以运行 Qwen 4。"],
+    updateNotes: ["Vunemi 为查资料打开的网页，现在会在任务结束时关闭。"],
   },
 };

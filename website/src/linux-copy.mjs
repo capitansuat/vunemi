@@ -15,7 +15,7 @@ export const linuxCopy = {
     appImageButton: "Download AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Linux release notes",
-    updateNotes: ["The built-in engine now runs Qwen 4."],
+    updateNotes: ["Pages Vunemi opens to research the web now close when the task ends."],
   },
   de: {
     title: "Vunemi für Linux (Vorschau)",
@@ -31,7 +31,7 @@ export const linuxCopy = {
     appImageButton: "Download AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Linux-Versionshinweise",
-    updateNotes: ["Die eingebaute Engine führt jetzt Qwen 4 aus."],
+    updateNotes: ["Seiten, die Vunemi für eine Web-Recherche öffnet, schließen jetzt am Ende der Aufgabe."],
   },
   es: {
     title: "Vunemi para Linux (versión preliminar)",
@@ -47,7 +47,7 @@ export const linuxCopy = {
     appImageButton: "Descargar AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Notas de la versión para Linux",
-    updateNotes: ["El motor integrado ya ejecuta Qwen 4."],
+    updateNotes: ["Las páginas que Vunemi abre para investigar en la web ahora se cierran al terminar la tarea."],
   },
   fr: {
     title: "Vunemi pour Linux (préversion)",
@@ -63,7 +63,7 @@ export const linuxCopy = {
     appImageButton: "Télécharger l’AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Notes de version Linux",
-    updateNotes: ["Le moteur intégré fait désormais tourner Qwen 4."],
+    updateNotes: ["Les pages que Vunemi ouvre pour ses recherches web se ferment désormais à la fin de la tâche."],
   },
   it: {
     title: "Vunemi per Linux (anteprima)",
@@ -79,7 +79,7 @@ export const linuxCopy = {
     appImageButton: "Scarica l’AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Note di rilascio per Linux",
-    updateNotes: ["Il motore integrato ora esegue Qwen 4."],
+    updateNotes: ["Le pagine che Vunemi apre per le ricerche web ora si chiudono alla fine dell'attività."],
   },
   tr: {
     title: "Linux için Vunemi (önizleme)",
@@ -95,7 +95,7 @@ export const linuxCopy = {
     appImageButton: "AppImage indir",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Linux sürüm notları",
-    updateNotes: ["Yerleşik motor artık Qwen 4'ü çalıştırıyor."],
+    updateNotes: ["Vunemi'nin web'de araştırmak için açtığı sayfalar artık iş bitince kapanıyor."],
   },
   pt: {
     title: "Vunemi para Linux (prévia)",
@@ -111,7 +111,7 @@ export const linuxCopy = {
     appImageButton: "Baixar AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Notas da versão para Linux",
-    updateNotes: ["O motor integrado agora executa o Qwen 4."],
+    updateNotes: ["As páginas que o Vunemi abre para pesquisar na web agora fecham quando a tarefa termina."],
   },
   ru: {
     title: "Vunemi для Linux (предварительная версия)",
@@ -127,7 +127,7 @@ export const linuxCopy = {
     appImageButton: "Скачать AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Примечания к выпуску для Linux",
-    updateNotes: ["Встроенный движок теперь запускает Qwen 4."],
+    updateNotes: ["Страницы, которые Vunemi открывает для поиска в интернете, теперь закрываются по окончании задачи."],
   },
   zh: {
     title: "Vunemi Linux 版（预览）",
@@ -143,7 +143,7 @@ export const linuxCopy = {
     appImageButton: "下载 AppImage",
     archNames: {"x64": "x64", "arm64": "ARM（arm64）"},
     notes: "Linux 版发布说明",
-    updateNotes: ["内置引擎现在可以运行 Qwen 4。"],
+    updateNotes: ["Vunemi 为查资料打开的网页，现在会在任务结束时关闭。"],
   },
   ja: {
     title: "Linux 版 Vunemi（プレビュー）",
@@ -159,7 +159,7 @@ export const linuxCopy = {
     appImageButton: "AppImage をダウンロード",
     archNames: {"x64": "x64", "arm64": "ARM（arm64）"},
     notes: "Linux 版リリースノート",
-    updateNotes: ["内蔵エンジンで Qwen 4 が動くようになりました。"],
+    updateNotes: ["Vunemi が Web の調べもので開いたページは、タスクの終了時に閉じるようになりました。"],
   },
   ko: {
     title: "Linux용 Vunemi(미리 보기)",
@@ -175,6 +175,6 @@ export const linuxCopy = {
     appImageButton: "AppImage 다운로드",
     archNames: {"x64": "x64", "arm64": "ARM(arm64)"},
     notes: "Linux 릴리스 노트",
-    updateNotes: ["내장 엔진에서 이제 Qwen 4가 실행됩니다."],
+    updateNotes: ["Vunemi가 웹 조사를 위해 연 페이지가 이제 작업이 끝나면 닫힙니다."],
   },
 };

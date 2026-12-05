@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: Mac'inde çalışan kişisel asistan", description: "Vunemi günlük işlerde yardımcı olur. Yapay zekâ Mac'inde çalışır; Vunemi bulut hesabı gerekmez. Hangi dış hizmetlere bağlanacağını sen seçersin." },
-    features: { title: "Vunemi neler yapar?", description: "E-posta, takvim, dosyalar, web ve Mac uygulamaların; onay kartları, geri alma ve kesin sınırlarla. Vunemi 0.6.2'nin yapabildiği her şey." },
+    features: { title: "Vunemi neler yapar?", description: "E-posta, takvim, dosyalar, web ve Mac uygulamaların; onay kartları, geri alma ve kesin sınırlarla. Vunemi 0.6.3'ün yapabildiği her şey." },
     screens: { title: "Vunemi ekranları", description: "Mac için Vunemi uygulamasından, örnek verilerle çekilmiş gerçek ekranlar." },
-    download: { title: "Vunemi'yi Mac için indir", description: "Vunemi 0.6.2'yi Apple Silicon ve macOS 14 veya sonrası için indir. Ücretsiz ve açık kaynak." },
+    download: { title: "Vunemi'yi Mac için indir", description: "Vunemi 0.6.3'ü Apple Silicon ve macOS 14 veya sonrası için indir. Ücretsiz ve açık kaynak." },
   },
   hero: {
     eyebrow: "Mac için kişisel asistan",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi'nin yapabildiği her şey",
-    intro: "Ayrıntılarıyla Vunemi 0.6.2: onunla nasıl çalışırsın, nelere bağlanabilir ve kontrol nasıl sende kalır.",
+    intro: "Ayrıntılarıyla Vunemi 0.6.3: onunla nasıl çalışırsın, nelere bağlanabilir ve kontrol nasıl sende kalır.",
     chatTitle: "Vunemi ile çalışmak",
     chat: [
       { title: "Önce plan", body: "Birkaç adımlı bir işte Vunemi önce planı gösterebilir. Devam et, adımları düzenle ya da iptal et." },
@@ -194,8 +194,8 @@ export default {
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
     highlights: [
-      "Qwen 4 artık çalışıyor. Vunemi'nin yerleşik motoru Qwen 4'ü tanıyan llama.cpp v1.1.1'e güncellendi; 0.6.1 onu indirebiliyor ama sonra modelin başlatılamadığını söylüyordu. Önceden indirdiğin Qwen 4 yeniden inmeden açılır.",
-      "Mac'te Qwen 4 ve Inkling 2 ile denendi: ikisi de açılıyor ve araç çağırıyor, Qwen 4 resim de okuyor. Bütün modeller yeni motorla çalışıyor; önceden çalışan bir model artık açılmazsa lütfen bildir.",
+      "Vunemi web'de araştırma yaptığında, açtığı sayfaları artık iş bitince kapatıyor; iş tamamlansa da, durdurulsa da, başarısız olsa da. Önceden her sayfa açık kalıyordu. Bu sayfalardan not aldıkları yine sohbetle birlikte saklanıyor.",
+      "Kendi açtığın sayfalar açık kalır; Vunemi çalışırken tıkladığın bir sayfa da kalır. Başka bir işin hâlâ kullandığı sayfa, o iş de bitince kapanır.",
     ],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],

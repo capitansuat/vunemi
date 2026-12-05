@@ -30,9 +30,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: a personal assistant that runs on your Mac", description: "Vunemi helps with everyday tasks. Its AI runs on your Mac, without a Vunemi cloud account. You choose which outside services to connect." },
-    features: { title: "What Vunemi does", description: "Mail, calendar, files, the web and your Mac apps, with approval cards, undo and hard limits. Everything Vunemi 0.6.2 can do." },
+    features: { title: "What Vunemi does", description: "Mail, calendar, files, the web and your Mac apps, with approval cards, undo and hard limits. Everything Vunemi 0.6.3 can do." },
     screens: { title: "Vunemi screens", description: "Real screens from the Vunemi app for Mac, captured with sample data." },
-    download: { title: "Download Vunemi for Mac", description: "Download Vunemi 0.6.2 for Apple Silicon Macs with macOS 14 or later. Free and open source." },
+    download: { title: "Download Vunemi for Mac", description: "Download Vunemi 0.6.3 for Apple Silicon Macs with macOS 14 or later. Free and open source." },
   },
   hero: {
     eyebrow: "Personal assistant for Mac",
@@ -120,7 +120,7 @@ export default {
   },
   featuresPage: {
     title: "Everything Vunemi can do",
-    intro: "Vunemi 0.6.2 in detail: how you work with it, what it can connect to, and how you stay in control.",
+    intro: "Vunemi 0.6.3 in detail: how you work with it, what it can connect to, and how you stay in control.",
     chatTitle: "Working with Vunemi",
     chat: [
       { title: "Plan first", body: "For a task with several steps, Vunemi can show the plan first. Go ahead, edit the steps or cancel." },
@@ -196,8 +196,8 @@ export default {
     intro: "Free and open source. For Apple Silicon Macs with macOS 14 or later.",
     highlightsTitle: "What's new",
     highlights: [
-      "Qwen 4 now runs. Vunemi's built-in engine is updated to llama.cpp v1.1.1, which knows Qwen 4; 0.6.1 could download it but then said the model couldn't start. A Qwen 4 you already downloaded opens without downloading it again.",
-      "Tried on a Mac with Qwen 4 and Inkling 2: both load and call tools, and Qwen 4 reads images. Every model runs on the new engine; if one that worked before now fails to start, please report it.",
+      "When Vunemi researches on the web, it now closes the pages it opened once the task ends, whether it finished, was stopped or failed. Before, every page stayed open. What it noted from them is still kept with the conversation.",
+      "Pages you opened yourself stay open, and so does a page you click on while Vunemi works. A page another task is still using closes when that task ends too.",
     ],
     requirementsTitle: "You need",
     requirements: ["A Mac with Apple Silicon (M1 or later)", "macOS 14 or later", "Space for a model: the app shows each model's size before downloading"],

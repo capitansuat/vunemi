@@ -1,62 +1,62 @@
 {
-  "currentRelease": "0.6.2",
+  "currentRelease": "0.6.3",
   "releases": [
     {
-      "version": "0.6.2",
+      "version": "0.6.3",
       "updateTo": {
-        "version": "0.6.2",
-        "name": "Vunemi 0.6.2",
+        "version": "0.6.3",
+        "name": "Vunemi 0.6.3",
         "pub_date": "2026-12-05T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.2/Vunemi-0.6.2-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.3/Vunemi-0.6.3-arm64.zip"
       }
     }
   ],
   "sizeMb": 243,
   "notes": {
     "en": [
-      "Qwen 4 now runs. Vunemi's built-in engine is updated to llama.cpp v1.1.1, which knows Qwen 4; 0.6.1 could download it but then said the model couldn't start. A Qwen 4 you already downloaded opens without downloading it again.",
-      "Tried on a Mac with Qwen 4 and Inkling 2: both load and call tools, and Qwen 4 reads images. Every model runs on the new engine; if one that worked before now fails to start, please report it."
+      "When Vunemi researches on the web, it now closes the pages it opened once the task ends, whether it finished, was stopped or failed. Before, every page stayed open. What it noted from them is still kept with the conversation.",
+      "Pages you opened yourself stay open, and so does a page you click on while Vunemi works. A page another task is still using closes when that task ends too."
     ],
     "de": [
-      "Qwen 4 läuft jetzt. Vunemis eingebaute Engine nutzt jetzt llama.cpp v1.1.1, das Qwen 4 kennt; 0.6.1 konnte es laden, meldete dann aber, das Modell lasse sich nicht starten. Ein schon geladenes Qwen 4 öffnet sich, ohne es neu zu laden.",
-      "Auf einem Mac mit Qwen 4 und Inkling 2 getestet: Beide starten und rufen Werkzeuge auf, Qwen 4 liest auch Bilder. Alle Modelle laufen auf der neuen Engine; startet eines nicht mehr, das vorher lief, melde es bitte."
+      "Wenn Vunemi im Web recherchiert, schließt es die geöffneten Seiten jetzt, sobald die Aufgabe endet, ob erledigt, gestoppt oder fehlgeschlagen. Vorher blieb jede Seite offen. Was es daraus notiert hat, bleibt bei der Unterhaltung.",
+      "Seiten, die du selbst geöffnet hast, bleiben offen, ebenso eine Seite, die du anklickst, während Vunemi arbeitet. Eine Seite, die eine andere Aufgabe noch nutzt, schließt erst, wenn auch diese endet."
     ],
     "es": [
-      "Qwen 4 ya funciona. El motor integrado de Vunemi pasa a llama.cpp v1.1.1, que conoce Qwen 4; la 0.6.1 podía descargarlo, pero luego decía que el modelo no podía iniciarse. Un Qwen 4 que ya descargaste se abre sin volver a descargarlo.",
-      "Probado en un Mac con Qwen 4 e Inkling 2: los dos se cargan y llaman a herramientas, y Qwen 4 lee imágenes. Todos los modelos usan el nuevo motor; si uno que funcionaba ya no se inicia, avísanos."
+      "Cuando Vunemi investiga en la web, ahora cierra las páginas que abrió al terminar la tarea, tanto si se completó como si se detuvo o falló. Antes, todas quedaban abiertas. Lo que anotó de ellas se sigue guardando con la conversación.",
+      "Las páginas que abriste tú siguen abiertas, igual que una página en la que haces clic mientras Vunemi trabaja. Una página que otra tarea aún usa se cierra cuando esa tarea también termina."
     ],
     "fr": [
-      "Qwen 4 fonctionne désormais. Le moteur intégré de Vunemi passe à llama.cpp v1.1.1, qui connaît Qwen 4 ; la 0.6.1 pouvait le télécharger mais disait ensuite que le modèle ne démarrait pas. Un Qwen 4 déjà téléchargé s’ouvre sans nouveau téléchargement.",
-      "Essayé sur un Mac avec Qwen 4 et Inkling 2 : les deux se chargent et appellent des outils, et Qwen 4 lit les images. Tous les modèles tournent sur le nouveau moteur ; si l’un d’eux ne démarre plus, merci de le signaler."
+      "Quand Vunemi fait des recherches sur le web, il ferme désormais les pages qu'il a ouvertes à la fin de la tâche, qu'elle soit terminée, arrêtée ou en échec. Avant, toutes restaient ouvertes. Ce qu'il en a noté reste conservé avec la conversation.",
+      "Les pages que tu as ouvertes toi-même restent ouvertes, tout comme une page sur laquelle tu cliques pendant que Vunemi travaille. Une page encore utilisée par une autre tâche se ferme quand celle-ci se termine aussi."
     ],
     "it": [
-      "Qwen 4 ora funziona. Il motore integrato di Vunemi passa a llama.cpp v1.1.1, che conosce Qwen 4; la 0.6.1 poteva scaricarlo ma poi diceva che il modello non si avviava. Un Qwen 4 già scaricato si apre senza scaricarlo di nuovo.",
-      "Provato su un Mac con Qwen 4 e Inkling 2: entrambi si caricano e chiamano gli strumenti, e Qwen 4 legge le immagini. Tutti i modelli girano sul nuovo motore; se uno che funzionava non si avvia più, segnalalo."
+      "Quando Vunemi fa ricerche sul web, ora chiude le pagine che ha aperto alla fine dell'attività, che sia completata, interrotta o fallita. Prima restavano tutte aperte. Ciò che ne ha annotato resta salvato con la conversazione.",
+      "Le pagine che hai aperto tu restano aperte, così come una pagina su cui fai clic mentre Vunemi lavora. Una pagina ancora usata da un'altra attività si chiude quando anche quella finisce."
     ],
     "tr": [
-      "Qwen 4 artık çalışıyor. Vunemi'nin yerleşik motoru Qwen 4'ü tanıyan llama.cpp v1.1.1'e güncellendi; 0.6.1 onu indirebiliyor ama sonra modelin başlatılamadığını söylüyordu. Önceden indirdiğin Qwen 4 yeniden inmeden açılır.",
-      "Mac'te Qwen 4 ve Inkling 2 ile denendi: ikisi de açılıyor ve araç çağırıyor, Qwen 4 resim de okuyor. Bütün modeller yeni motorla çalışıyor; önceden çalışan bir model artık açılmazsa lütfen bildir."
+      "Vunemi web'de araştırma yaptığında, açtığı sayfaları artık iş bitince kapatıyor; iş tamamlansa da, durdurulsa da, başarısız olsa da. Önceden her sayfa açık kalıyordu. Bu sayfalardan not aldıkları yine sohbetle birlikte saklanıyor.",
+      "Kendi açtığın sayfalar açık kalır; Vunemi çalışırken tıkladığın bir sayfa da kalır. Başka bir işin hâlâ kullandığı sayfa, o iş de bitince kapanır."
     ],
     "pt": [
-      "O Qwen 4 agora funciona. O motor integrado do Vunemi passa a usar o llama.cpp v1.1.1, que conhece o Qwen 4; a 0.6.1 conseguia baixá-lo, mas depois dizia que o modelo não podia iniciar. Um Qwen 4 já baixado abre sem baixar de novo.",
-      "Testado em um Mac com Qwen 4 e Inkling 2: os dois carregam e chamam ferramentas, e o Qwen 4 lê imagens. Todos os modelos rodam no novo motor; se algum que funcionava não iniciar mais, avise."
+      "Quando o Vunemi pesquisa na web, agora fecha as páginas que abriu ao fim da tarefa, seja ela concluída, interrompida ou com falha. Antes, todas ficavam abertas. O que ele anotou delas continua guardado com a conversa.",
+      "As páginas que você abriu continuam abertas, assim como uma página em que você clica enquanto o Vunemi trabalha. Uma página que outra tarefa ainda usa fecha quando essa tarefa também termina."
     ],
     "ru": [
-      "Qwen 4 теперь работает. Встроенный движок Vunemi обновлён до llama.cpp v1.1.1, который знает Qwen 4; версия 0.6.1 могла его скачать, но потом сообщала, что модель не запускается. Уже скачанный Qwen 4 открывается без повторной загрузки.",
-      "Проверено на Mac с Qwen 4 и Inkling 2: обе модели загружаются и вызывают инструменты, а Qwen 4 читает изображения. Все модели работают на новом движке; если прежде работавшая модель не запускается, сообщите нам."
+      "Когда Vunemi ищет информацию в интернете, теперь он закрывает открытые им страницы, как только задача заканчивается: выполнена, остановлена или завершилась ошибкой. Раньше все страницы оставались открытыми. То, что он из них записал, по-прежнему хранится вместе с разговором.",
+      "Страницы, которые вы открыли сами, остаются открытыми, как и страница, на которую вы нажали, пока Vunemi работает. Страница, которой ещё пользуется другая задача, закроется, когда закончится и она."
     ],
     "zh": [
-      "Qwen 4 现在可以运行了。Vunemi 的内置引擎已更新到支持 Qwen 4 的 llama.cpp v1.1.1；0.6.1 能下载它，但随后会提示模型无法启动。已经下载的 Qwen 4 无需重新下载即可打开。",
-      "已在 Mac 上用 Qwen 4 和 Inkling 2 测试：两者都能加载并调用工具，Qwen 4 还能读图。所有模型都运行在新引擎上；如果以前能用的模型现在无法启动，请告诉我们。"
+      "Vunemi 在网上查资料时，现在会在任务结束后关闭它打开的页面，无论任务是完成、被停止还是失败。以前每个页面都会一直开着。它从中记下的内容仍会随对话保存。",
+      "你自己打开的页面会保持打开，Vunemi 工作时你点开的页面也会保留。另一个任务仍在使用的页面，会在那个任务也结束时关闭。"
     ],
     "ja": [
-      "Qwen 4 が動くようになりました。Vunemi の内蔵エンジンを、Qwen 4 に対応した llama.cpp v1.1.1 に更新しました。0.6.1 ではダウンロードはできても、モデルを起動できないと表示されていました。ダウンロード済みの Qwen 4 は再ダウンロードなしで開きます。",
-      "Mac で Qwen 4 と Inkling 2 を試しました。どちらも読み込めてツールを呼び出せ、Qwen 4 は画像も読めます。すべてのモデルが新しいエンジンで動きます。以前動いていたモデルが起動しなくなったら、お知らせください。"
+      "Vunemi が Web で調べものをするとき、開いたページをタスクの終了時に閉じるようになりました。完了・停止・失敗のどれでも同じです。以前はページがすべて開いたままでした。そこから書き留めた内容は、これまでどおり会話と一緒に残ります。",
+      "自分で開いたページは開いたままです。Vunemi の作業中にクリックしたページも残ります。別のタスクがまだ使っているページは、そのタスクも終わったときに閉じます。"
     ],
     "ko": [
-      "이제 Qwen 4가 실행됩니다. Vunemi의 내장 엔진을 Qwen 4를 지원하는 llama.cpp v1.1.1로 업데이트했습니다. 0.6.1에서는 다운로드는 되었지만 모델을 시작할 수 없다고 나왔습니다. 이미 받은 Qwen 4는 다시 받지 않고 열립니다.",
-      "Mac에서 Qwen 4와 Inkling 2로 확인했습니다. 둘 다 불러와지고 도구를 호출하며, Qwen 4는 이미지도 읽습니다. 모든 모델이 새 엔진에서 실행되니, 전에 되던 모델이 시작되지 않으면 알려 주세요."
+      "Vunemi가 웹에서 조사할 때, 이제 작업이 끝나면 자신이 연 페이지를 닫습니다. 완료되었든, 중지되었든, 실패했든 마찬가지입니다. 이전에는 모든 페이지가 열린 채로 남았습니다. 그 페이지에서 기록한 내용은 그대로 대화와 함께 보관됩니다.",
+      "직접 연 페이지는 열린 채로 유지되고, Vunemi가 작업하는 동안 클릭한 페이지도 남습니다. 다른 작업이 아직 쓰는 페이지는 그 작업도 끝나면 닫힙니다."
     ]
   }
 }

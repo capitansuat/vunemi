@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: 내 Mac에서 실행되는 개인 비서", description: "Vunemi는 일상 업무를 돕습니다. AI는 Mac에서 실행되며 Vunemi 클라우드 계정이 필요 없습니다. 연결할 외부 서비스를 직접 선택합니다." },
-    features: { title: "Vunemi가 하는 일", description: "이메일, 캘린더, 파일, 웹, Mac 앱까지. 승인 카드, 실행 취소, 분명한 한계와 함께. Vunemi 0.6.2의 모든 기능입니다." },
+    features: { title: "Vunemi가 하는 일", description: "이메일, 캘린더, 파일, 웹, Mac 앱까지. 승인 카드, 실행 취소, 분명한 한계와 함께. Vunemi 0.6.3의 모든 기능입니다." },
     screens: { title: "Vunemi 화면", description: "Mac용 Vunemi 앱의 실제 화면으로, 샘플 데이터로 촬영했습니다." },
-    download: { title: "Mac용 Vunemi 다운로드", description: "Apple 실리콘, macOS 14 이상 Mac용 Vunemi 0.6.2를 다운로드하세요. 무료 오픈 소스입니다." },
+    download: { title: "Mac용 Vunemi 다운로드", description: "Apple 실리콘, macOS 14 이상 Mac용 Vunemi 0.6.3을 다운로드하세요. 무료 오픈 소스입니다." },
   },
   hero: {
     eyebrow: "Mac을 위한 개인 비서",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi가 할 수 있는 모든 것",
-    intro: "Vunemi 0.6.2 자세히 보기: 함께 일하는 방법, 연결할 수 있는 것, 그리고 주도권을 지키는 방법.",
+    intro: "Vunemi 0.6.3 자세히 보기: 함께 일하는 방법, 연결할 수 있는 것, 그리고 주도권을 지키는 방법.",
     chatTitle: "Vunemi와 함께 일하기",
     chat: [
       { title: "계획 먼저", body: "여러 단계가 필요한 작업이면 Vunemi가 먼저 계획을 보여 줄 수 있습니다. 진행하거나, 단계를 고치거나, 취소하세요." },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
     highlights: [
-      "이제 Qwen 4가 실행됩니다. Vunemi의 내장 엔진을 Qwen 4를 지원하는 llama.cpp v1.1.1로 업데이트했습니다. 0.6.1에서는 다운로드는 되었지만 모델을 시작할 수 없다고 나왔습니다. 이미 받은 Qwen 4는 다시 받지 않고 열립니다.",
-      "Mac에서 Qwen 4와 Inkling 2로 확인했습니다. 둘 다 불러와지고 도구를 호출하며, Qwen 4는 이미지도 읽습니다. 모든 모델이 새 엔진에서 실행되니, 전에 되던 모델이 시작되지 않으면 알려 주세요.",
+      "Vunemi가 웹에서 조사할 때, 이제 작업이 끝나면 자신이 연 페이지를 닫습니다. 완료되었든, 중지되었든, 실패했든 마찬가지입니다. 이전에는 모든 페이지가 열린 채로 남았습니다. 그 페이지에서 기록한 내용은 그대로 대화와 함께 보관됩니다.",
+      "직접 연 페이지는 열린 채로 유지되고, Vunemi가 작업하는 동안 클릭한 페이지도 남습니다. 다른 작업이 아직 쓰는 페이지는 그 작업도 끝나면 닫힙니다.",
     ],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",

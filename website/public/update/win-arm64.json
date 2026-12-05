@@ -1,53 +1,53 @@
 {
-  "currentRelease": "0.6.2",
+  "currentRelease": "0.6.3",
   "releases": [
     {
-      "version": "0.6.2",
+      "version": "0.6.3",
       "updateTo": {
-        "version": "0.6.2",
-        "name": "Vunemi 0.6.2",
+        "version": "0.6.3",
+        "name": "Vunemi 0.6.3",
         "pub_date": "2026-12-05T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.2-windows.1/Vunemi-Setup-0.6.2-arm64.exe",
-        "sha256": "4b3824dfbdc8e29d6279f5fd4dbd65ef44951ccfd81151a011bad30ae33d4ed8",
-        "signature": "qDBw1+FlA3ciLCqwUUUt3uRtw1zY5Xp59yvCL0rzn/ovL9g+zzS2EmAGt5SgFYy+5sr1+ii1NATEhwaXNFdXCw=="
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.3-windows.1/Vunemi-Setup-0.6.3-arm64.exe",
+        "sha256": "b64a0370ae4bb6d2d3607b091b177d1b4546a8a22e05691d31c6ba779a04ddad",
+        "signature": "pyh5mlw9OLB1gezeguMysH3PiIVhW9L+rJtJENMFajDf01DLsJuJt1ngrgc3XZ7SeuXW4H/072LzmL1yWulnCA=="
       }
     }
   ],
   "sizeMb": 120,
   "notes": {
     "en": [
-      "The built-in engine now runs Qwen 4."
+      "Pages Vunemi opens to research the web now close when the task ends."
     ],
     "de": [
-      "Die eingebaute Engine führt jetzt Qwen 4 aus."
+      "Seiten, die Vunemi für eine Web-Recherche öffnet, schließen jetzt am Ende der Aufgabe."
     ],
     "es": [
-      "El motor integrado ya ejecuta Qwen 4."
+      "Las páginas que Vunemi abre para investigar en la web ahora se cierran al terminar la tarea."
     ],
     "fr": [
-      "Le moteur intégré fait désormais tourner Qwen 4."
+      "Les pages que Vunemi ouvre pour ses recherches web se ferment désormais à la fin de la tâche."
     ],
     "it": [
-      "Il motore integrato ora esegue Qwen 4."
+      "Le pagine che Vunemi apre per le ricerche web ora si chiudono alla fine dell'attività."
     ],
     "tr": [
-      "Yerleşik motor artık Qwen 4'ü çalıştırıyor."
+      "Vunemi'nin web'de araştırmak için açtığı sayfalar artık iş bitince kapanıyor."
     ],
     "pt": [
-      "O motor integrado agora executa o Qwen 4."
+      "As páginas que o Vunemi abre para pesquisar na web agora fecham quando a tarefa termina."
     ],
     "ru": [
-      "Встроенный движок теперь запускает Qwen 4."
+      "Страницы, которые Vunemi открывает для поиска в интернете, теперь закрываются по окончании задачи."
     ],
     "zh": [
-      "内置引擎现在可以运行 Qwen 4。"
+      "Vunemi 为查资料打开的网页，现在会在任务结束时关闭。"
     ],
     "ja": [
-      "内蔵エンジンで Qwen 4 が動くようになりました。"
+      "Vunemi が Web の調べもので開いたページは、タスクの終了時に閉じるようになりました。"
     ],
     "ko": [
-      "내장 엔진에서 이제 Qwen 4가 실행됩니다."
+      "Vunemi가 웹 조사를 위해 연 페이지가 이제 작업이 끝나면 닫힙니다."
     ]
   }
 }

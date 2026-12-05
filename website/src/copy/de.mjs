@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: ein persönlicher Assistent, der auf deinem Mac läuft", description: "Vunemi hilft im Alltag. Die KI läuft auf deinem Mac, ohne Vunemi-Cloud-Konto. Du entscheidest, welche externen Dienste du verbindest." },
-    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.6.2 kann." },
+    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.6.3 kann." },
     screens: { title: "Vunemi-Ansichten", description: "Echte Ansichten der Vunemi-App für den Mac, mit Beispieldaten aufgenommen." },
-    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.6.2 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
+    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.6.3 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
   },
   hero: {
     eyebrow: "Persönlicher Assistent für den Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Alles, was Vunemi kann",
-    intro: "Vunemi 0.6.2 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
+    intro: "Vunemi 0.6.3 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
     chatTitle: "Mit Vunemi arbeiten",
     chat: [
       { title: "Erst der Plan", body: "Bei Aufgaben mit mehreren Schritten kann Vunemi zuerst den Plan zeigen. Leg los, bearbeite die Schritte oder brich ab." },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Neu in dieser Version",
     highlights: [
-      "Qwen 4 läuft jetzt. Vunemis eingebaute Engine nutzt jetzt llama.cpp v1.1.1, das Qwen 4 kennt; 0.6.1 konnte es laden, meldete dann aber, das Modell lasse sich nicht starten. Ein schon geladenes Qwen 4 öffnet sich, ohne es neu zu laden.",
-      "Auf einem Mac mit Qwen 4 und Inkling 2 getestet: Beide starten und rufen Werkzeuge auf, Qwen 4 liest auch Bilder. Alle Modelle laufen auf der neuen Engine; startet eines nicht mehr, das vorher lief, melde es bitte.",
+      "Wenn Vunemi im Web recherchiert, schließt es die geöffneten Seiten jetzt, sobald die Aufgabe endet, ob erledigt, gestoppt oder fehlgeschlagen. Vorher blieb jede Seite offen. Was es daraus notiert hat, bleibt bei der Unterhaltung.",
+      "Seiten, die du selbst geöffnet hast, bleiben offen, ebenso eine Seite, die du anklickst, während Vunemi arbeitet. Eine Seite, die eine andere Aufgabe noch nutzt, schließt erst, wenn auch diese endet.",
     ],
     title: "Vunemi herunterladen",
     intro: "Kostenlos und Open Source. Für Macs mit Apple Silicon und macOS 14 oder neuer.",
