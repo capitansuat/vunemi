@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: un asistente personal que funciona en tu Mac", description: "Vunemi ayuda con las tareas diarias. La IA funciona en tu Mac, sin cuenta en la nube de Vunemi. Tú eliges qué servicios externos conectar." },
-    features: { title: "Qué hace Vunemi", description: "Correo, calendario, archivos, la web y tus apps del Mac, con tarjetas de aprobación, deshacer y límites claros. Todo lo que puede hacer Vunemi 0.6.0." },
+    features: { title: "Qué hace Vunemi", description: "Correo, calendario, archivos, la web y tus apps del Mac, con tarjetas de aprobación, deshacer y límites claros. Todo lo que puede hacer Vunemi 0.6.1." },
     screens: { title: "Pantallas de Vunemi", description: "Pantallas reales de la app Vunemi para Mac, capturadas con datos de ejemplo." },
-    download: { title: "Descarga Vunemi para Mac", description: "Descarga Vunemi 0.6.0 para Mac con Apple Silicon y macOS 14 o posterior. Gratis y de código abierto." },
+    download: { title: "Descarga Vunemi para Mac", description: "Descarga Vunemi 0.6.1 para Mac con Apple Silicon y macOS 14 o posterior. Gratis y de código abierto." },
   },
   hero: {
     eyebrow: "Asistente personal para Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Todo lo que puede hacer Vunemi",
-    intro: "Vunemi 0.6.0 en detalle: cómo trabajas con él, con qué se puede conectar y cómo mantienes el control.",
+    intro: "Vunemi 0.6.1 en detalle: cómo trabajas con él, con qué se puede conectar y cómo mantienes el control.",
     chatTitle: "Trabajar con Vunemi",
     chat: [
       { title: "Primero, el plan", body: "En una tarea de varios pasos, Vunemi puede mostrarte antes el plan. Adelante, edita los pasos o cancela." },
@@ -192,10 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Novedades de esta versión",
     highlights: [
-      "Nuevo: seguimientos. Un seguimiento mira una página web o tu buzón según un horario y avisa solo cuando algo cambia, como un precio por debajo de tu límite o una respuesta nueva. Casi todas las comprobaciones las hace código normal, sin el modelo; una página sin cambios casi no cuesta nada.",
-      "Pídelo en el chat, por ejemplo «avísame cuando esto baje de 50 €». Si un producto desaparece, Vunemi mira en otros vendedores y cambia por sí mismo solo si el código del producto coincide exactamente y la oferta es nueva y está en stock; si no, pregunta. Nunca compra ni envía nada.",
-      "El modelo solo interviene si una página no está clara, y el resultado depende del modelo. Algunas tiendas bloquean la lectura automática; entonces el seguimiento lo dice. Se comprueba mientras Vunemi está abierto, en Mac, Windows y Linux. Sin seguimientos, las tareas programadas siguen como antes.",
-      "En Windows, una notificación que se pulsa más tarde en el centro de notificaciones ahora abre Vunemi, y la de un seguimiento abre ese seguimiento; antes no pasaba nada.",
+      "Los modelos de la búsqueda divididos en varios archivos o guardados en carpetas, como muchos modelos grandes, ahora se descargan; Qwen 4 es uno. Antes, Vunemi decía que no había ningún archivo que pudiera abrir.",
+      "Cada parte se comprueba como un archivo único, una descarga cortada sigue por la parte en la que se quedó y el espacio para todas las partes se comprueba antes de empezar la primera.",
     ],
     title: "Descarga Vunemi",
     intro: "Gratis y de código abierto. Para Mac con Apple Silicon y macOS 14 o posterior.",

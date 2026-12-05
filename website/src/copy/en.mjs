@@ -30,9 +30,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: a personal assistant that runs on your Mac", description: "Vunemi helps with everyday tasks. Its AI runs on your Mac, without a Vunemi cloud account. You choose which outside services to connect." },
-    features: { title: "What Vunemi does", description: "Mail, calendar, files, the web and your Mac apps, with approval cards, undo and hard limits. Everything Vunemi 0.6.0 can do." },
+    features: { title: "What Vunemi does", description: "Mail, calendar, files, the web and your Mac apps, with approval cards, undo and hard limits. Everything Vunemi 0.6.1 can do." },
     screens: { title: "Vunemi screens", description: "Real screens from the Vunemi app for Mac, captured with sample data." },
-    download: { title: "Download Vunemi for Mac", description: "Download Vunemi 0.6.0 for Apple Silicon Macs with macOS 14 or later. Free and open source." },
+    download: { title: "Download Vunemi for Mac", description: "Download Vunemi 0.6.1 for Apple Silicon Macs with macOS 14 or later. Free and open source." },
   },
   hero: {
     eyebrow: "Personal assistant for Mac",
@@ -120,7 +120,7 @@ export default {
   },
   featuresPage: {
     title: "Everything Vunemi can do",
-    intro: "Vunemi 0.6.0 in detail: how you work with it, what it can connect to, and how you stay in control.",
+    intro: "Vunemi 0.6.1 in detail: how you work with it, what it can connect to, and how you stay in control.",
     chatTitle: "Working with Vunemi",
     chat: [
       { title: "Plan first", body: "For a task with several steps, Vunemi can show the plan first. Go ahead, edit the steps or cancel." },
@@ -196,10 +196,8 @@ export default {
     intro: "Free and open source. For Apple Silicon Macs with macOS 14 or later.",
     highlightsTitle: "What's new",
     highlights: [
-      "New: watches. A watch looks at a web page or your mailbox on a schedule and tells you only when something changed, such as a price under your limit or a new reply. Most checks are plain code without the model, so a quiet page costs almost nothing and sends no notification.",
-      "Ask in chat, for example “tell me when this drops under £50”. When a product is gone, Vunemi looks at other sellers and switches by itself only when the product code matches exactly and the offer is new and in stock; otherwise it asks. It never buys or sends anything.",
-      "The model is used only when a page is unclear, and results depend on the model. Some shops block automated reading; then the watch says so. Checks run while Vunemi is open, on Mac, Windows and Linux. Without watches, scheduled tasks work as before.",
-      "On Windows, a notification clicked later in the notification center now opens Vunemi, and a watch's notification opens that watch; before, it did nothing.",
+      "Models in the search that come split into several files, or kept in folders, as many big models are, now download; Qwen 4 is one. Before, Vunemi said it had no file it could open.",
+      "Each part is checked like a single file, a cut-off download carries on with the part it stopped in, and the space for every part is checked before the first one starts.",
     ],
     requirementsTitle: "You need",
     requirements: ["A Mac with Apple Silicon (M1 or later)", "macOS 14 or later", "Space for a model: the app shows each model's size before downloading"],

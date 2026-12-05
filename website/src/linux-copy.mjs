@@ -15,7 +15,7 @@ export const linuxCopy = {
     appImageButton: "Download AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Linux release notes",
-    updateNotes: ["Watches, which tell you only when a web page or your mailbox changes."],
+    updateNotes: ["Models split into several files, such as Qwen 4, now download from the search."],
   },
   de: {
     title: "Vunemi für Linux (Vorschau)",
@@ -31,7 +31,7 @@ export const linuxCopy = {
     appImageButton: "Download AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Linux-Versionshinweise",
-    updateNotes: ["Beobachtungen, die sich nur melden, wenn sich eine Webseite oder dein Postfach ändert."],
+    updateNotes: ["Modelle, die in mehrere Dateien aufgeteilt sind, etwa Qwen 4, lassen sich jetzt aus der Suche laden."],
   },
   es: {
     title: "Vunemi para Linux (versión preliminar)",
@@ -47,7 +47,7 @@ export const linuxCopy = {
     appImageButton: "Descargar AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Notas de la versión para Linux",
-    updateNotes: ["Seguimientos, que avisan solo cuando cambia una página web o tu buzón."],
+    updateNotes: ["Los modelos divididos en varios archivos, como Qwen 4, ahora se descargan desde la búsqueda."],
   },
   fr: {
     title: "Vunemi pour Linux (préversion)",
@@ -63,7 +63,7 @@ export const linuxCopy = {
     appImageButton: "Télécharger l’AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Notes de version Linux",
-    updateNotes: ["Les suivis, qui ne préviennent que si une page web ou votre boîte mail change."],
+    updateNotes: ["Les modèles découpés en plusieurs fichiers, comme Qwen 4, se téléchargent désormais depuis la recherche."],
   },
   it: {
     title: "Vunemi per Linux (anteprima)",
@@ -79,7 +79,7 @@ export const linuxCopy = {
     appImageButton: "Scarica l’AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Note di rilascio per Linux",
-    updateNotes: ["I monitoraggi, che avvisano solo quando cambia una pagina web o la tua casella di posta."],
+    updateNotes: ["I modelli divisi in più file, come Qwen 4, ora si scaricano dalla ricerca."],
   },
   tr: {
     title: "Linux için Vunemi (önizleme)",
@@ -95,7 +95,7 @@ export const linuxCopy = {
     appImageButton: "AppImage indir",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Linux sürüm notları",
-    updateNotes: ["Yalnız bir web sayfası ya da posta kutun değişince haber veren takipler."],
+    updateNotes: ["Qwen 4 gibi birkaç dosyaya bölünmüş modeller artık aramadan iniyor."],
   },
   pt: {
     title: "Vunemi para Linux (prévia)",
@@ -111,7 +111,7 @@ export const linuxCopy = {
     appImageButton: "Baixar AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Notas da versão para Linux",
-    updateNotes: ["Monitoramentos, que só avisam quando uma página da web ou a sua caixa de e-mail muda."],
+    updateNotes: ["Modelos divididos em vários arquivos, como o Qwen 4, agora são baixados pela busca."],
   },
   ru: {
     title: "Vunemi для Linux (предварительная версия)",
@@ -127,7 +127,7 @@ export const linuxCopy = {
     appImageButton: "Скачать AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Примечания к выпуску для Linux",
-    updateNotes: ["Отслеживания, которые сообщают, только когда меняется веб-страница или почта."],
+    updateNotes: ["Модели, разбитые на несколько файлов, например Qwen 4, теперь скачиваются из поиска."],
   },
   zh: {
     title: "Vunemi Linux 版（预览）",
@@ -143,7 +143,7 @@ export const linuxCopy = {
     appImageButton: "下载 AppImage",
     archNames: {"x64": "x64", "arm64": "ARM（arm64）"},
     notes: "Linux 版发布说明",
-    updateNotes: ["监控：只在网页或邮箱有变化时通知你。"],
+    updateNotes: ["像 Qwen 4 这样拆分成多个文件的模型，现在可以从搜索中下载了。"],
   },
   ja: {
     title: "Linux 版 Vunemi（プレビュー）",
@@ -159,7 +159,7 @@ export const linuxCopy = {
     appImageButton: "AppImage をダウンロード",
     archNames: {"x64": "x64", "arm64": "ARM（arm64）"},
     notes: "Linux 版リリースノート",
-    updateNotes: ["ウェブページやメールボックスが変わったときだけ知らせるウォッチ。"],
+    updateNotes: ["Qwen 4 のように複数のファイルに分かれたモデルを、検索からダウンロードできるようになりました。"],
   },
   ko: {
     title: "Linux용 Vunemi(미리 보기)",
@@ -175,6 +175,6 @@ export const linuxCopy = {
     appImageButton: "AppImage 다운로드",
     archNames: {"x64": "x64", "arm64": "ARM(arm64)"},
     notes: "Linux 릴리스 노트",
-    updateNotes: ["웹 페이지나 메일함이 바뀔 때만 알려 주는 모니터링."],
+    updateNotes: ["Qwen 4처럼 여러 파일로 나뉜 모델도 이제 검색에서 다운로드됩니다."],
   },
 };

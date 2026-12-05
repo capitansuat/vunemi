@@ -30,7 +30,7 @@ export const windowsCopy = {
     x64Button: "Download for x64",
     arm64Button: "Download for ARM (arm64)",
     notes: "Windows release notes",
-    updateNotes: ["Watches, which tell you only when a web page or your mailbox changes; and a notification clicked later in the notification center now opens Vunemi."],
+    updateNotes: ["Models split into several files, such as Qwen 4, now download from the search."],
   },
   tr: {
     title: "Windows için Vunemi (önizleme)",
@@ -57,7 +57,7 @@ export const windowsCopy = {
     x64Button: "x64 için indir",
     arm64Button: "ARM (arm64) için indir",
     notes: "Windows sürüm notları",
-    updateNotes: ["Yalnız bir web sayfası ya da posta kutun değişince haber veren takipler; bildirim merkezinden sonradan tıklanan bir bildirim de artık Vunemi'yi açıyor."],
+    updateNotes: ["Qwen 4 gibi birkaç dosyaya bölünmüş modeller artık aramadan iniyor."],
   },
   de: {
     title: "Vunemi für Windows (Vorschau)",
@@ -84,7 +84,7 @@ export const windowsCopy = {
     x64Button: "Für x64 herunterladen",
     arm64Button: "Für ARM (arm64) herunterladen",
     notes: "Versionshinweise für Windows",
-    updateNotes: ["Beobachtungen, die sich nur melden, wenn sich eine Webseite oder dein Postfach ändert; und eine später im Benachrichtigungscenter angeklickte Benachrichtigung öffnet jetzt Vunemi."],
+    updateNotes: ["Modelle, die in mehrere Dateien aufgeteilt sind, etwa Qwen 4, lassen sich jetzt aus der Suche laden."],
   },
   fr: {
     title: "Vunemi pour Windows (aperçu)",
@@ -111,7 +111,7 @@ export const windowsCopy = {
     x64Button: "Télécharger pour x64",
     arm64Button: "Télécharger pour ARM (arm64)",
     notes: "Notes de version Windows",
-    updateNotes: ["Les suivis, qui ne préviennent que si une page web ou votre boîte mail change ; et une notification cliquée plus tard dans le centre de notifications ouvre désormais Vunemi."],
+    updateNotes: ["Les modèles découpés en plusieurs fichiers, comme Qwen 4, se téléchargent désormais depuis la recherche."],
   },
   es: {
     title: "Vunemi para Windows (versión preliminar)",
@@ -138,7 +138,7 @@ export const windowsCopy = {
     x64Button: "Descargar para x64",
     arm64Button: "Descargar para ARM (arm64)",
     notes: "Notas de la versión para Windows",
-    updateNotes: ["Seguimientos, que avisan solo cuando cambia una página web o tu buzón; y una notificación pulsada más tarde en el centro de notificaciones ahora abre Vunemi."],
+    updateNotes: ["Los modelos divididos en varios archivos, como Qwen 4, ahora se descargan desde la búsqueda."],
   },
   it: {
     title: "Vunemi per Windows (anteprima)",
@@ -165,7 +165,7 @@ export const windowsCopy = {
     x64Button: "Scarica per x64",
     arm64Button: "Scarica per ARM (arm64)",
     notes: "Note di rilascio per Windows",
-    updateNotes: ["I monitoraggi, che avvisano solo quando cambia una pagina web o la tua casella di posta; e una notifica cliccata più tardi nel Centro notifiche ora apre Vunemi."],
+    updateNotes: ["I modelli divisi in più file, come Qwen 4, ora si scaricano dalla ricerca."],
   },
   pt: {
     title: "Vunemi para Windows (prévia)",
@@ -192,7 +192,7 @@ export const windowsCopy = {
     x64Button: "Baixar para x64",
     arm64Button: "Baixar para ARM (arm64)",
     notes: "Notas da versão para Windows",
-    updateNotes: ["Monitoramentos, que só avisam quando uma página da web ou a sua caixa de e-mail muda; e uma notificação clicada mais tarde na central de notificações agora abre o Vunemi."],
+    updateNotes: ["Modelos divididos em vários arquivos, como o Qwen 4, agora são baixados pela busca."],
   },
   ru: {
     title: "Vunemi для Windows (предварительная версия)",
@@ -219,7 +219,7 @@ export const windowsCopy = {
     x64Button: "Скачать для x64",
     arm64Button: "Скачать для ARM (arm64)",
     notes: "Примечания к выпуску для Windows",
-    updateNotes: ["Отслеживания, которые сообщают, только когда меняется веб-страница или почта; а уведомление, нажатое позже в центре уведомлений, теперь открывает Vunemi."],
+    updateNotes: ["Модели, разбитые на несколько файлов, например Qwen 4, теперь скачиваются из поиска."],
   },
   ja: {
     title: "Windows 版 Vunemi(プレビュー)",
@@ -246,7 +246,7 @@ export const windowsCopy = {
     x64Button: "x64 版をダウンロード",
     arm64Button: "ARM(arm64)版をダウンロード",
     notes: "Windows 版リリースノート",
-    updateNotes: ["ウェブページやメールボックスが変わったときだけ知らせるウォッチ。あとから通知センターでクリックした通知も Vunemi を開くようになりました。"],
+    updateNotes: ["Qwen 4 のように複数のファイルに分かれたモデルを、検索からダウンロードできるようになりました。"],
   },
   ko: {
     title: "Windows용 Vunemi(미리 보기)",
@@ -273,7 +273,7 @@ export const windowsCopy = {
     x64Button: "x64용 다운로드",
     arm64Button: "ARM(arm64)용 다운로드",
     notes: "Windows 릴리스 노트",
-    updateNotes: ["웹 페이지나 메일함이 바뀔 때만 알려 주는 모니터링, 그리고 나중에 알림 센터에서 클릭한 알림이 이제 Vunemi를 엽니다."],
+    updateNotes: ["Qwen 4처럼 여러 파일로 나뉜 모델도 이제 검색에서 다운로드됩니다."],
   },
   zh: {
     title: "Windows 版 Vunemi(预览)",
@@ -300,6 +300,6 @@ export const windowsCopy = {
     x64Button: "下载 x64 版",
     arm64Button: "下载 ARM(arm64)版",
     notes: "Windows 版发布说明",
-    updateNotes: ["监控：只在网页或邮箱有变化时通知你；稍后在通知中心点击的通知现在也会打开 Vunemi。"],
+    updateNotes: ["像 Qwen 4 这样拆分成多个文件的模型，现在可以从搜索中下载了。"],
   },
 };

@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: ein persönlicher Assistent, der auf deinem Mac läuft", description: "Vunemi hilft im Alltag. Die KI läuft auf deinem Mac, ohne Vunemi-Cloud-Konto. Du entscheidest, welche externen Dienste du verbindest." },
-    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.6.0 kann." },
+    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.6.1 kann." },
     screens: { title: "Vunemi-Ansichten", description: "Echte Ansichten der Vunemi-App für den Mac, mit Beispieldaten aufgenommen." },
-    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.6.0 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
+    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.6.1 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
   },
   hero: {
     eyebrow: "Persönlicher Assistent für den Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Alles, was Vunemi kann",
-    intro: "Vunemi 0.6.0 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
+    intro: "Vunemi 0.6.1 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
     chatTitle: "Mit Vunemi arbeiten",
     chat: [
       { title: "Erst der Plan", body: "Bei Aufgaben mit mehreren Schritten kann Vunemi zuerst den Plan zeigen. Leg los, bearbeite die Schritte oder brich ab." },
@@ -192,10 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Neu in dieser Version",
     highlights: [
-      "Neu: Beobachtungen. Eine Beobachtung sieht nach Zeitplan auf eine Webseite oder in dein Postfach und meldet sich nur, wenn sich etwas ändert, etwa ein Preis unter deiner Grenze oder eine neue Antwort. Die meisten Prüfungen macht einfacher Code ohne Modell; eine ruhige Seite kostet fast nichts.",
-      "Bitte im Chat, zum Beispiel: „Sag Bescheid, wenn das unter 50 € fällt.“ Ist ein Produkt weg, sieht Vunemi bei anderen Händlern nach und wechselt nur von selbst, wenn die Produktnummer genau passt und das Angebot neu und auf Lager ist; sonst fragt es. Es kauft und sendet nie etwas.",
-      "Das Modell kommt nur zum Einsatz, wenn eine Seite unklar ist, und das Ergebnis hängt vom Modell ab. Manche Shops sperren automatisches Lesen; dann sagt die Beobachtung das. Geprüft wird, solange Vunemi offen ist, auf Mac, Windows und Linux. Ohne Beobachtungen laufen geplante Aufgaben wie bisher.",
-      "Unter Windows öffnet eine Benachrichtigung, die später im Benachrichtigungscenter angeklickt wird, jetzt Vunemi, und die Benachrichtigung einer Beobachtung öffnet diese Beobachtung; vorher passierte nichts.",
+      "Modelle aus der Suche, die in mehrere Dateien aufgeteilt oder in Ordnern abgelegt sind, wie viele große Modelle, lassen sich jetzt laden, etwa Qwen 4. Vorher meldete Vunemi, es gebe keine Datei, die es öffnen kann.",
+      "Jeder Teil wird wie eine einzelne Datei geprüft, ein abgebrochener Download macht mit dem Teil weiter, bei dem er stand, und der Platz für alle Teile wird vor dem ersten geprüft.",
     ],
     title: "Vunemi herunterladen",
     intro: "Kostenlos und Open Source. Für Macs mit Apple Silicon und macOS 14 oder neuer.",

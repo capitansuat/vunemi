@@ -1,53 +1,53 @@
 {
-  "currentRelease": "0.6.0",
+  "currentRelease": "0.6.1",
   "releases": [
     {
-      "version": "0.6.0",
+      "version": "0.6.1",
       "updateTo": {
-        "version": "0.6.0",
-        "name": "Vunemi 0.6.0",
-        "pub_date": "2026-12-04T00:00:00Z",
+        "version": "0.6.1",
+        "name": "Vunemi 0.6.1",
+        "pub_date": "2026-12-05T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.0-windows.1/Vunemi-Setup-0.6.0-x64.exe",
-        "sha256": "6823e20a444683e25e7616b0316dfabfb03fc80b0581719f84e8852fb4f13256",
-        "signature": "JojTrI+qeBphVaeSVAxTcp6kpl6mB8oxBTH7zG8KZdMgHY+/NwbiMR/kNtjeEJQI/E62t+8kbbIwL33TKFctBg=="
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.1-windows.1/Vunemi-Setup-0.6.1-x64.exe",
+        "sha256": "bfb0edc23286da2c606ffbe0cd8755e7f29bcd7c555982106c4e8eb397485ee5",
+        "signature": "7JINfVfT48ZOM3PyCvPxSkKnN05zG6DWr9mmSt6rLPPl6gheUX7rn6NLDmtotABQzswFH5bQDd9Fbru39PAgDw=="
       }
     }
   ],
   "sizeMb": 117,
   "notes": {
     "en": [
-      "Watches, which tell you only when a web page or your mailbox changes; and a notification clicked later in the notification center now opens Vunemi."
+      "Models split into several files, such as Qwen 4, now download from the search."
     ],
     "de": [
-      "Beobachtungen, die sich nur melden, wenn sich eine Webseite oder dein Postfach ändert; und eine später im Benachrichtigungscenter angeklickte Benachrichtigung öffnet jetzt Vunemi."
+      "Modelle, die in mehrere Dateien aufgeteilt sind, etwa Qwen 4, lassen sich jetzt aus der Suche laden."
     ],
     "es": [
-      "Seguimientos, que avisan solo cuando cambia una página web o tu buzón; y una notificación pulsada más tarde en el centro de notificaciones ahora abre Vunemi."
+      "Los modelos divididos en varios archivos, como Qwen 4, ahora se descargan desde la búsqueda."
     ],
     "fr": [
-      "Les suivis, qui ne préviennent que si une page web ou votre boîte mail change ; et une notification cliquée plus tard dans le centre de notifications ouvre désormais Vunemi."
+      "Les modèles découpés en plusieurs fichiers, comme Qwen 4, se téléchargent désormais depuis la recherche."
     ],
     "it": [
-      "I monitoraggi, che avvisano solo quando cambia una pagina web o la tua casella di posta; e una notifica cliccata più tardi nel Centro notifiche ora apre Vunemi."
+      "I modelli divisi in più file, come Qwen 4, ora si scaricano dalla ricerca."
     ],
     "tr": [
-      "Yalnız bir web sayfası ya da posta kutun değişince haber veren takipler; bildirim merkezinden sonradan tıklanan bir bildirim de artık Vunemi'yi açıyor."
+      "Qwen 4 gibi birkaç dosyaya bölünmüş modeller artık aramadan iniyor."
     ],
     "pt": [
-      "Monitoramentos, que só avisam quando uma página da web ou a sua caixa de e-mail muda; e uma notificação clicada mais tarde na central de notificações agora abre o Vunemi."
+      "Modelos divididos em vários arquivos, como o Qwen 4, agora são baixados pela busca."
     ],
     "ru": [
-      "Отслеживания, которые сообщают, только когда меняется веб-страница или почта; а уведомление, нажатое позже в центре уведомлений, теперь открывает Vunemi."
+      "Модели, разбитые на несколько файлов, например Qwen 4, теперь скачиваются из поиска."
     ],
     "zh": [
-      "监控：只在网页或邮箱有变化时通知你；稍后在通知中心点击的通知现在也会打开 Vunemi。"
+      "像 Qwen 4 这样拆分成多个文件的模型，现在可以从搜索中下载了。"
     ],
     "ja": [
-      "ウェブページやメールボックスが変わったときだけ知らせるウォッチ。あとから通知センターでクリックした通知も Vunemi を開くようになりました。"
+      "Qwen 4 のように複数のファイルに分かれたモデルを、検索からダウンロードできるようになりました。"
     ],
     "ko": [
-      "웹 페이지나 메일함이 바뀔 때만 알려 주는 모니터링, 그리고 나중에 알림 센터에서 클릭한 알림이 이제 Vunemi를 엽니다."
+      "Qwen 4처럼 여러 파일로 나뉜 모델도 이제 검색에서 다운로드됩니다."
     ]
   }
 }

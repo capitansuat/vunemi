@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: un assistente personale che funziona sul tuo Mac", description: "Vunemi aiuta nelle attività quotidiane. L’IA funziona sul tuo Mac, senza account cloud Vunemi. Scegli tu quali servizi esterni collegare." },
-    features: { title: "Cosa fa Vunemi", description: "Email, calendario, file, web e le tue app per Mac, con schede di approvazione, annulla e limiti precisi. Tutto ciò che fa Vunemi 0.6.0." },
+    features: { title: "Cosa fa Vunemi", description: "Email, calendario, file, web e le tue app per Mac, con schede di approvazione, annulla e limiti precisi. Tutto ciò che fa Vunemi 0.6.1." },
     screens: { title: "Schermate di Vunemi", description: "Schermate reali dell'app Vunemi per Mac, catturate con dati di esempio." },
-    download: { title: "Scarica Vunemi per Mac", description: "Scarica Vunemi 0.6.0 per Mac con Apple Silicon e macOS 14 o successivo. Gratuito e open source." },
+    download: { title: "Scarica Vunemi per Mac", description: "Scarica Vunemi 0.6.1 per Mac con Apple Silicon e macOS 14 o successivo. Gratuito e open source." },
   },
   hero: {
     eyebrow: "Assistente personale per Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Tutto ciò che Vunemi sa fare",
-    intro: "Vunemi 0.6.0 nel dettaglio: come lavori con lui, a cosa si collega e come mantieni il controllo.",
+    intro: "Vunemi 0.6.1 nel dettaglio: come lavori con lui, a cosa si collega e come mantieni il controllo.",
     chatTitle: "Lavorare con Vunemi",
     chat: [
       { title: "Prima il piano", body: "Per un'attività con più passaggi, Vunemi può mostrarti prima il piano. Vai avanti, modifica i passaggi o annulla." },
@@ -192,10 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Novità di questa versione",
     highlights: [
-      "Novità: i monitoraggi. Un monitoraggio guarda una pagina web o la tua casella di posta secondo un orario e avvisa solo quando qualcosa cambia, come un prezzo sotto il tuo limite o una nuova risposta. Quasi tutte le verifiche le fa codice normale, senza il modello; una pagina ferma costa quasi nulla.",
-      "Chiedilo in chat, per esempio «avvisami quando scende sotto i 50 €». Se un prodotto sparisce, Vunemi guarda presso altri venditori e passa da solo a uno di loro solo se il codice del prodotto coincide esattamente e l’offerta è nuova e disponibile; altrimenti chiede. Non compra e non invia mai nulla.",
-      "Il modello entra solo se una pagina non è chiara, e il risultato dipende dal modello. Alcuni negozi bloccano la lettura automatica; allora il monitoraggio lo dice. Le verifiche avvengono mentre Vunemi è aperto, su Mac, Windows e Linux. Senza monitoraggi, le attività pianificate vanno come prima.",
-      "Su Windows, una notifica cliccata più tardi nel Centro notifiche ora apre Vunemi, e quella di un monitoraggio apre quel monitoraggio; prima non succedeva nulla.",
+      "I modelli della ricerca divisi in più file o tenuti in cartelle, come molti modelli grandi, ora si scaricano; Qwen 4 è uno di questi. Prima Vunemi diceva di non avere nessun file da aprire.",
+      "Ogni parte viene controllata come un file singolo, un download interrotto riprende dalla parte in cui si era fermato e lo spazio per tutte le parti viene controllato prima della prima.",
     ],
     title: "Scarica Vunemi",
     intro: "Gratuito e open source. Per Mac con Apple Silicon e macOS 14 o successivo.",
