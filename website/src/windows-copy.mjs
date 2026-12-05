@@ -30,7 +30,7 @@ export const windowsCopy = {
     x64Button: "Download for x64",
     arm64Button: "Download for ARM (arm64)",
     notes: "Windows release notes",
-    updateNotes: ["Models split into several files, such as Qwen 4, now download from the search."],
+    updateNotes: ["The built-in engine now runs Qwen 4."],
   },
   tr: {
     title: "Windows için Vunemi (önizleme)",
@@ -57,7 +57,7 @@ export const windowsCopy = {
     x64Button: "x64 için indir",
     arm64Button: "ARM (arm64) için indir",
     notes: "Windows sürüm notları",
-    updateNotes: ["Qwen 4 gibi birkaç dosyaya bölünmüş modeller artık aramadan iniyor."],
+    updateNotes: ["Yerleşik motor artık Qwen 4'ü çalıştırıyor."],
   },
   de: {
     title: "Vunemi für Windows (Vorschau)",
@@ -84,7 +84,7 @@ export const windowsCopy = {
     x64Button: "Für x64 herunterladen",
     arm64Button: "Für ARM (arm64) herunterladen",
     notes: "Versionshinweise für Windows",
-    updateNotes: ["Modelle, die in mehrere Dateien aufgeteilt sind, etwa Qwen 4, lassen sich jetzt aus der Suche laden."],
+    updateNotes: ["Die eingebaute Engine führt jetzt Qwen 4 aus."],
   },
   fr: {
     title: "Vunemi pour Windows (aperçu)",
@@ -111,7 +111,7 @@ export const windowsCopy = {
     x64Button: "Télécharger pour x64",
     arm64Button: "Télécharger pour ARM (arm64)",
     notes: "Notes de version Windows",
-    updateNotes: ["Les modèles découpés en plusieurs fichiers, comme Qwen 4, se téléchargent désormais depuis la recherche."],
+    updateNotes: ["Le moteur intégré fait désormais tourner Qwen 4."],
   },
   es: {
     title: "Vunemi para Windows (versión preliminar)",
@@ -138,7 +138,7 @@ export const windowsCopy = {
     x64Button: "Descargar para x64",
     arm64Button: "Descargar para ARM (arm64)",
     notes: "Notas de la versión para Windows",
-    updateNotes: ["Los modelos divididos en varios archivos, como Qwen 4, ahora se descargan desde la búsqueda."],
+    updateNotes: ["El motor integrado ya ejecuta Qwen 4."],
   },
   it: {
     title: "Vunemi per Windows (anteprima)",
@@ -165,7 +165,7 @@ export const windowsCopy = {
     x64Button: "Scarica per x64",
     arm64Button: "Scarica per ARM (arm64)",
     notes: "Note di rilascio per Windows",
-    updateNotes: ["I modelli divisi in più file, come Qwen 4, ora si scaricano dalla ricerca."],
+    updateNotes: ["Il motore integrato ora esegue Qwen 4."],
   },
   pt: {
     title: "Vunemi para Windows (prévia)",
@@ -192,7 +192,7 @@ export const windowsCopy = {
     x64Button: "Baixar para x64",
     arm64Button: "Baixar para ARM (arm64)",
     notes: "Notas da versão para Windows",
-    updateNotes: ["Modelos divididos em vários arquivos, como o Qwen 4, agora são baixados pela busca."],
+    updateNotes: ["O motor integrado agora executa o Qwen 4."],
   },
   ru: {
     title: "Vunemi для Windows (предварительная версия)",
@@ -219,7 +219,7 @@ export const windowsCopy = {
     x64Button: "Скачать для x64",
     arm64Button: "Скачать для ARM (arm64)",
     notes: "Примечания к выпуску для Windows",
-    updateNotes: ["Модели, разбитые на несколько файлов, например Qwen 4, теперь скачиваются из поиска."],
+    updateNotes: ["Встроенный движок теперь запускает Qwen 4."],
   },
   ja: {
     title: "Windows 版 Vunemi(プレビュー)",
@@ -246,7 +246,7 @@ export const windowsCopy = {
     x64Button: "x64 版をダウンロード",
     arm64Button: "ARM(arm64)版をダウンロード",
     notes: "Windows 版リリースノート",
-    updateNotes: ["Qwen 4 のように複数のファイルに分かれたモデルを、検索からダウンロードできるようになりました。"],
+    updateNotes: ["内蔵エンジンで Qwen 4 が動くようになりました。"],
   },
   ko: {
     title: "Windows용 Vunemi(미리 보기)",
@@ -273,7 +273,7 @@ export const windowsCopy = {
     x64Button: "x64용 다운로드",
     arm64Button: "ARM(arm64)용 다운로드",
     notes: "Windows 릴리스 노트",
-    updateNotes: ["Qwen 4처럼 여러 파일로 나뉜 모델도 이제 검색에서 다운로드됩니다."],
+    updateNotes: ["내장 엔진에서 이제 Qwen 4가 실행됩니다."],
   },
   zh: {
     title: "Windows 版 Vunemi(预览)",
@@ -300,6 +300,6 @@ export const windowsCopy = {
     x64Button: "下载 x64 版",
     arm64Button: "下载 ARM(arm64)版",
     notes: "Windows 版发布说明",
-    updateNotes: ["像 Qwen 4 这样拆分成多个文件的模型，现在可以从搜索中下载了。"],
+    updateNotes: ["内置引擎现在可以运行 Qwen 4。"],
   },
 };

@@ -1,53 +1,53 @@
 {
-  "currentRelease": "0.6.1",
+  "currentRelease": "0.6.2",
   "releases": [
     {
-      "version": "0.6.1",
+      "version": "0.6.2",
       "updateTo": {
-        "version": "0.6.1",
-        "name": "Vunemi 0.6.1",
+        "version": "0.6.2",
+        "name": "Vunemi 0.6.2",
         "pub_date": "2026-12-05T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.1-windows.1/Vunemi-Setup-0.6.1-x64.exe",
-        "sha256": "bfb0edc23286da2c606ffbe0cd8755e7f29bcd7c555982106c4e8eb397485ee5",
-        "signature": "7JINfVfT48ZOM3PyCvPxSkKnN05zG6DWr9mmSt6rLPPl6gheUX7rn6NLDmtotABQzswFH5bQDd9Fbru39PAgDw=="
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.2-windows.1/Vunemi-Setup-0.6.2-x64.exe",
+        "sha256": "cd2e67a8e6b7487cbc6fb908d5af3fe9decb5cc1742360bcaee993e57236b62e",
+        "signature": "6Xyu4/D9G1CEqimMQCRil5Qdk/fegckg803NN0ORUF9iuqzSRhZ2aJ3hfqkgj01u3z6X2Xz5Ut0XDmS+LC2CBw=="
       }
     }
   ],
   "sizeMb": 117,
   "notes": {
     "en": [
-      "Models split into several files, such as Qwen 4, now download from the search."
+      "The built-in engine now runs Qwen 4."
     ],
     "de": [
-      "Modelle, die in mehrere Dateien aufgeteilt sind, etwa Qwen 4, lassen sich jetzt aus der Suche laden."
+      "Die eingebaute Engine führt jetzt Qwen 4 aus."
     ],
     "es": [
-      "Los modelos divididos en varios archivos, como Qwen 4, ahora se descargan desde la búsqueda."
+      "El motor integrado ya ejecuta Qwen 4."
     ],
     "fr": [
-      "Les modèles découpés en plusieurs fichiers, comme Qwen 4, se téléchargent désormais depuis la recherche."
+      "Le moteur intégré fait désormais tourner Qwen 4."
     ],
     "it": [
-      "I modelli divisi in più file, come Qwen 4, ora si scaricano dalla ricerca."
+      "Il motore integrato ora esegue Qwen 4."
     ],
     "tr": [
-      "Qwen 4 gibi birkaç dosyaya bölünmüş modeller artık aramadan iniyor."
+      "Yerleşik motor artık Qwen 4'ü çalıştırıyor."
     ],
     "pt": [
-      "Modelos divididos em vários arquivos, como o Qwen 4, agora são baixados pela busca."
+      "O motor integrado agora executa o Qwen 4."
     ],
     "ru": [
-      "Модели, разбитые на несколько файлов, например Qwen 4, теперь скачиваются из поиска."
+      "Встроенный движок теперь запускает Qwen 4."
     ],
     "zh": [
-      "像 Qwen 4 这样拆分成多个文件的模型，现在可以从搜索中下载了。"
+      "内置引擎现在可以运行 Qwen 4。"
     ],
     "ja": [
-      "Qwen 4 のように複数のファイルに分かれたモデルを、検索からダウンロードできるようになりました。"
+      "内蔵エンジンで Qwen 4 が動くようになりました。"
     ],
     "ko": [
-      "Qwen 4처럼 여러 파일로 나뉜 모델도 이제 검색에서 다운로드됩니다."
+      "내장 엔진에서 이제 Qwen 4가 실행됩니다."
     ]
   }
 }

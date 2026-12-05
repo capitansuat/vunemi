@@ -1,62 +1,62 @@
 {
-  "currentRelease": "0.6.1",
+  "currentRelease": "0.6.2",
   "releases": [
     {
-      "version": "0.6.1",
+      "version": "0.6.2",
       "updateTo": {
-        "version": "0.6.1",
-        "name": "Vunemi 0.6.1",
+        "version": "0.6.2",
+        "name": "Vunemi 0.6.2",
         "pub_date": "2026-12-05T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.1/Vunemi-0.6.1-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.2/Vunemi-0.6.2-arm64.zip"
       }
     }
   ],
   "sizeMb": 243,
   "notes": {
     "en": [
-      "Models in the search that come split into several files, or kept in folders, as many big models are, now download; Qwen 4 is one. Before, Vunemi said it had no file it could open.",
-      "Each part is checked like a single file, a cut-off download carries on with the part it stopped in, and the space for every part is checked before the first one starts."
+      "Qwen 4 now runs. Vunemi's built-in engine is updated to llama.cpp v1.1.1, which knows Qwen 4; 0.6.1 could download it but then said the model couldn't start. A Qwen 4 you already downloaded opens without downloading it again.",
+      "Tried on a Mac with Qwen 4 and Inkling 2: both load and call tools, and Qwen 4 reads images. Every model runs on the new engine; if one that worked before now fails to start, please report it."
     ],
     "de": [
-      "Modelle aus der Suche, die in mehrere Dateien aufgeteilt oder in Ordnern abgelegt sind, wie viele große Modelle, lassen sich jetzt laden, etwa Qwen 4. Vorher meldete Vunemi, es gebe keine Datei, die es öffnen kann.",
-      "Jeder Teil wird wie eine einzelne Datei geprüft, ein abgebrochener Download macht mit dem Teil weiter, bei dem er stand, und der Platz für alle Teile wird vor dem ersten geprüft."
+      "Qwen 4 läuft jetzt. Vunemis eingebaute Engine nutzt jetzt llama.cpp v1.1.1, das Qwen 4 kennt; 0.6.1 konnte es laden, meldete dann aber, das Modell lasse sich nicht starten. Ein schon geladenes Qwen 4 öffnet sich, ohne es neu zu laden.",
+      "Auf einem Mac mit Qwen 4 und Inkling 2 getestet: Beide starten und rufen Werkzeuge auf, Qwen 4 liest auch Bilder. Alle Modelle laufen auf der neuen Engine; startet eines nicht mehr, das vorher lief, melde es bitte."
     ],
     "es": [
-      "Los modelos de la búsqueda divididos en varios archivos o guardados en carpetas, como muchos modelos grandes, ahora se descargan; Qwen 4 es uno. Antes, Vunemi decía que no había ningún archivo que pudiera abrir.",
-      "Cada parte se comprueba como un archivo único, una descarga cortada sigue por la parte en la que se quedó y el espacio para todas las partes se comprueba antes de empezar la primera."
+      "Qwen 4 ya funciona. El motor integrado de Vunemi pasa a llama.cpp v1.1.1, que conoce Qwen 4; la 0.6.1 podía descargarlo, pero luego decía que el modelo no podía iniciarse. Un Qwen 4 que ya descargaste se abre sin volver a descargarlo.",
+      "Probado en un Mac con Qwen 4 e Inkling 2: los dos se cargan y llaman a herramientas, y Qwen 4 lee imágenes. Todos los modelos usan el nuevo motor; si uno que funcionaba ya no se inicia, avísanos."
     ],
     "fr": [
-      "Les modèles de la recherche découpés en plusieurs fichiers ou rangés dans des dossiers, comme beaucoup de grands modèles, se téléchargent désormais ; Qwen 4 en fait partie. Avant, Vunemi disait n’avoir aucun fichier à ouvrir.",
-      "Chaque partie est vérifiée comme un fichier seul, un téléchargement interrompu reprend à la partie où il s’était arrêté, et la place pour toutes les parties est vérifiée avant la première."
+      "Qwen 4 fonctionne désormais. Le moteur intégré de Vunemi passe à llama.cpp v1.1.1, qui connaît Qwen 4 ; la 0.6.1 pouvait le télécharger mais disait ensuite que le modèle ne démarrait pas. Un Qwen 4 déjà téléchargé s’ouvre sans nouveau téléchargement.",
+      "Essayé sur un Mac avec Qwen 4 et Inkling 2 : les deux se chargent et appellent des outils, et Qwen 4 lit les images. Tous les modèles tournent sur le nouveau moteur ; si l’un d’eux ne démarre plus, merci de le signaler."
     ],
     "it": [
-      "I modelli della ricerca divisi in più file o tenuti in cartelle, come molti modelli grandi, ora si scaricano; Qwen 4 è uno di questi. Prima Vunemi diceva di non avere nessun file da aprire.",
-      "Ogni parte viene controllata come un file singolo, un download interrotto riprende dalla parte in cui si era fermato e lo spazio per tutte le parti viene controllato prima della prima."
+      "Qwen 4 ora funziona. Il motore integrato di Vunemi passa a llama.cpp v1.1.1, che conosce Qwen 4; la 0.6.1 poteva scaricarlo ma poi diceva che il modello non si avviava. Un Qwen 4 già scaricato si apre senza scaricarlo di nuovo.",
+      "Provato su un Mac con Qwen 4 e Inkling 2: entrambi si caricano e chiamano gli strumenti, e Qwen 4 legge le immagini. Tutti i modelli girano sul nuovo motore; se uno che funzionava non si avvia più, segnalalo."
     ],
     "tr": [
-      "Aramada çıkan, birkaç dosyaya bölünmüş ya da klasörlerde duran modeller artık iniyor; birçok büyük model böyle, Qwen 4 de. Önceden Vunemi açabileceği bir dosya olmadığını söylüyordu.",
-      "Her parça tek bir dosya gibi denetleniyor, yarıda kalan indirme kaldığı parçadan sürüyor ve bütün parçaların yeri ilk parça başlamadan önce denetleniyor."
+      "Qwen 4 artık çalışıyor. Vunemi'nin yerleşik motoru Qwen 4'ü tanıyan llama.cpp v1.1.1'e güncellendi; 0.6.1 onu indirebiliyor ama sonra modelin başlatılamadığını söylüyordu. Önceden indirdiğin Qwen 4 yeniden inmeden açılır.",
+      "Mac'te Qwen 4 ve Inkling 2 ile denendi: ikisi de açılıyor ve araç çağırıyor, Qwen 4 resim de okuyor. Bütün modeller yeni motorla çalışıyor; önceden çalışan bir model artık açılmazsa lütfen bildir."
     ],
     "pt": [
-      "Os modelos da busca divididos em vários arquivos ou guardados em pastas, como muitos modelos grandes, agora são baixados; o Qwen 4 é um deles. Antes, o Vunemi dizia que não havia nenhum arquivo que conseguisse abrir.",
-      "Cada parte é verificada como um arquivo único, um download interrompido continua da parte em que parou, e o espaço para todas as partes é verificado antes de a primeira começar."
+      "O Qwen 4 agora funciona. O motor integrado do Vunemi passa a usar o llama.cpp v1.1.1, que conhece o Qwen 4; a 0.6.1 conseguia baixá-lo, mas depois dizia que o modelo não podia iniciar. Um Qwen 4 já baixado abre sem baixar de novo.",
+      "Testado em um Mac com Qwen 4 e Inkling 2: os dois carregam e chamam ferramentas, e o Qwen 4 lê imagens. Todos os modelos rodam no novo motor; se algum que funcionava não iniciar mais, avise."
     ],
     "ru": [
-      "Модели из поиска, разбитые на несколько файлов или лежащие в папках, как многие большие модели, теперь скачиваются; среди них Qwen 4. Раньше Vunemi сообщал, что нет файла, который он может открыть.",
-      "Каждая часть проверяется как отдельный файл, прерванная загрузка продолжается с той части, на которой остановилась, а место для всех частей проверяется до начала первой."
+      "Qwen 4 теперь работает. Встроенный движок Vunemi обновлён до llama.cpp v1.1.1, который знает Qwen 4; версия 0.6.1 могла его скачать, но потом сообщала, что модель не запускается. Уже скачанный Qwen 4 открывается без повторной загрузки.",
+      "Проверено на Mac с Qwen 4 и Inkling 2: обе модели загружаются и вызывают инструменты, а Qwen 4 читает изображения. Все модели работают на новом движке; если прежде работавшая модель не запускается, сообщите нам."
     ],
     "zh": [
-      "搜索到的、拆分成多个文件或放在文件夹里的模型（很多大模型都是这样）现在可以下载了，Qwen 4 就是其中之一。以前 Vunemi 会说没有它能打开的文件。",
-      "每个部分都像单个文件一样校验，中断的下载会从停下的那个部分继续，所有部分所需的空间会在第一部分开始前检查。"
+      "Qwen 4 现在可以运行了。Vunemi 的内置引擎已更新到支持 Qwen 4 的 llama.cpp v1.1.1；0.6.1 能下载它，但随后会提示模型无法启动。已经下载的 Qwen 4 无需重新下载即可打开。",
+      "已在 Mac 上用 Qwen 4 和 Inkling 2 测试：两者都能加载并调用工具，Qwen 4 还能读图。所有模型都运行在新引擎上；如果以前能用的模型现在无法启动，请告诉我们。"
     ],
     "ja": [
-      "検索で見つかる、複数のファイルに分かれたモデルやフォルダーに入ったモデル（大きなモデルの多くがそうです）をダウンロードできるようになりました。Qwen 4 もその一つです。以前は開けるファイルがないと表示されていました。",
-      "各部分は単独のファイルと同じように検証され、中断したダウンロードは止まった部分から再開し、すべての部分の空き容量は最初の部分を始める前に確認されます。"
+      "Qwen 4 が動くようになりました。Vunemi の内蔵エンジンを、Qwen 4 に対応した llama.cpp v1.1.1 に更新しました。0.6.1 ではダウンロードはできても、モデルを起動できないと表示されていました。ダウンロード済みの Qwen 4 は再ダウンロードなしで開きます。",
+      "Mac で Qwen 4 と Inkling 2 を試しました。どちらも読み込めてツールを呼び出せ、Qwen 4 は画像も読めます。すべてのモデルが新しいエンジンで動きます。以前動いていたモデルが起動しなくなったら、お知らせください。"
     ],
     "ko": [
-      "검색에서 찾은 모델 중 여러 파일로 나뉘었거나 폴더 안에 있는 모델(큰 모델 대부분이 그렇습니다)도 이제 다운로드됩니다. Qwen 4도 그중 하나입니다. 전에는 열 수 있는 파일이 없다고 나왔습니다.",
-      "각 부분은 단일 파일처럼 검증되고, 끊긴 다운로드는 멈춘 부분부터 이어지며, 모든 부분에 필요한 공간은 첫 부분을 시작하기 전에 확인합니다."
+      "이제 Qwen 4가 실행됩니다. Vunemi의 내장 엔진을 Qwen 4를 지원하는 llama.cpp v1.1.1로 업데이트했습니다. 0.6.1에서는 다운로드는 되었지만 모델을 시작할 수 없다고 나왔습니다. 이미 받은 Qwen 4는 다시 받지 않고 열립니다.",
+      "Mac에서 Qwen 4와 Inkling 2로 확인했습니다. 둘 다 불러와지고 도구를 호출하며, Qwen 4는 이미지도 읽습니다. 모든 모델이 새 엔진에서 실행되니, 전에 되던 모델이 시작되지 않으면 알려 주세요."
     ]
   }
 }
