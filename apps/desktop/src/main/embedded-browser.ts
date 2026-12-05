@@ -15,7 +15,7 @@
  * whatever does arrive is recorded where the user can undo it.
  */
 
-import { app, session, WebContentsView, type BrowserWindow, type LoadURLOptions, type PostBody, type Session, type WebContents } from "electron";
+import { app, session, WebContentsView, type BrowserWindow, type LoadURLOptions, type PostBody, type Session, type WebContents, type WebContentsViewConstructorOptions, type WebPreferences } from "electron";
 import { randomUUID } from "node:crypto";
 import { existsSync, renameSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -243,17 +243,28 @@ export class EmbeddedBrowser {
     const url = webUrl(raw);
     if (!url) throw new Error("Only http(s) pages can be opened.");
 
-    const view = new WebContentsView({
-      webPreferences: {
-        partition: PARTITION,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        backgroundThrottling: false,
-        spellcheck: false,
-        ...(this.preload && { preload: this.preload, nodeIntegrationInSubFrames: true }), // with the sandbox on it brings no Node
-      },
-    });
+    const view = new WebContentsView({ webPreferences: this.tabPreferences() });
+    const tab = this.adopt(view, opts);
+    void view.webContents.loadURL(url, newTabLoad(opts)).catch(() => {});
+    return tab.id;
+  }
+
+  private tabPreferences(): WebPreferences {
+    return {
+      partition: PARTITION,
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+      spellcheck: false,
+      ...(this.preload && { preload: this.preload, nodeIntegrationInSubFrames: true }), // with the sandbox on it brings no Node
+    };
+  }
+
+  /** Makes a view a tab of the pane and shows it. */
+  private adopt(view: WebContentsView, opts: { declineCookies?: boolean }): Tab {
+    const win = this.win;
+    if (!win || win.isDestroyed()) throw new Error("The Vunemi window is closed.");
     this.secureSession(view.webContents.session);
     this.strictPages.add(view.webContents);
     view.setBackgroundColor("#ffffff");
@@ -264,8 +275,7 @@ export class EmbeddedBrowser {
     this.wire(tab);
     win.contentView.addChildView(view);
     this.activate(tab.id);
-    void view.webContents.loadURL(url, newTabLoad(opts)).catch(() => {});
-    return tab.id;
+    return tab;
   }
 
   navigate(id: string, raw: string): void {
@@ -483,9 +493,22 @@ export class EmbeddedBrowser {
       if (!webUrl(url)) e.preventDefault();
     });
     // target=_blank and window.open become tabs here, never native windows.
-    wc.setWindowOpenHandler(({ url, postBody, referrer }) => {
-      if (webUrl(url)) setImmediate(() => this.open(url, { ...(postBody && { postBody }), ...(referrer.url && { referrer: referrer.url }) }));
-      return { action: "deny" };
+    // Chromium makes the page itself, so a pop-up keeps window.opener: a
+    // "Sign in with…" window hands its answer back to the page that opened it.
+    wc.setWindowOpenHandler(({ url }) => {
+      if (!webUrl(url) || !this.win || this.win.isDestroyed()) return { action: "deny" };
+      return {
+        action: "allow",
+        // A tab stays when the tab that opened it closes, as in a browser.
+        outlivesOpener: true,
+        overrideBrowserWindowOptions: { webPreferences: this.tabPreferences() },
+        createWindow: (options) => {
+          // At run time the options carry the page Chromium made, as `webContents`; the types leave it out.
+          const view = new WebContentsView(options as WebContentsViewConstructorOptions);
+          this.adopt(view, {});
+          return view.webContents;
+        },
+      };
     });
     wc.on("destroyed", () => {
       if (this.tabs.includes(tab)) {
