@@ -5,6 +5,7 @@
  * spending a step (or a screenshot) to check.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import {outcomeFingerprint,type ToolContext} from '@vunemi/agent-core';
 import { BoundActions, type BoundOptions, type BoundAction } from "./bound-actions.js";
@@ -60,6 +61,14 @@ export class BrowserController {
 
   private pointerListener: ((target: string, p: PointerEvent) => Promise<void> | void) | null = null;
 
+  /** The run a page tool is working for, while it runs (see asRun). */
+  private readonly run = new AsyncLocalStorage<string>();
+  /**
+   * Tabs runs opened, and the runs still using each. Closed when the last of
+   * them settles; a tab the user opened or picked is never in here.
+   */
+  private readonly runTabs = new Map<string, Set<string>>();
+
   /**
    * `trusted` is the user's list of private-network sites the browser may
    * open; see url-policy.
@@ -74,7 +83,30 @@ export class BrowserController {
   previewBound(args:BoundAction){return this.bound.preview(args);}
   async checkBound(args:BoundAction,runId:string){return this.bound.check(args,runId);}
   async actBound(args:BoundAction,ctx:{runId:string;signal:AbortSignal;assertToolActive?:()=>void}){return this.bound.act(args,ctx);}
-  async releaseRun(runId:string){return this.bound.releaseRun(runId);}
+  /**
+   * The run is over (done, stopped or failed): the tabs it opened to read
+   * close, unless the user picked one or another run still works in it.
+   * What it read stays where it was kept (the conversation's findings).
+   */
+  async releaseRun(runId:string){
+    await this.bound.releaseRun(runId);
+    const done:string[]=[];
+    for(const [target,runs] of this.runTabs){runs.delete(runId);if(runs.size===0)done.push(target);}
+    if(done.length===0)return;
+    for(const target of done)this.runTabs.delete(target);
+    const b=this.backend;
+    if(!b?.connected)return;
+    const open=new Set((await b.listTabs()).map(t=>t.targetId));
+    for(const target of done){
+      if(!open.has(target))continue;
+      try{await b.closeTab(target);}catch{/* Gone with its page. */}
+      this.forget(target);
+      if(this.current===target)this.current=null;
+    }
+  }
+
+  /** Runs a page tool for a run, so the tabs it opens are that run's to close. */
+  asRun<T>(runId:string,work:()=>Promise<T>):Promise<T>{return this.run.run(runId,work);}
   async boundScreenshot(bindingId:string,runId:string,dir:string){
     const image=await this.bound.screenshot(bindingId,runId);mkdirSync(dir,{recursive:true});const extension=image.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))?"png":"jpg";const path=join(dir,`bound-${randomUUID()}.${extension}`);writeFileSync(path,image,{mode:0o600});return path;
   }
@@ -130,8 +162,20 @@ export class BrowserController {
    * the user's page a second time.
    */
   follow(targetId: string): void {
+    // The user wants this page: it stays when the run that opened it ends.
+    this.runTabs.delete(targetId);
+    this.take(targetId);
+  }
+
+  private take(targetId: string): void {
     if (!this.shortIds.has(targetId)) this.shortIds.set(targetId, this.nextShort++);
     this.current = targetId;
+  }
+
+  /** A tab opened for the run at work, if one is: it closes when the run settles. */
+  private opened(target: string): void {
+    const runId = this.run.getStore();
+    if (runId) this.runTabs.set(target, new Set([runId]));
   }
 
   async focus(tab: number): Promise<TabView> {
@@ -155,6 +199,7 @@ export class BrowserController {
     const b = await this.ensure();
     if (newTab || (await this.tabs()).length === 0) {
       const target = await b.openTab("about:blank");
+      this.opened(target);
       this.shortIds.set(target, this.nextShort++);
       this.current = target;
     }
@@ -440,7 +485,8 @@ export class BrowserController {
     // again and again, a new tab each time. Go where the action led.
     const opened = openedTab(tabsBefore, await backend.listTabs());
     if (opened) {
-      this.follow(opened);
+      this.opened(opened);
+      this.take(opened);
       const next = await this.page();
       await next.driver.settle();
       return `${label}\n→ This opened a new tab, which is now the current tab. ${await this.landing(next.driver, next.target)}`;
@@ -480,6 +526,7 @@ export class BrowserController {
     this.drivers.clear();
     this.snapshots.clear();
     this.shortIds.clear();
+    this.runTabs.clear();
     this.current = null;
     this.focused = null;
     await b?.close();
@@ -495,6 +542,7 @@ export class BrowserController {
       this.drivers.clear();
       this.snapshots.clear();
       this.shortIds.clear();
+      this.runTabs.clear();
       this.current = null;
     }
     this.starting ??= this.connect().finally(() => {
@@ -528,10 +576,14 @@ export class BrowserController {
     if (!this.current) await this.tabs();
     if (!this.current) {
       const target = await b.openTab("about:blank");
+      this.opened(target);
       this.shortIds.set(target, this.nextShort++);
       this.current = target;
     }
     const target = this.current;
+    // Another run working in a tab one opened keeps it open until it is done too.
+    const runId = this.run.getStore();
+    if (runId) this.runTabs.get(target)?.add(runId);
     let d = this.drivers.get(target);
     if (!d) {
       d = b.attach(target).then(async (s) => {
@@ -611,6 +663,7 @@ export class BrowserController {
 
   private forget(target: string): void {
     if (this.focused?.target === target) this.focused = null;
+    this.runTabs.delete(target);
     this.shortIds.delete(target);
     this.drivers.delete(target);
     this.snapshots.delete(target);

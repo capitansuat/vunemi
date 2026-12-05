@@ -443,6 +443,11 @@ export function createBrowserTools(browser: BrowserController, opts: { shotDir?:
     },
   ];
   for (const tool of tools) if (PAGE_VIEWS.has(tool.name)) Object.assign(tool, { ephemeral: true, stale: PAGE_HEAD });
+  // A tab a tool opens belongs to the run it worked for, and closes when that run settles (BrowserController.releaseRun).
+  for (const tool of tools) {
+    const run = tool.run.bind(tool);
+    tool.run = (a, ctx) => (ctx.runId ? browser.asRun(ctx.runId, () => run(a, ctx)) : run(a, ctx));
+  }
   tools.push({
     name:"page_target_observe",description:"Observe owned target; run-bound snapshot/refs. picture required for canvas coordinates.",
     parameters:{type:"object",properties:{tab:{type:"integer"},picture:{type:"boolean"}}},actionClass:"read",untrustedOutput:true,
