@@ -380,7 +380,7 @@ async function main(app, dir) {
     const folder = process.env.VUNEMI_ENGINE_DIR ?? join(homedir(), "Library/Application Support/Vunemi/engine");
     const entry = JSON.parse(readFileSync(join(folder, "models.json"), "utf8")).models.find((m) => m.id === id);
     if (!entry) throw new Error("not among the downloaded models");
-    const binary = process.env.VUNEMI_ENGINE_BINARY ?? join(homedir(), ".vunemi-build/engine-cache/b12633/llama-server");
+    const binary = process.env.VUNEMI_ENGINE_BINARY ?? join(homedir(), ".vunemi-build/engine-cache/v1.1.1/llama-server");
     if (!existsSync(binary)) throw new Error(`no engine at ${binary}`);
     const free = await new Promise((done) => { const s = createNet().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => done(p)); }); });
     const key = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
