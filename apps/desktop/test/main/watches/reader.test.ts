@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const made: string[] = [];
 let windows = false; // a window can be made, but no view in it
 vi.mock("electron", () => ({
-  app: { on: () => {}, userAgentFallback: "" },
+  app: { on: () => {}, userAgentFallback: "", getVersion: () => "0.0.0" },
   session: { fromPartition: () => ({
     setUserAgent: () => {}, setPermissionRequestHandler: () => {}, setPermissionCheckHandler: () => {}, setDevicePermissionHandler: () => {}, on: () => {},
     webRequest: { onBeforeRequest: () => {}, onBeforeSendHeaders: () => {}, onHeadersReceived: () => {} },

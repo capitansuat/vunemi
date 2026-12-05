@@ -16,19 +16,26 @@ export interface WebSessionOptions {
 }
 
 /**
- * The Chrome this is, without "Electron/…" or the app's own name, which some
- * sites block or serve a degraded page to. A development run names itself
- * "@vunemi/desktop-dev/…", a packaged one "Vunemi/…".
+ * What sites are told this browser is: the Chromium it is, named Vunemi once,
+ * without "Electron/…". Not plain Chrome: Google refuses sign-in outright to a
+ * browser that says Chrome while its client hints say Chromium, and offers the
+ * password step to one that names itself. Electron names the app as
+ * "Vunemi/…", or "@vunemi/desktop-dev/…" in a development run.
  */
-export function chromeUserAgent(fallback: string): string {
+export function siteUserAgent(fallback: string, version: string): string {
+  return withoutAppName(fallback).replace(/\sChrome\//, ` Vunemi/${version} Chrome/`);
+}
+
+/** The fallback without "Electron/…" and the app's own name in any form. */
+export function withoutAppName(fallback: string): string {
   return fallback.replace(/\s(Electron|vunemi|@vunemi\/[\w.-]+)\/\S+/gi, "");
 }
 
 export function secureWebSession(ses: Session, opts: WebSessionOptions): void {
   // A page Chromium makes itself (a pop-up, a link to a new tab) starts with
-  // the app's fallback, not the session's: both say Chrome. Only pages made
+  // the app's fallback, not the session's: both say the same. Only pages made
   // after this get it: call before the session's first page.
-  app.userAgentFallback = chromeUserAgent(app.userAgentFallback);
+  app.userAgentFallback = siteUserAgent(app.userAgentFallback, app.getVersion());
   ses.setUserAgent(app.userAgentFallback);
   ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   ses.setPermissionCheckHandler(() => false);
