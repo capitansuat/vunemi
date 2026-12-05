@@ -594,6 +594,8 @@ export const messages = {
     autoOpenHint: "Bir sayfa açıldığında bu paneli aç. Açık değilse Vunemi arka planda gezinir; istediğin zaman izleyebilirsin.",
     background: "Vunemi tarayıcıyı arka planda kullanıyor: {title}",
     watch: "İzle",
+    passkey: "Bu sayfa passkey istiyor. Passkey penceresi açılmazsa Vunemi'nin tarayıcısı bunu veremiyor demektir: başka bir giriş yolu seç ya da sayfayı kendi tarayıcında aç. Giriş orada olur, burada değil.",
+    openOutside: "Tarayıcımda aç",
   },
 
   model: {

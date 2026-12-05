@@ -214,7 +214,10 @@ function send(channel: string, payload: unknown): void {
 // Private-network sites open only once the user trusts them in Settings;
 // asked on every request, so a change applies at once.
 const trustedSites = () => settings.trustedSites;
-const embedded = new EmbeddedBrowser(trustedSites);
+const browserPagePreload = join(here, "../preload/browser-page.cjs");
+// Without it tabs still work; only the passkey note is missing.
+if (!existsSync(browserPagePreload)) console.error("[vunemi] browser: the tabs' preload is missing; passkey requests go unnoticed:", browserPagePreload);
+const embedded = new EmbeddedBrowser(trustedSites, existsSync(browserPagePreload) ? browserPagePreload : undefined);
 const browser = new BrowserController(async () => {
   if (!embedded.available) throw new Error("The Vunemi window is closed, so its browser is unavailable.");
   return new EmbeddedBackend(embedded);
@@ -2783,6 +2786,13 @@ handle(CH.embeddedActivate, (_e, id: string) => {
   browser.follow(String(id));
 });
 handle(CH.embeddedClose, (_e, id: string) => embedded.close(String(id)));
+// The user's own browser, for what this one can't do (a passkey). Only web pages.
+handle(CH.embeddedOpenOutside, async (_e, id: string) => {
+  const url = embedded.state.tabs.find((t) => t.id === String(id))?.url ?? "";
+  if (!/^https?:\/\//i.test(url)) throw new Error("Only http(s) pages can be opened.");
+  await shell.openExternal(url);
+});
+handle(CH.embeddedDismissPasskey, (_e, id: string) => embedded.dismissPasskey(String(id)));
 ipcMain.on(CH.embeddedBounds, (e, b: PaneBounds | null) => {
   if (e.sender !== win?.webContents) return;
   const ok = b && [b.x, b.y, b.width, b.height].every((n) => Number.isFinite(n) && n >= 0);

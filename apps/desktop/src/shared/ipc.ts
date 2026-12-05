@@ -489,6 +489,8 @@ export interface EmbeddedTab {
    * for this Mac's own addresses, which can't be trusted.
    */
   blocked: { host: string; trustable: boolean } | null;
+  /** The page asked for a passkey, which this browser can't give. */
+  passkey: boolean;
 }
 
 export interface EmbeddedState {
@@ -1088,6 +1090,9 @@ export interface VunemiApi {
   embeddedHistory(id: string, action: "back" | "forward" | "reload" | "stop"): Promise<void>;
   embeddedActivate(id: string): Promise<void>;
   embeddedClose(id: string): Promise<void>;
+  /** Opens the tab's page in the user's own browser, for a passkey. */
+  embeddedOpenOutside(id: string): Promise<void>;
+  embeddedDismissPasskey(id: string): Promise<void>;
   /** Where to draw the page; null hides it (pane closed). */
   embeddedBounds(bounds: PaneBounds | null): void;
   onEmbeddedState(listener: (state: EmbeddedState) => void): () => void;
@@ -1334,6 +1339,8 @@ export const CH = {
   embeddedHistory: "embedded:history",
   embeddedActivate: "embedded:activate",
   embeddedClose: "embedded:close",
+  embeddedOpenOutside: "embedded:open-outside",
+  embeddedDismissPasskey: "embedded:dismiss-passkey",
   embeddedBounds: "embedded:bounds",
   embeddedState: "embedded:state",
   engineGet: "engine:get",

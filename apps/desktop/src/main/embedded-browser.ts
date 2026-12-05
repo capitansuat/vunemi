@@ -15,7 +15,7 @@
  * whatever does arrive is recorded where the user can undo it.
  */
 
-import { app, session, WebContentsView, type BrowserWindow, type LoadURLOptions, type PostBody, type Session, type WebContents } from "electron";
+import { app, session, WebContentsView, type BrowserWindow, type LoadURLOptions, type PostBody, type Session, type WebContents, type WebContentsViewConstructorOptions, type WebPreferences } from "electron";
 import { randomUUID } from "node:crypto";
 import { existsSync, renameSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -65,6 +65,8 @@ interface Tab {
    * Google's once, as its question can come back; Trivago's whenever asked.
    */
   consent?: "decline" | "declined";
+  /** The page asked for a passkey, which Electron can't give; until it navigates again or the user closes the note. */
+  passkey?: boolean;
 }
 
 /** The part of Electron's debugger a tab's session is built on. */
@@ -148,7 +150,11 @@ export class EmbeddedBrowser {
   private ses: Session | null = null;
 
   /** `trusted` is the user's list of private-network sites pages may open. */
-  constructor(private readonly trusted: () => TrustedSites = () => new Set()) {}
+  constructor(
+    private readonly trusted: () => TrustedSites = () => new Set(),
+    /** Runs in each tab's frames before the page: says when it asks for a passkey. */
+    private readonly preload?: string,
+  ) {}
 
   /** Call once the window exists; tabs live in it. */
   setHost(win: BrowserWindow): void {
@@ -187,6 +193,7 @@ export class EmbeddedBrowser {
           canGoForward: wc.navigationHistory.canGoForward(),
           agent: t.session !== null,
           blocked: t.blocked ? { host: t.blocked.host, trustable: t.blocked.trustable } : null,
+          passkey: t.passkey === true,
         };
       }),
       activeId: this.active,
@@ -236,16 +243,28 @@ export class EmbeddedBrowser {
     const url = webUrl(raw);
     if (!url) throw new Error("Only http(s) pages can be opened.");
 
-    const view = new WebContentsView({
-      webPreferences: {
-        partition: PARTITION,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        backgroundThrottling: false,
-        spellcheck: false,
-      },
-    });
+    const view = new WebContentsView({ webPreferences: this.tabPreferences() });
+    const tab = this.adopt(view, opts);
+    void view.webContents.loadURL(url, newTabLoad(opts)).catch(() => {});
+    return tab.id;
+  }
+
+  private tabPreferences(): WebPreferences {
+    return {
+      partition: PARTITION,
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+      spellcheck: false,
+      ...(this.preload && { preload: this.preload, nodeIntegrationInSubFrames: true }), // with the sandbox on it brings no Node
+    };
+  }
+
+  /** Makes a view a tab of the pane and shows it. */
+  private adopt(view: WebContentsView, opts: { declineCookies?: boolean }): Tab {
+    const win = this.win;
+    if (!win || win.isDestroyed()) throw new Error("The Vunemi window is closed.");
     this.secureSession(view.webContents.session);
     this.strictPages.add(view.webContents);
     view.setBackgroundColor("#ffffff");
@@ -256,8 +275,7 @@ export class EmbeddedBrowser {
     this.wire(tab);
     win.contentView.addChildView(view);
     this.activate(tab.id);
-    void view.webContents.loadURL(url, newTabLoad(opts)).catch(() => {});
-    return tab.id;
+    return tab;
   }
 
   navigate(id: string, raw: string): void {
@@ -278,6 +296,14 @@ export class EmbeddedBrowser {
     this.get(id);
     this.active = id;
     this.layout();
+    this.changed();
+  }
+
+  /** Closes the note that the page asked for a passkey. */
+  dismissPasskey(id: string): void {
+    const tab = this.get(id);
+    if (!tab.passkey) return;
+    tab.passkey = false;
     this.changed();
   }
 
@@ -445,8 +471,15 @@ export class EmbeddedBrowser {
     wc.on("page-title-updated", update);
     wc.on("render-process-gone", update);
     wc.on("did-start-navigation", (details) => {
-      if (!details.isMainFrame || details.isSameDocument || !tab.blocked) return;
+      if (!details.isMainFrame || details.isSameDocument || (!tab.blocked && !tab.passkey)) return;
       tab.blocked = null;
+      tab.passkey = false;
+      this.changed();
+    });
+    // Electron has no passkey window: the request would wait with nothing on screen.
+    wc.ipc.on("vunemi:passkey", () => {
+      if (tab.passkey) return;
+      tab.passkey = true;
       this.changed();
     });
     this.wireDetach(tab);
@@ -460,9 +493,22 @@ export class EmbeddedBrowser {
       if (!webUrl(url)) e.preventDefault();
     });
     // target=_blank and window.open become tabs here, never native windows.
-    wc.setWindowOpenHandler(({ url, postBody, referrer }) => {
-      if (webUrl(url)) setImmediate(() => this.open(url, { ...(postBody && { postBody }), ...(referrer.url && { referrer: referrer.url }) }));
-      return { action: "deny" };
+    // Chromium makes the page itself, so a pop-up keeps window.opener: a
+    // "Sign in with…" window hands its answer back to the page that opened it.
+    wc.setWindowOpenHandler(({ url }) => {
+      if (!webUrl(url) || !this.win || this.win.isDestroyed()) return { action: "deny" };
+      return {
+        action: "allow",
+        // A tab stays when the tab that opened it closes, as in a browser.
+        outlivesOpener: true,
+        overrideBrowserWindowOptions: { webPreferences: this.tabPreferences() },
+        createWindow: (options) => {
+          // At run time the options carry the page Chromium made, as `webContents`; the types leave it out.
+          const view = new WebContentsView(options as WebContentsViewConstructorOptions);
+          this.adopt(view, {});
+          return view.webContents;
+        },
+      };
     });
     wc.on("destroyed", () => {
       if (this.tabs.includes(tab)) {

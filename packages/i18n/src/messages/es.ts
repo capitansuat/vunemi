@@ -588,6 +588,8 @@ export const messages: Catalogue = {
     autoOpenHint: "Abrir este panel cuando se abra una página. Si no, Vunemi navega en segundo plano y puedes mirar cuando quieras.",
     background: "Vunemi usa el navegador en segundo plano: {title}",
     watch: "Ver",
+    passkey: "Esta página pide una llave de acceso. Si no se abre ninguna ventana de llave de acceso, el navegador de Vunemi no puede darla: elige otra forma de iniciar sesión o abre la página en tu propio navegador. Quedarás conectado allí, no aquí.",
+    openOutside: "Abrir en mi navegador",
   },
 
   model: {

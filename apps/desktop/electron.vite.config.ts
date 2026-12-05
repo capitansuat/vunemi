@@ -81,10 +81,10 @@ export default defineConfig({
   preload: {
     build: {
       ...bundleWorkspace,
-      // Sandboxed preloads must be CommonJS. The second is for the pages watches read.
+      // Sandboxed preloads must be CommonJS. The second is for the pages watches read, the third for the browser pane's tabs.
       // They must not share a runtime import: it would become a chunk, which a sandboxed preload can't load.
       rollupOptions: {
-        input: { index: resolve(import.meta.dirname, "src/preload/index.ts"), "watch-page": resolve(import.meta.dirname, "src/preload/watch-page.ts") },
+        input: { index: resolve(import.meta.dirname, "src/preload/index.ts"), "watch-page": resolve(import.meta.dirname, "src/preload/watch-page.ts"), "browser-page": resolve(import.meta.dirname, "src/preload/browser-page.ts") },
         output: { format: "cjs", entryFileNames: "[name].cjs" },
       },
     },

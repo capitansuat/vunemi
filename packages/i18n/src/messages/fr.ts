@@ -588,6 +588,8 @@ export const messages: Catalogue = {
     autoOpenHint: "Ouvrir ce panneau dès qu'une page s'ouvre. Sinon, Vunemi navigue en arrière-plan et vous pouvez regarder quand vous voulez.",
     background: "Vunemi utilise le navigateur en arrière-plan : {title}",
     watch: "Regarder",
+    passkey: "Cette page demande une clé d'accès. Si aucune fenêtre de clé d'accès ne s'ouvre, le navigateur de Vunemi ne peut pas en fournir : choisissez une autre façon de vous connecter, ou ouvrez la page dans votre propre navigateur. Vous y serez connecté, pas ici.",
+    openOutside: "Ouvrir dans mon navigateur",
   },
 
   model: {

@@ -310,6 +310,8 @@ const api: VunemiApi = {
   embeddedHistory: (id, action) => ipcRenderer.invoke(CH.embeddedHistory, id, action),
   embeddedActivate: (id) => ipcRenderer.invoke(CH.embeddedActivate, id),
   embeddedClose: (id) => ipcRenderer.invoke(CH.embeddedClose, id),
+  embeddedOpenOutside: (id) => ipcRenderer.invoke(CH.embeddedOpenOutside, id),
+  embeddedDismissPasskey: (id) => ipcRenderer.invoke(CH.embeddedDismissPasskey, id),
   embeddedBounds: (bounds) => ipcRenderer.send(CH.embeddedBounds, bounds),
   onEmbeddedState: (listener) => {
     const handler = (_e: IpcRendererEvent, state: EmbeddedState) => listener(state);
