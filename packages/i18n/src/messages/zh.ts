@@ -590,6 +590,13 @@ export const messages: Catalogue = {
     watch: "查看",
     passkey: "此页面要求使用通行密钥。如果没有弹出通行密钥窗口，说明 Vunemi 的浏览器无法提供：请选择其他登录方式，或在你自己的浏览器中打开此页面。登录会在那里完成，而不是在这里。",
     openOutside: "在我的浏览器中打开",
+    signInWith: "使用 {browser} 登录",
+    signInWithHint: "用 Vunemi 自己的配置文件在 {browser} 中打开此页面。在那里登录，然后按“完成”。",
+    signInWaiting: "请在 {browser} 窗口中登录。完成后按“完成”。",
+    signInDone: "完成",
+    signInCancel: "取消",
+    signInRefused: "Google 不允许在这里用通行密钥或安全密钥登录。按“尝试其他方式”使用密码，或使用 {browser} 登录。",
+    signInNotCarried: "如果页面仍未登录，说明此网站保存登录的方式无法转移。",
   },
 
   model: {

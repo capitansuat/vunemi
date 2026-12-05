@@ -590,6 +590,13 @@ export const messages: Catalogue = {
     watch: "Assistir",
     passkey: "Esta página pede uma chave de acesso. Se nenhuma janela de chave de acesso abrir, o navegador do Vunemi não consegue fornecê-la: escolha outra forma de entrar ou abra a página no seu próprio navegador. Você ficará conectado lá, não aqui.",
     openOutside: "Abrir no meu navegador",
+    signInWith: "Entrar com {browser}",
+    signInWithHint: "Abre esta página no {browser} com o perfil próprio do Vunemi. Entre lá e depois toque em Concluído.",
+    signInWaiting: "Entre na janela do {browser}. Quando terminar, toque em Concluído.",
+    signInDone: "Concluído",
+    signInCancel: "Cancelar",
+    signInRefused: "O Google não permite entrar aqui com uma chave de acesso ou chave de segurança. Toque em \"Tentar de outro jeito\" para usar sua senha, ou entre com o {browser}.",
+    signInNotCarried: "Se a página ainda não estiver conectada, este site guarda o login de um jeito que não pode ser transferido.",
   },
 
   model: {

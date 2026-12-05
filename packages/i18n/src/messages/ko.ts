@@ -590,6 +590,13 @@ export const messages: Catalogue = {
     watch: "보기",
     passkey: "이 페이지가 패스키를 요청합니다. 패스키 창이 열리지 않으면 Vunemi의 브라우저에서는 패스키를 쓸 수 없습니다. 다른 로그인 방법을 고르거나 내 브라우저에서 페이지를 여세요. 로그인은 그쪽에서 되며 여기에는 적용되지 않습니다.",
     openOutside: "내 브라우저에서 열기",
+    signInWith: "{browser}(으)로 로그인",
+    signInWithHint: "이 페이지를 Vunemi 전용 프로필로 {browser}에서 엽니다. 그곳에서 로그인한 뒤 완료를 누르세요.",
+    signInWaiting: "{browser} 창에서 로그인하세요. 다 되면 완료를 누르세요.",
+    signInDone: "완료",
+    signInCancel: "취소",
+    signInRefused: "Google은 여기서 패스키나 보안 키로 로그인하는 것을 허용하지 않습니다. 비밀번호를 쓰려면 '다른 방법 시도'를 누르거나 {browser}(으)로 로그인하세요.",
+    signInNotCarried: "페이지가 여전히 로그인되지 않았다면, 이 사이트는 옮길 수 없는 방식으로 로그인을 보관합니다.",
   },
 
   model: {

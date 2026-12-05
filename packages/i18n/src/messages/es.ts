@@ -590,6 +590,13 @@ export const messages: Catalogue = {
     watch: "Ver",
     passkey: "Esta página pide una llave de acceso. Si no se abre ninguna ventana de llave de acceso, el navegador de Vunemi no puede darla: elige otra forma de iniciar sesión o abre la página en tu propio navegador. Quedarás conectado allí, no aquí.",
     openOutside: "Abrir en mi navegador",
+    signInWith: "Iniciar sesión con {browser}",
+    signInWithHint: "Abre esta página en {browser} con el perfil propio de Vunemi. Inicia sesión allí y luego pulsa Listo.",
+    signInWaiting: "Inicia sesión en la ventana de {browser}. Cuando termines, pulsa Listo.",
+    signInDone: "Listo",
+    signInCancel: "Cancelar",
+    signInRefused: "Google no permite iniciar sesión aquí con una llave de acceso o una llave de seguridad. Pulsa «Probar otro método» para usar tu contraseña, o inicia sesión con {browser}.",
+    signInNotCarried: "Si la página sigue sin sesión iniciada, este sitio guarda su sesión de una forma que no se puede trasladar.",
   },
 
   model: {

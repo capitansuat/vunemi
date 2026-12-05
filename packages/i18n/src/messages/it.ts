@@ -590,6 +590,13 @@ export const messages: Catalogue = {
     watch: "Guarda",
     passkey: "Questa pagina chiede una passkey. Se non si apre nessuna finestra della passkey, il browser di Vunemi non può fornirla: scegli un altro modo di accedere o apri la pagina nel tuo browser. L'accesso resterà lì, non qui.",
     openOutside: "Apri nel mio browser",
+    signInWith: "Accedi con {browser}",
+    signInWithHint: "Apre questa pagina in {browser} con il profilo di Vunemi. Accedi lì, poi premi Fatto.",
+    signInWaiting: "Accedi nella finestra di {browser}. Quando hai finito, premi Fatto.",
+    signInDone: "Fatto",
+    signInCancel: "Annulla",
+    signInRefused: "Google non consente qui l'accesso con passkey o chiave di sicurezza. Premi \"Prova un altro metodo\" per la password, oppure accedi con {browser}.",
+    signInNotCarried: "Se la pagina non risulta ancora connessa, questo sito conserva l'accesso in un modo che non si può trasferire.",
   },
 
   model: {

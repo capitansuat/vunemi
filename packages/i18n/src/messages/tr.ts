@@ -596,6 +596,13 @@ export const messages = {
     watch: "İzle",
     passkey: "Bu sayfa passkey istiyor. Passkey penceresi açılmazsa Vunemi'nin tarayıcısı bunu veremiyor demektir: başka bir giriş yolu seç ya da sayfayı kendi tarayıcında aç. Giriş orada olur, burada değil.",
     openOutside: "Tarayıcımda aç",
+    signInWith: "{browser} ile giriş yap",
+    signInWithHint: "Bu sayfayı {browser} içinde Vunemi'nin kendi profiliyle açar. Orada giriş yap, sonra Bitti'ye bas.",
+    signInWaiting: "{browser} penceresinde giriş yap. Bitince Bitti'ye bas.",
+    signInDone: "Bitti",
+    signInCancel: "Vazgeç",
+    signInRefused: "Google burada passkey ya da güvenlik anahtarıyla girişe izin vermiyor. Şifren için \"Başka bir yol dene\"ye bas ya da {browser} ile giriş yap.",
+    signInNotCarried: "Sayfa hâlâ girişli değilse bu site girişini taşınamayan bir yolla saklıyor.",
   },
 
   model: {

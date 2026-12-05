@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Bot, Globe, Hand, KeyRound, Play, Plus, RotateCw, ShieldAlert, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bot, Globe, Hand, Play, Plus, RotateCw, ShieldAlert, X } from "lucide-react";
 import { awaitingChoice } from "../lib/fold.js";
 import { callDetail, toolLabel } from "../lib/labels.js";
 import type { EmbeddedTab } from "../../../shared/ipc.js";
 import { useStore } from "../store.js";
+import { PasskeyBar, SignInAfterBar, SignInButton, SignInRefusedBar, SignInWaitingBar } from "./SignInBars.js";
 import { t } from "@vunemi/i18n";
 
 /**
@@ -15,6 +16,21 @@ export function BrowserPane() {
   const { embedded, setPaneOpen } = useStore();
   const active = embedded.tabs.find((t) => t.id === embedded.activeId) ?? null;
   const stage = useRef<HTMLDivElement>(null);
+  const { browser, waiting } = embedded.signIn;
+  // After a sign-in ends (Done, or the browser's window closed), one note on that tab until it navigates.
+  const [after, setAfter] = useState<{ tabId: string; url: string } | null>(null);
+  const waitingFor = useRef<string | null>(null);
+  useEffect(() => {
+    const was = waitingFor.current;
+    waitingFor.current = waiting?.tabId ?? null;
+    if (was && !waiting) {
+      const tab = embedded.tabs.find((t) => t.id === was);
+      if (tab) setAfter({ tabId: was, url: tab.url });
+    }
+  }, [waiting?.tabId]);
+  useEffect(() => {
+    if (after && !embedded.tabs.some((t) => t.id === after.tabId && t.url === after.url)) setAfter(null);
+  }, [embedded.tabs, after]);
 
   // Keep the native page glued to the stage.
   useLayoutEffect(() => {
@@ -70,10 +86,18 @@ export function BrowserPane() {
         </button>
       </div>
 
-      <Toolbar tab={active} />
+      <Toolbar tab={active} signInBrowser={waiting ? null : browser} />
       <AgentBar />
       {active?.blocked && <BlockedBar blocked={active.blocked} />}
-      {active?.passkey && <PasskeyBar id={active.id} />}
+      {active && waiting?.tabId === active.id && browser ? (
+        <SignInWaitingBar browser={browser} />
+      ) : (
+        <>
+          {active?.passkey && <PasskeyBar id={active.id} browser={waiting ? null : browser} />}
+          {active?.signInRefused && <SignInRefusedBar id={active.id} browser={waiting ? null : browser} />}
+          {active && after?.tabId === active.id && <SignInAfterBar onDismiss={() => setAfter(null)} />}
+        </>
+      )}
 
       <div ref={stage} className="relative min-h-0 flex-1 bg-bg">
         {!active && (
@@ -113,29 +137,6 @@ function BlockedBar({ blocked }: { blocked: NonNullable<EmbeddedTab["blocked"]> 
           {t("pane.openSettings")}
         </button>
       )}
-    </div>
-  );
-}
-
-/**
- * The page asked for a passkey. Electron has no passkey window, so the
- * request would wait with nothing on screen; the user's own browser has one.
- */
-function PasskeyBar({ id }: { id: string }) {
-  return (
-    <div className="flex shrink-0 items-start gap-2 border-b border-line bg-surface-2 px-3 py-2 text-[12px] text-fg" role="status">
-      <KeyRound size={14} className="mt-px shrink-0 text-muted" />
-      <span className="min-w-0 flex-1">{t("pane.passkey")}</span>
-      <button
-        type="button"
-        onClick={() => void window.vunemi.embeddedOpenOutside(id)}
-        className="shrink-0 rounded-md border border-line-strong bg-surface px-2.5 py-0.5 text-[12px] font-medium hover:bg-bg"
-      >
-        {t("pane.openOutside")}
-      </button>
-      <button type="button" aria-label={t("common.close")} title={t("common.close")} onClick={() => void window.vunemi.embeddedDismissPasskey(id)} className="shrink-0 rounded-md p-0.5 text-muted hover:bg-bg hover:text-fg">
-        <X size={13} />
-      </button>
     </div>
   );
 }
@@ -264,7 +265,7 @@ function TabChip({ tab, active }: { tab: EmbeddedTab; active: boolean }) {
   );
 }
 
-function Toolbar({ tab }: { tab: EmbeddedTab | null }) {
+function Toolbar({ tab, signInBrowser }: { tab: EmbeddedTab | null; signInBrowser: string | null }) {
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -341,6 +342,8 @@ function Toolbar({ tab }: { tab: EmbeddedTab | null }) {
           }`}
         />
       </form>
+
+      <SignInButton tab={tab} browser={signInBrowser} />
 
       {tab?.agent && (
         <span

@@ -590,6 +590,13 @@ export const messages: Catalogue = {
     watch: "表示",
     passkey: "このページはパスキーを求めています。パスキーのウインドウが開かない場合、Vunemiのブラウザではパスキーを使えません。別のサインイン方法を選ぶか、ページをご自分のブラウザで開いてください。サインインはそちらで行われ、ここには反映されません。",
     openOutside: "自分のブラウザで開く",
+    signInWith: "{browser}でサインイン",
+    signInWithHint: "このページをVunemi専用のプロファイルで{browser}で開きます。そこでサインインしてから「完了」を押してください。",
+    signInWaiting: "{browser}のウインドウでサインインしてください。終わったら「完了」を押してください。",
+    signInDone: "完了",
+    signInCancel: "キャンセル",
+    signInRefused: "Googleはここでのパスキーやセキュリティキーによるサインインを許可していません。パスワードを使うには「別の方法を試す」を押すか、{browser}でサインインしてください。",
+    signInNotCarried: "ページがまだサインインしていない場合、このサイトは引き継げない方法でサインインを保存しています。",
   },
 
   model: {

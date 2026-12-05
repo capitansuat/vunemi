@@ -590,6 +590,13 @@ export const messages: Catalogue = {
     watch: "Watch",
     passkey: "This page asks for a passkey. If no passkey window opens, Vunemi's browser can't give one: choose another way to sign in, or open the page in your own browser. You'd be signed in there, not here.",
     openOutside: "Open in my browser",
+    signInWith: "Sign in with {browser}",
+    signInWithHint: "Opens this page in {browser} with Vunemi's own profile. Sign in there, then press Done.",
+    signInWaiting: "Sign in in the {browser} window. When you're done, press Done.",
+    signInDone: "Done",
+    signInCancel: "Cancel",
+    signInRefused: "Google doesn't allow signing in here with a passkey or a security key. Press \"Try another way\" for your password, or sign in with {browser}.",
+    signInNotCarried: "If the page still isn't signed in, this site keeps its sign-in in a way that can't be carried.",
   },
 
   model: {
