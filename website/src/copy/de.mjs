@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: ein persönlicher Assistent, der auf deinem Mac läuft", description: "Vunemi hilft im Alltag. Die KI läuft auf deinem Mac, ohne Vunemi-Cloud-Konto. Du entscheidest, welche externen Dienste du verbindest." },
-    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.6.3 kann." },
+    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.6.4 kann." },
     screens: { title: "Vunemi-Ansichten", description: "Echte Ansichten der Vunemi-App für den Mac, mit Beispieldaten aufgenommen." },
-    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.6.3 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
+    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.6.4 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
   },
   hero: {
     eyebrow: "Persönlicher Assistent für den Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Alles, was Vunemi kann",
-    intro: "Vunemi 0.6.3 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
+    intro: "Vunemi 0.6.4 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
     chatTitle: "Mit Vunemi arbeiten",
     chat: [
       { title: "Erst der Plan", body: "Bei Aufgaben mit mehreren Schritten kann Vunemi zuerst den Plan zeigen. Leg los, bearbeite die Schritte oder brich ab." },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Neu in dieser Version",
     highlights: [
-      "Wenn Vunemi im Web recherchiert, schließt es die geöffneten Seiten jetzt, sobald die Aufgabe endet, ob erledigt, gestoppt oder fehlgeschlagen. Vorher blieb jede Seite offen. Was es daraus notiert hat, bleibt bei der Unterhaltung.",
-      "Seiten, die du selbst geöffnet hast, bleiben offen, ebenso eine Seite, die du anklickst, während Vunemi arbeitet. Eine Seite, die eine andere Aufgabe noch nutzt, schließt erst, wenn auch diese endet.",
+      "Manche Seiten verlangen zur Anmeldung einen Passkey. Der Browser von Vunemi kann keinen liefern, die Anmeldung wartete also ohne Anzeige. Jetzt sagt ein Hinweis das: Wähle eine andere Anmeldung, etwa Passwort oder Code, oder öffne die Seite in deinem Browser.",
+      "„Anmelden mit …“-Knöpfe öffnen ein kleines Fenster. Vunemi öffnete es als Tab, der der Seite nichts zurückmelden konnte, und die Anmeldung hing. Jetzt gibt dieser Tab die Anmeldung an die Seite zurück, die ihn geöffnet hat.",
     ],
     title: "Vunemi herunterladen",
     intro: "Kostenlos und Open Source. Für Macs mit Apple Silicon und macOS 14 oder neuer.",

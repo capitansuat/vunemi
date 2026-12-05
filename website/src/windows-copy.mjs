@@ -30,7 +30,7 @@ export const windowsCopy = {
     x64Button: "Download for x64",
     arm64Button: "Download for ARM (arm64)",
     notes: "Windows release notes",
-    updateNotes: ["Pages Vunemi opens to research the web now close when the task ends."],
+    updateNotes: ["\"Sign in with…\" windows in Vunemi's browser can now hand the sign-in back to the site; a page asking for a passkey shows a note."],
   },
   tr: {
     title: "Windows için Vunemi (önizleme)",
@@ -57,7 +57,7 @@ export const windowsCopy = {
     x64Button: "x64 için indir",
     arm64Button: "ARM (arm64) için indir",
     notes: "Windows sürüm notları",
-    updateNotes: ["Vunemi'nin web'de araştırmak için açtığı sayfalar artık iş bitince kapanıyor."],
+    updateNotes: ["Vunemi'nin tarayıcısında \"… ile giriş\" pencereleri girişi artık siteye geri iletebiliyor; passkey isteyen sayfada bir not çıkıyor."],
   },
   de: {
     title: "Vunemi für Windows (Vorschau)",
@@ -84,7 +84,7 @@ export const windowsCopy = {
     x64Button: "Für x64 herunterladen",
     arm64Button: "Für ARM (arm64) herunterladen",
     notes: "Versionshinweise für Windows",
-    updateNotes: ["Seiten, die Vunemi für eine Web-Recherche öffnet, schließen jetzt am Ende der Aufgabe."],
+    updateNotes: ["„Anmelden mit …“-Fenster im Browser von Vunemi geben die Anmeldung jetzt an die Seite zurück; verlangt eine Seite einen Passkey, erscheint ein Hinweis."],
   },
   fr: {
     title: "Vunemi pour Windows (aperçu)",
@@ -111,7 +111,7 @@ export const windowsCopy = {
     x64Button: "Télécharger pour x64",
     arm64Button: "Télécharger pour ARM (arm64)",
     notes: "Notes de version Windows",
-    updateNotes: ["Les pages que Vunemi ouvre pour ses recherches web se ferment désormais à la fin de la tâche."],
+    updateNotes: ["Les fenêtres « Se connecter avec… » du navigateur de Vunemi renvoient désormais la connexion au site ; une page qui demande une clé d'accès affiche une note."],
   },
   es: {
     title: "Vunemi para Windows (versión preliminar)",
@@ -138,7 +138,7 @@ export const windowsCopy = {
     x64Button: "Descargar para x64",
     arm64Button: "Descargar para ARM (arm64)",
     notes: "Notas de la versión para Windows",
-    updateNotes: ["Las páginas que Vunemi abre para investigar en la web ahora se cierran al terminar la tarea."],
+    updateNotes: ["Las ventanas «Iniciar sesión con…» del navegador de Vunemi ya devuelven el inicio de sesión al sitio; una página que pide una llave de acceso muestra una nota."],
   },
   it: {
     title: "Vunemi per Windows (anteprima)",
@@ -165,7 +165,7 @@ export const windowsCopy = {
     x64Button: "Scarica per x64",
     arm64Button: "Scarica per ARM (arm64)",
     notes: "Note di rilascio per Windows",
-    updateNotes: ["Le pagine che Vunemi apre per le ricerche web ora si chiudono alla fine dell'attività."],
+    updateNotes: ["Le finestre «Accedi con…» nel browser di Vunemi ora restituiscono l'accesso al sito; una pagina che chiede una passkey mostra una nota."],
   },
   pt: {
     title: "Vunemi para Windows (prévia)",
@@ -192,7 +192,7 @@ export const windowsCopy = {
     x64Button: "Baixar para x64",
     arm64Button: "Baixar para ARM (arm64)",
     notes: "Notas da versão para Windows",
-    updateNotes: ["As páginas que o Vunemi abre para pesquisar na web agora fecham quando a tarefa termina."],
+    updateNotes: ["As janelas \"Entrar com…\" no navegador do Vunemi agora devolvem o login ao site; uma página que pede chave de acesso mostra uma nota."],
   },
   ru: {
     title: "Vunemi для Windows (предварительная версия)",
@@ -219,7 +219,7 @@ export const windowsCopy = {
     x64Button: "Скачать для x64",
     arm64Button: "Скачать для ARM (arm64)",
     notes: "Примечания к выпуску для Windows",
-    updateNotes: ["Страницы, которые Vunemi открывает для поиска в интернете, теперь закрываются по окончании задачи."],
+    updateNotes: ["Окна «Войти через…» в браузере Vunemi теперь передают вход обратно сайту; страница, запрашивающая ключ доступа, показывает заметку."],
   },
   ja: {
     title: "Windows 版 Vunemi(プレビュー)",
@@ -246,7 +246,7 @@ export const windowsCopy = {
     x64Button: "x64 版をダウンロード",
     arm64Button: "ARM(arm64)版をダウンロード",
     notes: "Windows 版リリースノート",
-    updateNotes: ["Vunemi が Web の調べもので開いたページは、タスクの終了時に閉じるようになりました。"],
+    updateNotes: ["Vunemi のブラウザで「…でサインイン」のウインドウがサイトにサインインを返せるようになりました。パスキーを求めるページではお知らせが出ます。"],
   },
   ko: {
     title: "Windows용 Vunemi(미리 보기)",
@@ -273,7 +273,7 @@ export const windowsCopy = {
     x64Button: "x64용 다운로드",
     arm64Button: "ARM(arm64)용 다운로드",
     notes: "Windows 릴리스 노트",
-    updateNotes: ["Vunemi가 웹 조사를 위해 연 페이지가 이제 작업이 끝나면 닫힙니다."],
+    updateNotes: ["Vunemi 브라우저의 \"…로 로그인\" 창이 이제 사이트로 로그인을 돌려줍니다. 패스키를 요구하는 페이지에는 안내가 나옵니다."],
   },
   zh: {
     title: "Windows 版 Vunemi(预览)",
@@ -300,6 +300,6 @@ export const windowsCopy = {
     x64Button: "下载 x64 版",
     arm64Button: "下载 ARM(arm64)版",
     notes: "Windows 版发布说明",
-    updateNotes: ["Vunemi 为查资料打开的网页，现在会在任务结束时关闭。"],
+    updateNotes: ["Vunemi 浏览器中的“使用…登录”窗口现在可以把登录交回网站；要求通行密钥的页面会显示提示。"],
   },
 };

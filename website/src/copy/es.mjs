@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: un asistente personal que funciona en tu Mac", description: "Vunemi ayuda con las tareas diarias. La IA funciona en tu Mac, sin cuenta en la nube de Vunemi. Tú eliges qué servicios externos conectar." },
-    features: { title: "Qué hace Vunemi", description: "Correo, calendario, archivos, la web y tus apps del Mac, con tarjetas de aprobación, deshacer y límites claros. Todo lo que puede hacer Vunemi 0.6.3." },
+    features: { title: "Qué hace Vunemi", description: "Correo, calendario, archivos, la web y tus apps del Mac, con tarjetas de aprobación, deshacer y límites claros. Todo lo que puede hacer Vunemi 0.6.4." },
     screens: { title: "Pantallas de Vunemi", description: "Pantallas reales de la app Vunemi para Mac, capturadas con datos de ejemplo." },
-    download: { title: "Descarga Vunemi para Mac", description: "Descarga Vunemi 0.6.3 para Mac con Apple Silicon y macOS 14 o posterior. Gratis y de código abierto." },
+    download: { title: "Descarga Vunemi para Mac", description: "Descarga Vunemi 0.6.4 para Mac con Apple Silicon y macOS 14 o posterior. Gratis y de código abierto." },
   },
   hero: {
     eyebrow: "Asistente personal para Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Todo lo que puede hacer Vunemi",
-    intro: "Vunemi 0.6.3 en detalle: cómo trabajas con él, con qué se puede conectar y cómo mantienes el control.",
+    intro: "Vunemi 0.6.4 en detalle: cómo trabajas con él, con qué se puede conectar y cómo mantienes el control.",
     chatTitle: "Trabajar con Vunemi",
     chat: [
       { title: "Primero, el plan", body: "En una tarea de varios pasos, Vunemi puede mostrarte antes el plan. Adelante, edita los pasos o cancela." },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Novedades de esta versión",
     highlights: [
-      "Cuando Vunemi investiga en la web, ahora cierra las páginas que abrió al terminar la tarea, tanto si se completó como si se detuvo o falló. Antes, todas quedaban abiertas. Lo que anotó de ellas se sigue guardando con la conversación.",
-      "Las páginas que abriste tú siguen abiertas, igual que una página en la que haces clic mientras Vunemi trabaja. Una página que otra tarea aún usa se cierra cuando esa tarea también termina.",
+      "Algunos sitios piden una llave de acceso para iniciar sesión. El navegador de Vunemi no puede darla, así que el inicio de sesión esperaba sin mostrar nada. Ahora una nota lo indica: elige otra forma de entrar, como contraseña o código, o abre la página en tu navegador.",
+      "Los botones «Iniciar sesión con…» abren una ventana pequeña. Vunemi la abría como una pestaña que no podía avisar al sitio, y el inicio de sesión se quedaba parado. Ahora esa pestaña devuelve el inicio de sesión a la página que la abrió.",
     ],
     title: "Descarga Vunemi",
     intro: "Gratis y de código abierto. Para Mac con Apple Silicon y macOS 14 o posterior.",

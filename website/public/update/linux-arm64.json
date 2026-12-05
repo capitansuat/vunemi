@@ -1,53 +1,53 @@
 {
-  "currentRelease": "0.6.3",
+  "currentRelease": "0.6.4",
   "releases": [
     {
-      "version": "0.6.3",
+      "version": "0.6.4",
       "updateTo": {
-        "version": "0.6.3",
-        "name": "Vunemi 0.6.3",
+        "version": "0.6.4",
+        "name": "Vunemi 0.6.4",
         "pub_date": "2026-12-05T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.3-linux.1/Vunemi-0.6.3-linux-arm64.AppImage",
-        "sha256": "703dc39b423e4e4a0859e78e802005321b587510d9991506471421855f6099fb",
-        "signature": "lITlErIeSNKzZQD8aAHPxXPyLNy9CqoZ8ykO5o6fEBwmccGPfsQ3MkaeQHcXu5mjM134Dot2U8hb9KZgWL0yBQ=="
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.4-linux.1/Vunemi-0.6.4-linux-arm64.AppImage",
+        "sha256": "75eb21704a8cbe31aa3fcd29faca80a6a45171e8e5fe83f0d3e47d200d34d80e",
+        "signature": "zVRmO1oVh+v/fyQcphe+sPmnZ2DrUrQKWk6llfh67zenmmXYOeob86LZfM6GR4bINboxkmMIOVkuBaLFAdM6DA=="
       }
     }
   ],
   "sizeMb": 133,
   "notes": {
     "en": [
-      "Pages Vunemi opens to research the web now close when the task ends."
+      "\"Sign in with…\" windows in Vunemi's browser can now hand the sign-in back to the site; a page asking for a passkey shows a note."
     ],
     "de": [
-      "Seiten, die Vunemi für eine Web-Recherche öffnet, schließen jetzt am Ende der Aufgabe."
+      "„Anmelden mit …“-Fenster im Browser von Vunemi geben die Anmeldung jetzt an die Seite zurück; verlangt eine Seite einen Passkey, erscheint ein Hinweis."
     ],
     "es": [
-      "Las páginas que Vunemi abre para investigar en la web ahora se cierran al terminar la tarea."
+      "Las ventanas «Iniciar sesión con…» del navegador de Vunemi ya devuelven el inicio de sesión al sitio; una página que pide una llave de acceso muestra una nota."
     ],
     "fr": [
-      "Les pages que Vunemi ouvre pour ses recherches web se ferment désormais à la fin de la tâche."
+      "Les fenêtres « Se connecter avec… » du navigateur de Vunemi renvoient désormais la connexion au site ; une page qui demande une clé d'accès affiche une note."
     ],
     "it": [
-      "Le pagine che Vunemi apre per le ricerche web ora si chiudono alla fine dell'attività."
+      "Le finestre «Accedi con…» nel browser di Vunemi ora restituiscono l'accesso al sito; una pagina che chiede una passkey mostra una nota."
     ],
     "tr": [
-      "Vunemi'nin web'de araştırmak için açtığı sayfalar artık iş bitince kapanıyor."
+      "Vunemi'nin tarayıcısında \"… ile giriş\" pencereleri girişi artık siteye geri iletebiliyor; passkey isteyen sayfada bir not çıkıyor."
     ],
     "pt": [
-      "As páginas que o Vunemi abre para pesquisar na web agora fecham quando a tarefa termina."
+      "As janelas \"Entrar com…\" no navegador do Vunemi agora devolvem o login ao site; uma página que pede chave de acesso mostra uma nota."
     ],
     "ru": [
-      "Страницы, которые Vunemi открывает для поиска в интернете, теперь закрываются по окончании задачи."
+      "Окна «Войти через…» в браузере Vunemi теперь передают вход обратно сайту; страница, запрашивающая ключ доступа, показывает заметку."
     ],
     "zh": [
-      "Vunemi 为查资料打开的网页，现在会在任务结束时关闭。"
+      "Vunemi 浏览器中的“使用…登录”窗口现在可以把登录交回网站；要求通行密钥的页面会显示提示。"
     ],
     "ja": [
-      "Vunemi が Web の調べもので開いたページは、タスクの終了時に閉じるようになりました。"
+      "Vunemi のブラウザで「…でサインイン」のウインドウがサイトにサインインを返せるようになりました。パスキーを求めるページではお知らせが出ます。"
     ],
     "ko": [
-      "Vunemi가 웹 조사를 위해 연 페이지가 이제 작업이 끝나면 닫힙니다."
+      "Vunemi 브라우저의 \"…로 로그인\" 창이 이제 사이트로 로그인을 돌려줍니다. 패스키를 요구하는 페이지에는 안내가 나옵니다."
     ]
   }
 }

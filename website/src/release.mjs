@@ -1,15 +1,15 @@
 // The release the site offers. Update every field together for a new version,
 // after checking the asset on GitHub (name, size, SHA-256, signature).
 export const release = {
-  version: "0.6.3",
+  version: "0.6.4",
   date: "2026-12-05",
-  asset: "Vunemi-0.6.3-arm64.dmg",
+  asset: "Vunemi-0.6.4-arm64.dmg",
   sizeMb: 232,
-  sha256: "ddc14229237a8dde70547caba722e9ea3483ae7edcddcac9dba2e8639c6b4591",
+  sha256: "1d3a680a3a2e48e7db850ec5cae457d53a2eddea748d19e941188d71bda9dc66",
   // The zip an installed Vunemi updates itself from (0.1.8 on). Absent: no update feed.
-  zip: "Vunemi-0.6.3-arm64.zip",
+  zip: "Vunemi-0.6.4-arm64.zip",
   zipSizeMb: 243,
-  zipSha256: "32381634fe6b3c31aec64797017f91ac1a4651f411a7de1c0e04789e3490855a",
+  zipSha256: "ae0d1df43ec850d60c13a7bca70d64636e4e1b340755baa8a002cf8a957f26df",
   get zipUrl() { return `https://github.com/capitansuat/vunemi/releases/download/v${this.version}/${this.zip}`; },
   get url() { return `https://github.com/capitansuat/vunemi/releases/download/v${this.version}/${this.asset}`; },
   get notes() { return `https://github.com/capitansuat/vunemi/releases/tag/v${this.version}`; },
@@ -24,14 +24,14 @@ export const repoUrl = "https://github.com/capitansuat/vunemi";
 // from. A .deb never has a signature: it can't replace itself. Shape of a
 // file: { kind: "appImage" | "deb", arch: "x64" | "arm64", asset, sizeMb, sha256, signature? }.
 export const linuxRelease = {
-  tag: "v0.6.3-linux.1",
-  version: "0.6.3",
+  tag: "v0.6.4-linux.1",
+  version: "0.6.4",
   date: "2026-12-05",
   files: [
-    { kind: "appImage", arch: "x64", asset: "Vunemi-0.6.3-linux-x86_64.AppImage", sizeMb: 133, sha256: "318c68fee1e1e27c1188b0e775c7725bd6ae7a2d04c0f63a4f166610bfe1d529", signature: "PD5R8vtluuuL7DYRmF4ZkvsmfpWivf2Q9hSMdDMvSYWzp3OJUFolioo2ZomAX1BJq+llEE4PifpMPFINAgGVDA==" },
-    { kind: "deb", arch: "x64", asset: "Vunemi-0.6.3-linux-amd64.deb", sizeMb: 112, sha256: "34e5e08a5afd3435f622d95a386f3127eccfada1d3142f26d64b8ce33ad99829" },
-    { kind: "appImage", arch: "arm64", asset: "Vunemi-0.6.3-linux-arm64.AppImage", sizeMb: 133, sha256: "703dc39b423e4e4a0859e78e802005321b587510d9991506471421855f6099fb", signature: "lITlErIeSNKzZQD8aAHPxXPyLNy9CqoZ8ykO5o6fEBwmccGPfsQ3MkaeQHcXu5mjM134Dot2U8hb9KZgWL0yBQ==" },
-    { kind: "deb", arch: "arm64", asset: "Vunemi-0.6.3-linux-arm64.deb", sizeMb: 107, sha256: "1d54e1b47abbfb289466b2981f7f61e635adc3e7b1a9489f1e51ecfe6a130be7" },
+    { kind: "appImage", arch: "x64", asset: "Vunemi-0.6.4-linux-x86_64.AppImage", sizeMb: 133, sha256: "1fef0d3b10930c4ca10c4e1b56c7fd177f88b8a978e545ef804e3922e1a81e11", signature: "6Ob0NTdh+KYY78ok18ba8UmQyIMHRV7u2PHkEaTpijlm4hCkRPj18a+AGjJPTFnzeZV9aDo8yE2LbLUoK202Dg==" },
+    { kind: "deb", arch: "x64", asset: "Vunemi-0.6.4-linux-amd64.deb", sizeMb: 112, sha256: "ed1af13e57d3cdac37af84dd366c67b2146b9e3d871bb27c506d91b857a23dea" },
+    { kind: "appImage", arch: "arm64", asset: "Vunemi-0.6.4-linux-arm64.AppImage", sizeMb: 133, sha256: "75eb21704a8cbe31aa3fcd29faca80a6a45171e8e5fe83f0d3e47d200d34d80e", signature: "zVRmO1oVh+v/fyQcphe+sPmnZ2DrUrQKWk6llfh67zenmmXYOeob86LZfM6GR4bINboxkmMIOVkuBaLFAdM6DA==" },
+    { kind: "deb", arch: "arm64", asset: "Vunemi-0.6.4-linux-arm64.deb", sizeMb: 107, sha256: "cc8e9638fbcd2e2ace2d8576498bb594ce2fc889b5051c6bc046917b7775396d" },
   ],
   url(asset) { return `https://github.com/capitansuat/vunemi/releases/download/${this.tag}/${asset}`; },
   get notes() { return `https://github.com/capitansuat/vunemi/releases/tag/${this.tag}`; },
@@ -47,12 +47,12 @@ export const linuxRelease = {
 //   url(asset) { return `https://github.com/capitansuat/vunemi/releases/download/${this.tag}/${asset}`; },
 //   get notes() { return `https://github.com/capitansuat/vunemi/releases/tag/${this.tag}`; } }
 export const windowsRelease = {
-  tag: "v0.6.3-windows.1",
-  version: "0.6.3",
+  tag: "v0.6.4-windows.1",
+  version: "0.6.4",
   date: "2026-12-05",
   files: [
-    { arch: "x64", asset: "Vunemi-Setup-0.6.3-x64.exe", sizeMb: 117, sha256: "aba61ad64bd74ace74f3544a8585737f7d40c9624e9dc10a629835fea351cbcd", signature: "0wPgEhoMXVpVru7PeqlYn7IjbLXtbJBvtt/c2ESgcIuJYrmik9tjuW+gvQUmkET/lu5J169nSlpb/0plUHxuAw==" },
-    { arch: "arm64", asset: "Vunemi-Setup-0.6.3-arm64.exe", sizeMb: 120, sha256: "b64a0370ae4bb6d2d3607b091b177d1b4546a8a22e05691d31c6ba779a04ddad", signature: "pyh5mlw9OLB1gezeguMysH3PiIVhW9L+rJtJENMFajDf01DLsJuJt1ngrgc3XZ7SeuXW4H/072LzmL1yWulnCA==" },
+    { arch: "x64", asset: "Vunemi-Setup-0.6.4-x64.exe", sizeMb: 117, sha256: "b7b32f7a211a7b5fdc9165ac0b26863de543c3f8a5b0a5a90e84ee0ae77eb25b", signature: "6kH0H+2520iXtCP1h9NJOL7pHuNsMh8jKdkUtjVK2OcEIjrYeE/Z7u9wKIB5TaVP7tV71e60wjq+15H9Dt2fDQ==" },
+    { arch: "arm64", asset: "Vunemi-Setup-0.6.4-arm64.exe", sizeMb: 120, sha256: "e1d12512e829d7acd7af69d707ce26a564b8574ed61ca58d80224418652e2fa1", signature: "Dn4i7B9LenMGcHaC3jMW54PXuie+cPkkAnCy7Lf2hTshyePijp3M4AN0M3dj12gpBjTaVnDneUol9TIhL/F3Bw==" },
   ],
   url(asset) { return `https://github.com/capitansuat/vunemi/releases/download/${this.tag}/${asset}`; },
   get notes() { return `https://github.com/capitansuat/vunemi/releases/tag/${this.tag}`; },

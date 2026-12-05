@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi：在你的 Mac 上运行的个人助理", description: "Vunemi 帮你处理日常事务。AI 在你的 Mac 上运行，无需 Vunemi 云账号；由你选择要连接的外部服务。" },
-    features: { title: "Vunemi 能做什么", description: "邮件、日历、文件、网页和 Mac 应用，配有确认卡片、撤销功能和明确的限制。Vunemi 0.6.3 的全部功能。" },
+    features: { title: "Vunemi 能做什么", description: "邮件、日历、文件、网页和 Mac 应用，配有确认卡片、撤销功能和明确的限制。Vunemi 0.6.4 的全部功能。" },
     screens: { title: "Vunemi 应用画面", description: "Mac 版 Vunemi 的真实画面，使用示例数据截取。" },
-    download: { title: "下载 Mac 版 Vunemi", description: "下载 Vunemi 0.6.3，适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。免费且开源。" },
+    download: { title: "下载 Mac 版 Vunemi", description: "下载 Vunemi 0.6.4，适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。免费且开源。" },
   },
   hero: {
     eyebrow: "Mac 上的个人助理",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi 的全部功能",
-    intro: "详细了解 Vunemi 0.6.3：如何与它协作、它能连接什么，以及你如何保持掌控。",
+    intro: "详细了解 Vunemi 0.6.4：如何与它协作、它能连接什么，以及你如何保持掌控。",
     chatTitle: "与 Vunemi 协作",
     chat: [
       { title: "先看计划", body: "遇到需要多个步骤的任务，Vunemi 可以先给出计划。你可以开始执行、编辑步骤或取消。" },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "本次更新",
     highlights: [
-      "Vunemi 在网上查资料时，现在会在任务结束后关闭它打开的页面，无论任务是完成、被停止还是失败。以前每个页面都会一直开着。它从中记下的内容仍会随对话保存。",
-      "你自己打开的页面会保持打开，Vunemi 工作时你点开的页面也会保留。另一个任务仍在使用的页面，会在那个任务也结束时关闭。",
+      "有些网站要求用通行密钥登录。Vunemi 的浏览器无法提供通行密钥，所以以前登录会在屏幕上毫无提示地一直等待。现在会有提示说明：请选择其他登录方式，例如密码或验证码，或在你自己的浏览器中打开此页面。",
+      "“使用…登录”按钮会打开一个小窗口。Vunemi 以前把它开成一个无法回传给网站的标签页，登录因此卡住。现在这个标签页可以把登录结果交回打开它的页面。",
     ],
     title: "下载 Vunemi",
     intro: "免费且开源。适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。",

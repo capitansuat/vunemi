@@ -1,62 +1,62 @@
 {
-  "currentRelease": "0.6.3",
+  "currentRelease": "0.6.4",
   "releases": [
     {
-      "version": "0.6.3",
+      "version": "0.6.4",
       "updateTo": {
-        "version": "0.6.3",
-        "name": "Vunemi 0.6.3",
+        "version": "0.6.4",
+        "name": "Vunemi 0.6.4",
         "pub_date": "2026-12-05T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.3/Vunemi-0.6.3-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.4/Vunemi-0.6.4-arm64.zip"
       }
     }
   ],
   "sizeMb": 243,
   "notes": {
     "en": [
-      "When Vunemi researches on the web, it now closes the pages it opened once the task ends, whether it finished, was stopped or failed. Before, every page stayed open. What it noted from them is still kept with the conversation.",
-      "Pages you opened yourself stay open, and so does a page you click on while Vunemi works. A page another task is still using closes when that task ends too."
+      "Some sites ask for a passkey to sign in. Vunemi's browser can't offer one, so the sign-in used to wait with nothing on screen. Now a note says so: choose another way to sign in, such as a password or a code, or open the page in your own browser.",
+      "\"Sign in with…\" buttons open a small window. Vunemi used to reopen it as a tab that couldn't report back to the site, so the sign-in stalled. Now that tab can hand the sign-in back to the page that opened it."
     ],
     "de": [
-      "Wenn Vunemi im Web recherchiert, schließt es die geöffneten Seiten jetzt, sobald die Aufgabe endet, ob erledigt, gestoppt oder fehlgeschlagen. Vorher blieb jede Seite offen. Was es daraus notiert hat, bleibt bei der Unterhaltung.",
-      "Seiten, die du selbst geöffnet hast, bleiben offen, ebenso eine Seite, die du anklickst, während Vunemi arbeitet. Eine Seite, die eine andere Aufgabe noch nutzt, schließt erst, wenn auch diese endet."
+      "Manche Seiten verlangen zur Anmeldung einen Passkey. Der Browser von Vunemi kann keinen liefern, die Anmeldung wartete also ohne Anzeige. Jetzt sagt ein Hinweis das: Wähle eine andere Anmeldung, etwa Passwort oder Code, oder öffne die Seite in deinem Browser.",
+      "„Anmelden mit …“-Knöpfe öffnen ein kleines Fenster. Vunemi öffnete es als Tab, der der Seite nichts zurückmelden konnte, und die Anmeldung hing. Jetzt gibt dieser Tab die Anmeldung an die Seite zurück, die ihn geöffnet hat."
     ],
     "es": [
-      "Cuando Vunemi investiga en la web, ahora cierra las páginas que abrió al terminar la tarea, tanto si se completó como si se detuvo o falló. Antes, todas quedaban abiertas. Lo que anotó de ellas se sigue guardando con la conversación.",
-      "Las páginas que abriste tú siguen abiertas, igual que una página en la que haces clic mientras Vunemi trabaja. Una página que otra tarea aún usa se cierra cuando esa tarea también termina."
+      "Algunos sitios piden una llave de acceso para iniciar sesión. El navegador de Vunemi no puede darla, así que el inicio de sesión esperaba sin mostrar nada. Ahora una nota lo indica: elige otra forma de entrar, como contraseña o código, o abre la página en tu navegador.",
+      "Los botones «Iniciar sesión con…» abren una ventana pequeña. Vunemi la abría como una pestaña que no podía avisar al sitio, y el inicio de sesión se quedaba parado. Ahora esa pestaña devuelve el inicio de sesión a la página que la abrió."
     ],
     "fr": [
-      "Quand Vunemi fait des recherches sur le web, il ferme désormais les pages qu'il a ouvertes à la fin de la tâche, qu'elle soit terminée, arrêtée ou en échec. Avant, toutes restaient ouvertes. Ce qu'il en a noté reste conservé avec la conversation.",
-      "Les pages que tu as ouvertes toi-même restent ouvertes, tout comme une page sur laquelle tu cliques pendant que Vunemi travaille. Une page encore utilisée par une autre tâche se ferme quand celle-ci se termine aussi."
+      "Certains sites demandent une clé d'accès pour se connecter. Le navigateur de Vunemi ne peut pas en fournir : la connexion attendait sans rien afficher. Une note le dit désormais : choisis un autre moyen, mot de passe ou code, ou ouvre la page dans ton navigateur.",
+      "Les boutons « Se connecter avec… » ouvrent une petite fenêtre. Vunemi la rouvrait dans un onglet incapable de répondre au site, et la connexion restait bloquée. Désormais, cet onglet renvoie la connexion à la page qui l'a ouvert."
     ],
     "it": [
-      "Quando Vunemi fa ricerche sul web, ora chiude le pagine che ha aperto alla fine dell'attività, che sia completata, interrotta o fallita. Prima restavano tutte aperte. Ciò che ne ha annotato resta salvato con la conversazione.",
-      "Le pagine che hai aperto tu restano aperte, così come una pagina su cui fai clic mentre Vunemi lavora. Una pagina ancora usata da un'altra attività si chiude quando anche quella finisce."
+      "Alcuni siti chiedono una passkey per accedere. Il browser di Vunemi non può fornirla, quindi l'accesso restava in attesa senza mostrare nulla. Ora una nota lo dice: scegli un altro modo di accedere, come password o codice, o apri la pagina nel tuo browser.",
+      "I pulsanti «Accedi con…» aprono una piccola finestra. Vunemi la riapriva come una scheda che non poteva rispondere al sito, e l'accesso si bloccava. Ora quella scheda restituisce l'accesso alla pagina che l'ha aperta."
     ],
     "tr": [
-      "Vunemi web'de araştırma yaptığında, açtığı sayfaları artık iş bitince kapatıyor; iş tamamlansa da, durdurulsa da, başarısız olsa da. Önceden her sayfa açık kalıyordu. Bu sayfalardan not aldıkları yine sohbetle birlikte saklanıyor.",
-      "Kendi açtığın sayfalar açık kalır; Vunemi çalışırken tıkladığın bir sayfa da kalır. Başka bir işin hâlâ kullandığı sayfa, o iş de bitince kapanır."
+      "Bazı siteler giriş için passkey istiyor. Vunemi'nin tarayıcısı passkey veremiyor; önceden giriş ekranda hiçbir şey olmadan bekliyordu. Artık bir not bunu söylüyor: şifre ya da kod gibi başka bir giriş yolu seç veya sayfayı kendi tarayıcında aç.",
+      "\"… ile giriş yap\" düğmeleri küçük bir pencere açar. Vunemi bunu siteye geri haber veremeyen bir sekme olarak açıyordu, giriş takılıyordu. Artık o sekme girişi, onu açan sayfaya geri iletebiliyor."
     ],
     "pt": [
-      "Quando o Vunemi pesquisa na web, agora fecha as páginas que abriu ao fim da tarefa, seja ela concluída, interrompida ou com falha. Antes, todas ficavam abertas. O que ele anotou delas continua guardado com a conversa.",
-      "As páginas que você abriu continuam abertas, assim como uma página em que você clica enquanto o Vunemi trabalha. Uma página que outra tarefa ainda usa fecha quando essa tarefa também termina."
+      "Alguns sites pedem uma chave de acesso para entrar. O navegador do Vunemi não consegue fornecê-la, então o login esperava sem mostrar nada. Agora uma nota avisa: escolha outra forma de entrar, como senha ou código, ou abra a página no seu navegador.",
+      "Botões \"Entrar com…\" abrem uma janela pequena. O Vunemi a reabria como uma aba que não conseguia responder ao site, e o login travava. Agora essa aba devolve o login à página que a abriu."
     ],
     "ru": [
-      "Когда Vunemi ищет информацию в интернете, теперь он закрывает открытые им страницы, как только задача заканчивается: выполнена, остановлена или завершилась ошибкой. Раньше все страницы оставались открытыми. То, что он из них записал, по-прежнему хранится вместе с разговором.",
-      "Страницы, которые вы открыли сами, остаются открытыми, как и страница, на которую вы нажали, пока Vunemi работает. Страница, которой ещё пользуется другая задача, закроется, когда закончится и она."
+      "Некоторые сайты просят ключ доступа для входа. Браузер Vunemi не может его предоставить, и вход ждал, ничего не показывая. Теперь об этом говорит заметка: выберите другой способ входа, например пароль или код, или откройте страницу в своём браузере.",
+      "Кнопки «Войти через…» открывают маленькое окно. Vunemi открывал его вкладкой, которая не могла ответить сайту, и вход зависал. Теперь эта вкладка передаёт вход обратно странице, которая её открыла."
     ],
     "zh": [
-      "Vunemi 在网上查资料时，现在会在任务结束后关闭它打开的页面，无论任务是完成、被停止还是失败。以前每个页面都会一直开着。它从中记下的内容仍会随对话保存。",
-      "你自己打开的页面会保持打开，Vunemi 工作时你点开的页面也会保留。另一个任务仍在使用的页面，会在那个任务也结束时关闭。"
+      "有些网站要求用通行密钥登录。Vunemi 的浏览器无法提供通行密钥，所以以前登录会在屏幕上毫无提示地一直等待。现在会有提示说明：请选择其他登录方式，例如密码或验证码，或在你自己的浏览器中打开此页面。",
+      "“使用…登录”按钮会打开一个小窗口。Vunemi 以前把它开成一个无法回传给网站的标签页，登录因此卡住。现在这个标签页可以把登录结果交回打开它的页面。"
     ],
     "ja": [
-      "Vunemi が Web で調べものをするとき、開いたページをタスクの終了時に閉じるようになりました。完了・停止・失敗のどれでも同じです。以前はページがすべて開いたままでした。そこから書き留めた内容は、これまでどおり会話と一緒に残ります。",
-      "自分で開いたページは開いたままです。Vunemi の作業中にクリックしたページも残ります。別のタスクがまだ使っているページは、そのタスクも終わったときに閉じます。"
+      "サインインにパスキーを求めるサイトがあります。Vunemi のブラウザはパスキーを使えないため、これまでは画面に何も出ないまま待ち続けていました。今はそのことをお知らせします。パスワードやコードなど別の方法を選ぶか、ご自分のブラウザで開いてください。",
+      "「…でサインイン」ボタンは小さなウインドウを開きます。Vunemi はこれをサイトに結果を返せないタブとして開いていたため、サインインが止まっていました。今はそのタブが、開いたページにサインインを返せます。"
     ],
     "ko": [
-      "Vunemi가 웹에서 조사할 때, 이제 작업이 끝나면 자신이 연 페이지를 닫습니다. 완료되었든, 중지되었든, 실패했든 마찬가지입니다. 이전에는 모든 페이지가 열린 채로 남았습니다. 그 페이지에서 기록한 내용은 그대로 대화와 함께 보관됩니다.",
-      "직접 연 페이지는 열린 채로 유지되고, Vunemi가 작업하는 동안 클릭한 페이지도 남습니다. 다른 작업이 아직 쓰는 페이지는 그 작업도 끝나면 닫힙니다."
+      "로그인에 패스키를 요구하는 사이트가 있습니다. Vunemi의 브라우저는 패스키를 줄 수 없어서, 예전에는 화면에 아무것도 없이 기다리기만 했습니다. 이제 안내가 나옵니다. 비밀번호나 코드 같은 다른 로그인 방법을 고르거나 내 브라우저에서 페이지를 여세요.",
+      "\"…로 로그인\" 버튼은 작은 창을 엽니다. Vunemi는 이를 사이트에 결과를 돌려줄 수 없는 탭으로 열어서 로그인이 멈췄습니다. 이제 그 탭이 자신을 연 페이지로 로그인을 돌려줍니다."
     ]
   }
 }
