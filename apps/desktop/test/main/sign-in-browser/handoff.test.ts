@@ -15,7 +15,7 @@ function fakeBrowser() {
   let gone = false;
   const child = Object.assign(new EventEmitter(), { pid: 1, kill: vi.fn(() => true) });
   const cdp = {
-    send: vi.fn(async (method: string, params?: any) => {
+    send: vi.fn(async (method: string, _params?: any): Promise<any> => {
       if (gone) throw new Error("closed");
       sent.push(method);
       if (method === "Storage.getCookies") return { cookies: COOKIES };
@@ -128,6 +128,23 @@ describe("signing in through Chrome", () => {
     await handoff.done();
     expect(lines.length).toBeGreaterThan(0);
     for (const c of COOKIES) expect(lines.join("\n")).not.toContain(c.value);
+  });
+
+  it("looks for the browser once, not every time the state is read", () => {
+    const find = vi.fn(() => ({ name: "Edge", path: "/fake/edge" }));
+    const handoff = new SignInHandoff({ find, launch: vi.fn(), profileDir: "/p", setCookie: vi.fn(), reload: vi.fn(), log: vi.fn() });
+    void handoff.browser;
+    void handoff.browser;
+    expect(find).toHaveBeenCalledTimes(1);
+  });
+
+  it("looks again when the button is pressed and none was found", async () => {
+    const find = vi.fn(() => null);
+    const handoff = new SignInHandoff({ find, launch: vi.fn(), profileDir: "/p", setCookie: vi.fn(), reload: vi.fn(), log: vi.fn() });
+    void handoff.browser;
+    void handoff.browser;
+    await handoff.start("t1", "https://shop.example/");
+    expect(find).toHaveBeenCalledTimes(2);
   });
 
   it("has no browser and does nothing when none is installed", async () => {

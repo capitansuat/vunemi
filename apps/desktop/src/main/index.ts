@@ -39,6 +39,9 @@ import { ActivityLog } from "./activity.js";
 import { AppLock, type AuthResult } from "./app-lock.js";
 import { ArtefactStore, openable } from "./artefacts.js";
 import { carryOverBrowserData, EmbeddedBackend, EmbeddedBrowser } from "./embedded-browser.js";
+import { launchBrowser } from "./sign-in-browser/cdp-pipe.js";
+import { findSignInBrowser, whichSync } from "./sign-in-browser/find.js";
+import { SignInHandoff } from "./sign-in-browser/handoff.js";
 import { browserHostObservation } from "./browser-host.js";
 import { Presence } from "./presence.js";
 import { previewable, registerPreviewScheme, SitePreview } from "./site-preview.js";
@@ -217,7 +220,22 @@ const trustedSites = () => settings.trustedSites;
 const browserPagePreload = join(here, "../preload/browser-page.cjs");
 // Without it tabs still work; only the passkey note is missing.
 if (!existsSync(browserPagePreload)) console.error("[vunemi] browser: the tabs' preload is missing; passkey requests go unnoticed:", browserPagePreload);
-const embedded = new EmbeddedBrowser(trustedSites, existsSync(browserPagePreload) ? browserPagePreload : undefined);
+// Sign-ins the pane can't do (passkeys, Google) happen in a real Chrome-family browser with
+// Vunemi's own profile; the sites' cookies come back into the pane. Never the user's profile.
+const signInProfile = join(app.getPath("userData"), "sign-in-browser");
+const signIn = new SignInHandoff({
+  find: () => findSignInBrowser(process.platform, { exists: existsSync, which: (cmd) => whichSync(cmd), home: homedir(), env: process.env }),
+  launch: launchBrowser,
+  profileDir: signInProfile,
+  setCookie: (c) => embedded.setCookie(c),
+  reload: (id) => embedded.history(id, "reload"),
+  log: (line) => console.log("[vunemi] sign-in:", line),
+});
+const embedded = new EmbeddedBrowser(trustedSites, existsSync(browserPagePreload) ? browserPagePreload : undefined, () => ({
+  browser: signIn.browser,
+  waiting: signIn.state ? { tabId: signIn.state.tabId } : null,
+}));
+signIn.onChange(() => embedded.refresh());
 const browser = new BrowserController(async () => {
   if (!embedded.available) throw new Error("The Vunemi window is closed, so its browser is unavailable.");
   return new EmbeddedBackend(embedded);
@@ -2413,6 +2431,9 @@ handle(CH.forgetEverything, async () => {
     throw new Error(t("main.stopAndSettleFirst"));
   }
   await embedded.clearData();
+  // The sign-in browser's profile is Vunemi's too: closed, then to the Trash.
+  await signIn.cancel();
+  if (existsSync(signInProfile)) await shell.trashItem(signInProfile).catch((err: unknown) => console.error("[vunemi] sign-in browser, clearing its profile:", err instanceof Error ? err.message : String(err)));
   // The watches, what they kept and what their pages left (R22).
   watchService.stop();
   // What can't be written is removed with the file below; the rest of forgetting goes on.
@@ -2793,6 +2814,16 @@ handle(CH.embeddedOpenOutside, async (_e, id: string) => {
   await shell.openExternal(url);
 });
 handle(CH.embeddedDismissPasskey, (_e, id: string) => embedded.dismissPasskey(String(id)));
+// Only the user's buttons start this; the agent has no tool for it.
+handle(CH.embeddedSignIn, async (_e, id: string) => {
+  const url = embedded.state.tabs.find((t) => t.id === String(id))?.url ?? "";
+  if (!/^https?:\/\//i.test(url)) throw new Error("Only http(s) pages can be signed in to.");
+  await signIn.start(String(id), url);
+});
+handle(CH.embeddedSignInDone, async () => {
+  await signIn.done();
+});
+handle(CH.embeddedSignInCancel, () => signIn.cancel());
 ipcMain.on(CH.embeddedBounds, (e, b: PaneBounds | null) => {
   if (e.sender !== win?.webContents) return;
   const ok = b && [b.x, b.y, b.width, b.height].every((n) => Number.isFinite(n) && n >= 0);

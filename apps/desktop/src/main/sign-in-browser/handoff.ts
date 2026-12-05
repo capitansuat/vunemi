@@ -49,9 +49,9 @@ export class SignInHandoff {
 
   constructor(private readonly deps: HandoffDeps) {}
 
-  /** The browser's name; looked for again while none has been found. */
+  /** The browser's name; looked for once, and again when sign-in is asked for and none was found. */
   get browser(): string | null {
-    if (!this.found) this.found = this.deps.find();
+    if (this.found === undefined) this.found = this.deps.find();
     return this.found?.name ?? null;
   }
 
@@ -70,7 +70,11 @@ export class SignInHandoff {
       if (page) await this.open.cdp.send("Target.activateTarget", { targetId: page }).catch(() => {});
       return;
     }
-    if (!this.browser || !this.found) return;
+    if (!this.found) this.found = this.deps.find();
+    if (!this.found) {
+      this.changed();
+      return;
+    }
     const { name, path } = this.found;
     const { child, cdp } = this.deps.launch(path, [
       `--user-data-dir=${this.deps.profileDir}`,

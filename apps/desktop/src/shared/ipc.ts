@@ -491,11 +491,18 @@ export interface EmbeddedTab {
   blocked: { host: string; trustable: boolean } | null;
   /** The page asked for a passkey, which this browser can't give. */
   passkey: boolean;
+  /** Google refused to sign in on this page. */
+  signInRefused: boolean;
 }
 
 export interface EmbeddedState {
   tabs: EmbeddedTab[];
   activeId: string | null;
+  /**
+   * Signing in through a real Chrome-family browser: its name (null when none is
+   * installed) and the tab whose sign-in is under way there.
+   */
+  signIn: { browser: string | null; waiting: { tabId: string } | null };
 }
 
 export type TrustedSiteResult =
@@ -1093,6 +1100,11 @@ export interface VunemiApi {
   /** Opens the tab's page in the user's own browser, for a passkey. */
   embeddedOpenOutside(id: string): Promise<void>;
   embeddedDismissPasskey(id: string): Promise<void>;
+  /** Opens the tab's page in Chrome (Edge, …) with Vunemi's own profile, to sign in there. */
+  embeddedSignIn(id: string): Promise<void>;
+  /** The sign-in in Chrome is done: its cookies come into the pane and the tab reloads. */
+  embeddedSignInDone(): Promise<void>;
+  embeddedSignInCancel(): Promise<void>;
   /** Where to draw the page; null hides it (pane closed). */
   embeddedBounds(bounds: PaneBounds | null): void;
   onEmbeddedState(listener: (state: EmbeddedState) => void): () => void;
@@ -1341,6 +1353,9 @@ export const CH = {
   embeddedClose: "embedded:close",
   embeddedOpenOutside: "embedded:open-outside",
   embeddedDismissPasskey: "embedded:dismiss-passkey",
+  embeddedSignIn: "embedded:sign-in",
+  embeddedSignInDone: "embedded:sign-in-done",
+  embeddedSignInCancel: "embedded:sign-in-cancel",
   embeddedBounds: "embedded:bounds",
   embeddedState: "embedded:state",
   engineGet: "engine:get",

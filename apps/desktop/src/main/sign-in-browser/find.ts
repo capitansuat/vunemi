@@ -1,4 +1,5 @@
-import { posix, win32 } from "node:path";
+import { accessSync, constants, statSync } from "node:fs";
+import { delimiter, join, posix, win32 } from "node:path";
 
 /** A Chrome-family browser that can sign in for the pane (it speaks the DevTools protocol). */
 export interface SignInBrowser {
@@ -63,6 +64,22 @@ export function findSignInBrowser(os: NodeJS.Platform, probe: BrowserProbe): Sig
     const path = probe.which(cmd);
     // A snap browser can't use a profile folder outside its sandbox.
     if (path && !path.startsWith("/snap/")) return { name, path };
+  }
+  return null;
+}
+
+/** The first runnable file called `cmd` in the PATH's folders, or null. No shell is run. */
+export function whichSync(cmd: string, path: string = process.env.PATH ?? ""): string | null {
+  for (const dir of path.split(delimiter)) {
+    if (!dir) continue;
+    const candidate = join(dir, cmd);
+    try {
+      if (!statSync(candidate).isFile()) continue;
+      accessSync(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      // Not here.
+    }
   }
   return null;
 }

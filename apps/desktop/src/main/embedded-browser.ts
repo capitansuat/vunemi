@@ -15,7 +15,7 @@
  * whatever does arrive is recorded where the user can undo it.
  */
 
-import { app, session, WebContentsView, type BrowserWindow, type LoadURLOptions, type PostBody, type Session, type WebContents, type WebContentsViewConstructorOptions, type WebPreferences } from "electron";
+import { app, session, WebContentsView, type BrowserWindow, type CookiesSetDetails, type LoadURLOptions, type PostBody, type Session, type WebContents, type WebContentsViewConstructorOptions, type WebPreferences } from "electron";
 import { randomUUID } from "node:crypto";
 import { existsSync, renameSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -67,6 +67,8 @@ interface Tab {
   consent?: "decline" | "declined";
   /** The page asked for a passkey, which Electron can't give; until it navigates again or the user closes the note. */
   passkey?: boolean;
+  /** Google refused to sign in here (an embedded browser); until it navigates again. */
+  signInRefused?: boolean;
 }
 
 /** The part of Electron's debugger a tab's session is built on. */
@@ -120,6 +122,19 @@ export function newTabLoad(opts: { postBody?: PostBody; referrer?: string }): Lo
   return load;
 }
 
+/**
+ * Google's page for "This browser or app may not be secure": matched on its address,
+ * as its words are translated.
+ */
+export function googleRefusedSignIn(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.hostname === "accounts.google.com" && /\/signin\/(v2\/)?rejected/.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
 function webUrl(raw: string): string | null {
   const s = raw.trim();
   if (!s) return null;
@@ -154,6 +169,8 @@ export class EmbeddedBrowser {
     private readonly trusted: () => TrustedSites = () => new Set(),
     /** Runs in each tab's frames before the page: says when it asks for a passkey. */
     private readonly preload?: string,
+    /** The sign-in-through-Chrome part of the state: the browser found, the tab waiting. */
+    private readonly signIn: () => EmbeddedState["signIn"] = () => ({ browser: null, waiting: null }),
   ) {}
 
   /** Call once the window exists; tabs live in it. */
@@ -194,9 +211,11 @@ export class EmbeddedBrowser {
           agent: t.session !== null,
           blocked: t.blocked ? { host: t.blocked.host, trustable: t.blocked.trustable } : null,
           passkey: t.passkey === true,
+          signInRefused: t.signInRefused === true,
         };
       }),
       activeId: this.active,
+      signIn: this.signIn(),
     };
   }
 
@@ -300,6 +319,16 @@ export class EmbeddedBrowser {
     this.active = id;
     this.layout();
     this.changed();
+  }
+
+  /** Tells the window again, e.g. when the sign-in browser opens or closes. */
+  refresh(): void {
+    this.changed();
+  }
+
+  /** Puts a cookie into the pane's session (a sign-in made in Chrome). */
+  async setCookie(details: CookiesSetDetails): Promise<void> {
+    await (this.ses ?? session.fromPartition(PARTITION)).cookies.set(details);
   }
 
   /** Closes the note that the page asked for a passkey. */
@@ -474,9 +503,17 @@ export class EmbeddedBrowser {
     wc.on("page-title-updated", update);
     wc.on("render-process-gone", update);
     wc.on("did-start-navigation", (details) => {
-      if (!details.isMainFrame || details.isSameDocument || (!tab.blocked && !tab.passkey)) return;
+      if (!details.isMainFrame || details.isSameDocument || (!tab.blocked && !tab.passkey && !tab.signInRefused)) return;
       tab.blocked = null;
       tab.passkey = false;
+      tab.signInRefused = false;
+      this.changed();
+    });
+    wc.on("did-navigate", (_e, url) => {
+      // Dev builds only: Google's sign-in pages by path (no query), to confirm the refused page's address.
+      if (!app.isPackaged && /^https:\/\/accounts\.google\.com\//.test(url)) console.log("[vunemi] sign-in page:", new URL(url).pathname);
+      if (!googleRefusedSignIn(url)) return;
+      tab.signInRefused = true;
       this.changed();
     });
     // Electron has no passkey window: the request would wait with nothing on screen.

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ app: {}, session: {}, WebContentsView: class {} }));
-const { debuggerSession, newTabLoad } = await import("../../src/main/embedded-browser.js");
+const { debuggerSession, googleRefusedSignIn, newTabLoad } = await import("../../src/main/embedded-browser.js");
 
 describe("a page opened into a new tab", () => {
   it("keeps a posted form's body and the page it came from", () => {
@@ -58,5 +58,15 @@ describe("a tab's session over its debugger", () => {
     off();
     raise("Target.attachedToTarget", {}, "F1");
     expect(got).toEqual(["page", "F1"]);
+  });
+});
+
+describe("Google refusing sign-in in the pane", () => {
+  it("is Google's rejected page and nothing else", () => {
+    expect(googleRefusedSignIn("https://accounts.google.com/v3/signin/rejected?x=1")).toBe(true);
+    expect(googleRefusedSignIn("https://accounts.google.com/signin/v2/rejected")).toBe(true);
+    expect(googleRefusedSignIn("https://accounts.google.com/v3/signin/identifier")).toBe(false);
+    expect(googleRefusedSignIn("https://example.com/signin/rejected")).toBe(false);
+    expect(googleRefusedSignIn("not a url")).toBe(false);
   });
 });

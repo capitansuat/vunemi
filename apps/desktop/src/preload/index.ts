@@ -312,6 +312,9 @@ const api: VunemiApi = {
   embeddedClose: (id) => ipcRenderer.invoke(CH.embeddedClose, id),
   embeddedOpenOutside: (id) => ipcRenderer.invoke(CH.embeddedOpenOutside, id),
   embeddedDismissPasskey: (id) => ipcRenderer.invoke(CH.embeddedDismissPasskey, id),
+  embeddedSignIn: (id) => ipcRenderer.invoke(CH.embeddedSignIn, id),
+  embeddedSignInDone: () => ipcRenderer.invoke(CH.embeddedSignInDone),
+  embeddedSignInCancel: () => ipcRenderer.invoke(CH.embeddedSignInCancel),
   embeddedBounds: (bounds) => ipcRenderer.send(CH.embeddedBounds, bounds),
   onEmbeddedState: (listener) => {
     const handler = (_e: IpcRendererEvent, state: EmbeddedState) => listener(state);

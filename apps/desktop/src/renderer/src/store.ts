@@ -326,7 +326,7 @@ export const useStore = create<State>((set, get) => ({
   model: readStoredModel(),
   running: false,
   paused: false,
-  embedded: { tabs: [], activeId: null },
+  embedded: { tabs: [], activeId: null, signIn: { browser: null, waiting: null } },
   paneOpen: false,
   viewer: null,
   preview: null,

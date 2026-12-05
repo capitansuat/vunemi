@@ -1,5 +1,8 @@
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { findSignInBrowser } from "../../../src/main/sign-in-browser/find.js";
+import { findSignInBrowser, whichSync } from "../../../src/main/sign-in-browser/find.js";
 
 const env = { ProgramFiles: "C:\\Program Files", "ProgramFiles(x86)": "C:\\Program Files (x86)", LOCALAPPDATA: "C:\\Users\\someone\\AppData\\Local" };
 /** A computer with only these files, and these commands on PATH. */
@@ -37,5 +40,18 @@ describe("finding a browser to sign in with", () => {
 
   it("is null when nothing is there", () => {
     for (const os of ["darwin", "win32", "linux"] as const) expect(findSignInBrowser(os, probe([]))).toBeNull();
+  });
+});
+
+describe("a command on PATH", () => {
+  it("is the first runnable file of that name, without a shell", () => {
+    const empty = mkdtempSync(join(tmpdir(), "which-a-"));
+    const bin = mkdtempSync(join(tmpdir(), "which-b-"));
+    writeFileSync(join(bin, "fake-browser"), "#!/bin/sh\n");
+    chmodSync(join(bin, "fake-browser"), 0o755);
+    const path = [empty, bin].join(delimiter);
+    expect(whichSync("fake-browser", path)).toBe(join(bin, "fake-browser"));
+    expect(whichSync("not-there", path)).toBeNull();
+    expect(whichSync("fake-browser", "")).toBeNull();
   });
 });
