@@ -21,14 +21,24 @@ function fake() {
 }
 
 describe("secureWebSession", () => {
-  it("is the Chrome this is, and grants nothing", () => {
+  it("is the Chrome this is, and grants nothing", async () => {
     const f = fake();
     secureWebSession(f.ses, { trusted: () => new Set(), refused: () => {} });
     expect(f.set.ua).toBe("Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36");
+    // and so do pages Chromium makes itself (pop-ups), which take the app's fallback
+    const { app } = await import("electron");
+    expect(app.userAgentFallback).toBe(f.set.ua);
     let granted: unknown;
     f.set.request({}, "media", (ok: boolean) => (granted = ok));
     expect(granted).toBe(false);
     expect(f.set.check()).toBe(false);
+  });
+
+  it("drops the app's own name in any form, as a development run names itself", async () => {
+    const { chromeUserAgent } = await import("../../src/main/web-session.js");
+    for (const name of ["vunemi/0.6.4", "Vunemi/0.6.4", "@vunemi/desktop/0.6.4", "@vunemi/desktop-dev/0.6.4"])
+      expect(chromeUserAgent(`Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) ${name} Chrome/152.0.0.0 Electron/44.7.0 Safari/537.36`))
+        .toBe("Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36");
   });
 
   it("judges every request, and tells only of a page refused", async () => {

@@ -6,6 +6,7 @@
  */
 import { app, session, type Session } from "electron";
 import type { FetchPage } from "./search.js";
+import { chromeUserAgent } from "../web-session.js";
 
 /** The only hosts this session may reach. */
 const HOSTS = new Set(["www.google.com", "consent.google.com"]);
@@ -16,7 +17,7 @@ function flightSession(): Session {
   if (flights) return flights;
   // No "persist:" prefix: Chromium keeps this partition in memory.
   const ses = session.fromPartition("vunemi-flights");
-  ses.setUserAgent(app.userAgentFallback.replace(/\s(Electron|vunemi|@vunemi\/desktop)\/\S+/gi, ""));
+  ses.setUserAgent(chromeUserAgent(app.userAgentFallback));
   ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   ses.setPermissionCheckHandler(() => false);
   ses.webRequest.onBeforeRequest((details, cb) => {
