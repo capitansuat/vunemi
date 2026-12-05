@@ -56,7 +56,8 @@ it("the toolbar button is only there for web pages", () => {
 });
 
 it("the waiting bar shows Done and Cancel and calls the preload", () => {
-  const bar = SignInWaitingBar({ browser: "Chrome" });
+  const onCancel = vi.fn();
+  const bar = SignInWaitingBar({ browser: "Chrome", onCancel });
   expect(text(bar)).toContain(html(t("pane.signInWaiting", { browser: "Chrome" })));
   const [done, cancel] = buttons(bar);
   expect(text(done)).toContain(t("pane.signInDone"));
@@ -65,6 +66,8 @@ it("the waiting bar shows Done and Cancel and calls the preload", () => {
   cancel.props.onClick();
   expect(window.vunemi.embeddedSignInDone).toHaveBeenCalled();
   expect(window.vunemi.embeddedSignInCancel).toHaveBeenCalled();
+  // Cancel carried nothing on purpose: no "still not signed in?" note afterwards.
+  expect(onCancel).toHaveBeenCalled();
 });
 
 it("the refused bar appears for a refused tab", () => {

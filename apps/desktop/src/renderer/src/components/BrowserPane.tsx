@@ -20,10 +20,12 @@ export function BrowserPane() {
   // After a sign-in ends (Done, or the browser's window closed), one note on that tab until it navigates.
   const [after, setAfter] = useState<{ tabId: string; url: string } | null>(null);
   const waitingFor = useRef<string | null>(null);
+  const cancelled = useRef(false);
   useEffect(() => {
     const was = waitingFor.current;
     waitingFor.current = waiting?.tabId ?? null;
-    if (was && !waiting) {
+    if (waiting) cancelled.current = false;
+    if (was && !waiting && !cancelled.current) {
       const tab = embedded.tabs.find((t) => t.id === was);
       if (tab) setAfter({ tabId: was, url: tab.url });
     }
@@ -90,7 +92,7 @@ export function BrowserPane() {
       <AgentBar />
       {active?.blocked && <BlockedBar blocked={active.blocked} />}
       {active && waiting?.tabId === active.id && browser ? (
-        <SignInWaitingBar browser={browser} />
+        <SignInWaitingBar browser={browser} onCancel={() => (cancelled.current = true)} />
       ) : (
         <>
           {active?.passkey && <PasskeyBar id={active.id} browser={waiting ? null : browser} />}

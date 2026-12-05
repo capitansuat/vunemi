@@ -61,7 +61,7 @@ export function SignInRefusedBar({ id, browser }: { id: string; browser: string 
 }
 
 /** The sign-in is under way in the browser's window. */
-export function SignInWaitingBar({ browser }: { browser: string }): ReactElement {
+export function SignInWaitingBar({ browser, onCancel }: { browser: string; onCancel: () => void }): ReactElement {
   return (
     <div className={bar} role="status">
       <KeyRound size={14} className="mt-px shrink-0 text-ember" />
@@ -73,7 +73,14 @@ export function SignInWaitingBar({ browser }: { browser: string }): ReactElement
       >
         {t("pane.signInDone")}
       </button>
-      <button type="button" onClick={() => void window.vunemi.embeddedSignInCancel()} className={plainBtn}>
+      <button
+        type="button"
+        onClick={() => {
+          onCancel();
+          void window.vunemi.embeddedSignInCancel();
+        }}
+        className={plainBtn}
+      >
         {t("pane.signInCancel")}
       </button>
     </div>
