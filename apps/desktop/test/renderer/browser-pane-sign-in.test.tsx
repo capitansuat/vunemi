@@ -51,6 +51,8 @@ it("the toolbar button is only there for web pages", () => {
   expect(SignInButton({ tab: tab({ url: "about:blank" }), browser: "Edge" })).toBeNull();
   const button = SignInButton({ tab: tab(), browser: "Edge" }) as any;
   expect(button.props.title).toBe(t("pane.signInWithHint", { browser: "Edge" }));
+  // A key alone says nothing: the button says what it does.
+  expect(text(button)).toMatch(/>Sign in with Edge</);
   button.props.onClick();
   expect(window.vunemi.embeddedSignIn).toHaveBeenCalledWith("t1");
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ app: {}, session: {}, WebContentsView: class {} }));
-const { debuggerSession, googleRefusedSignIn, newTabLoad } = await import("../../src/main/embedded-browser.js");
+const { debuggerSession, googleRefusedSignIn, newTabLoad, signInStartUrl } = await import("../../src/main/embedded-browser.js");
 
 describe("a page opened into a new tab", () => {
   it("keeps a posted form's body and the page it came from", () => {
@@ -68,5 +68,14 @@ describe("Google refusing sign-in in the pane", () => {
     expect(googleRefusedSignIn("https://accounts.google.com/v3/signin/identifier")).toBe(false);
     expect(googleRefusedSignIn("https://example.com/signin/rejected")).toBe(false);
     expect(googleRefusedSignIn("not a url")).toBe(false);
+  });
+});
+
+describe("where sign-in in Chrome starts", () => {
+  it("is the page itself, or for Google's refusal page the page the sign-in was going to", () => {
+    expect(signInStartUrl("https://shop.example/login")).toBe("https://shop.example/login");
+    expect(signInStartUrl("https://accounts.google.com/v3/signin/rejected?continue=https%3A%2F%2Fmail.google.com%2Fmail%2F&idnf=x")).toBe("https://mail.google.com/mail/");
+    expect(signInStartUrl("https://accounts.google.com/v3/signin/rejected?continue=javascript%3Aalert(1)")).toBe("https://accounts.google.com/");
+    expect(signInStartUrl("https://accounts.google.com/v3/signin/rejected")).toBe("https://accounts.google.com/");
   });
 });

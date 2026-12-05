@@ -595,7 +595,7 @@ export const messages: Catalogue = {
     signInWaiting: "Entre na janela do {browser}. Quando terminar, toque em Concluído.",
     signInDone: "Concluído",
     signInCancel: "Cancelar",
-    signInRefused: "O Google não permite entrar aqui com uma chave de acesso ou chave de segurança. Toque em \"Tentar de outro jeito\" para usar sua senha, ou entre com o {browser}.",
+    signInRefused: "O Google não deixa você entrar neste navegador. Entre com o {browser}: depois a sessão volta para cá.",
     signInNotCarried: "Se a página ainda não estiver conectada, este site guarda o login de um jeito que não pode ser transferido.",
   },
 

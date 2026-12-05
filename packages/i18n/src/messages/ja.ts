@@ -595,7 +595,7 @@ export const messages: Catalogue = {
     signInWaiting: "{browser}のウインドウでサインインしてください。終わったら「完了」を押してください。",
     signInDone: "完了",
     signInCancel: "キャンセル",
-    signInRefused: "Googleはここでのパスキーやセキュリティキーによるサインインを許可していません。パスワードを使うには「別の方法を試す」を押すか、{browser}でサインインしてください。",
+    signInRefused: "Googleはこのブラウザでのサインインを許可していません。代わりに{browser}でサインインしてください。セッションはその後ここに戻ります。",
     signInNotCarried: "ページがまだサインインしていない場合、このサイトは引き継げない方法でサインインを保存しています。",
   },
 

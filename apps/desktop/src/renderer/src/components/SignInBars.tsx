@@ -107,12 +107,12 @@ export function SignInButton({ tab, browser }: { tab: EmbeddedTab | null; browse
   return (
     <button
       type="button"
-      aria-label={t("pane.signInWith", { browser })}
       title={hint}
       onClick={() => void window.vunemi.embeddedSignIn(tab.id)}
-      className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg"
+      className="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-line px-2 text-[12px] text-muted hover:bg-surface-2 hover:text-fg"
     >
-      <KeyRound size={14} />
+      <KeyRound size={13} />
+      <span className="whitespace-nowrap">{t("pane.signInWith", { browser })}</span>
     </button>
   );
 }

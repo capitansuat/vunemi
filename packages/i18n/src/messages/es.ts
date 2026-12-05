@@ -595,7 +595,7 @@ export const messages: Catalogue = {
     signInWaiting: "Inicia sesión en la ventana de {browser}. Cuando termines, pulsa Listo.",
     signInDone: "Listo",
     signInCancel: "Cancelar",
-    signInRefused: "Google no permite iniciar sesión aquí con una llave de acceso o una llave de seguridad. Pulsa «Probar otro método» para usar tu contraseña, o inicia sesión con {browser}.",
+    signInRefused: "Google no te deja iniciar sesión en este navegador. Inicia sesión con {browser}: luego la sesión vuelve aquí.",
     signInNotCarried: "Si la página sigue sin sesión iniciada, este sitio guarda su sesión de una forma que no se puede trasladar.",
   },
 

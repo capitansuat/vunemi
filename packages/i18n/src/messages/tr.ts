@@ -601,7 +601,7 @@ export const messages = {
     signInWaiting: "{browser} penceresinde giriş yap. Bitince Bitti'ye bas.",
     signInDone: "Bitti",
     signInCancel: "Vazgeç",
-    signInRefused: "Google burada passkey ya da güvenlik anahtarıyla girişe izin vermiyor. Şifren için \"Başka bir yol dene\"ye bas ya da {browser} ile giriş yap.",
+    signInRefused: "Google bu tarayıcıda girişe izin vermiyor. Bunun yerine {browser} ile giriş yap: oturum sonra buraya gelir.",
     signInNotCarried: "Sayfa hâlâ girişli değilse bu site girişini taşınamayan bir yolla saklıyor.",
   },
 

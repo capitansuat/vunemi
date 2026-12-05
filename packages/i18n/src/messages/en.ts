@@ -595,7 +595,7 @@ export const messages: Catalogue = {
     signInWaiting: "Sign in in the {browser} window. When you're done, press Done.",
     signInDone: "Done",
     signInCancel: "Cancel",
-    signInRefused: "Google doesn't allow signing in here with a passkey or a security key. Press \"Try another way\" for your password, or sign in with {browser}.",
+    signInRefused: "Google won't let you sign in in this browser. Sign in with {browser} instead: the session then comes back here.",
     signInNotCarried: "If the page still isn't signed in, this site keeps its sign-in in a way that can't be carried.",
   },
 

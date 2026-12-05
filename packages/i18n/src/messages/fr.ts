@@ -595,7 +595,7 @@ export const messages: Catalogue = {
     signInWaiting: "Connectez-vous dans la fenêtre de {browser}. Quand c'est fait, appuyez sur Terminé.",
     signInDone: "Terminé",
     signInCancel: "Annuler",
-    signInRefused: "Google n'autorise pas ici la connexion avec une clé d'accès ou une clé de sécurité. Appuyez sur « Essayer une autre méthode » pour votre mot de passe, ou connectez-vous avec {browser}.",
+    signInRefused: "Google ne vous laisse pas vous connecter dans ce navigateur. Connectez-vous plutôt avec {browser} : la session revient ensuite ici.",
     signInNotCarried: "Si la page n'est toujours pas connectée, ce site garde sa connexion d'une façon qui ne peut pas être transférée.",
   },
 

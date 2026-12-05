@@ -38,7 +38,7 @@ import { projectInstructions, ProjectStore } from "./projects.js";
 import { ActivityLog } from "./activity.js";
 import { AppLock, type AuthResult } from "./app-lock.js";
 import { ArtefactStore, openable } from "./artefacts.js";
-import { carryOverBrowserData, EmbeddedBackend, EmbeddedBrowser } from "./embedded-browser.js";
+import { carryOverBrowserData, EmbeddedBackend, EmbeddedBrowser, signInStartUrl } from "./embedded-browser.js";
 import { launchBrowser } from "./sign-in-browser/cdp-pipe.js";
 import { findSignInBrowser, whichSync } from "./sign-in-browser/find.js";
 import { SignInHandoff } from "./sign-in-browser/handoff.js";
@@ -228,7 +228,13 @@ const signIn = new SignInHandoff({
   launch: launchBrowser,
   profileDir: signInProfile,
   setCookie: (c) => embedded.setCookie(c),
-  reload: (id) => embedded.history(id, "reload"),
+  // Reloading Google's refusal page would only refuse again: go where the sign-in was going.
+  reload: (id) => {
+    const url = embedded.state.tabs.find((t) => t.id === id)?.url ?? "";
+    const next = signInStartUrl(url);
+    if (next !== url) embedded.navigate(id, next);
+    else embedded.history(id, "reload");
+  },
   log: (line) => console.log("[vunemi] sign-in:", line),
 });
 const embedded = new EmbeddedBrowser(trustedSites, existsSync(browserPagePreload) ? browserPagePreload : undefined, () => ({
@@ -2818,7 +2824,7 @@ handle(CH.embeddedDismissPasskey, (_e, id: string) => embedded.dismissPasskey(St
 handle(CH.embeddedSignIn, async (_e, id: string) => {
   const url = embedded.state.tabs.find((t) => t.id === String(id))?.url ?? "";
   if (!/^https?:\/\//i.test(url)) throw new Error("Only http(s) pages can be signed in to.");
-  await signIn.start(String(id), url);
+  await signIn.start(String(id), signInStartUrl(url));
 });
 handle(CH.embeddedSignInDone, async () => {
   await signIn.done();

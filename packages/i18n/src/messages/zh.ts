@@ -595,7 +595,7 @@ export const messages: Catalogue = {
     signInWaiting: "请在 {browser} 窗口中登录。完成后按“完成”。",
     signInDone: "完成",
     signInCancel: "取消",
-    signInRefused: "Google 不允许在这里用通行密钥或安全密钥登录。按“尝试其他方式”使用密码，或使用 {browser} 登录。",
+    signInRefused: "Google 不允许在此浏览器中登录。请改用 {browser} 登录：之后会话会回到这里。",
     signInNotCarried: "如果页面仍未登录，说明此网站保存登录的方式无法转移。",
   },
 

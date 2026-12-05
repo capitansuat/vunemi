@@ -595,7 +595,7 @@ export const messages: Catalogue = {
     signInWaiting: "Accedi nella finestra di {browser}. Quando hai finito, premi Fatto.",
     signInDone: "Fatto",
     signInCancel: "Annulla",
-    signInRefused: "Google non consente qui l'accesso con passkey o chiave di sicurezza. Premi \"Prova un altro metodo\" per la password, oppure accedi con {browser}.",
+    signInRefused: "Google non ti permette di accedere in questo browser. Accedi invece con {browser}: poi la sessione torna qui.",
     signInNotCarried: "Se la pagina non risulta ancora connessa, questo sito conserva l'accesso in un modo che non si può trasferire.",
   },
 

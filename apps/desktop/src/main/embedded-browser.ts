@@ -135,6 +135,16 @@ export function googleRefusedSignIn(url: string): boolean {
   }
 }
 
+/**
+ * Where Chrome opens to sign in: the page, or for Google's refusal page the page the
+ * sign-in was going to (its `continue`), since the refusal itself is no place to start.
+ */
+export function signInStartUrl(url: string): string {
+  if (!googleRefusedSignIn(url)) return url;
+  const next = new URL(url).searchParams.get("continue");
+  return next && /^https:\/\//i.test(next) ? next : "https://accounts.google.com/";
+}
+
 function webUrl(raw: string): string | null {
   const s = raw.trim();
   if (!s) return null;
@@ -514,6 +524,14 @@ export class EmbeddedBrowser {
       if (!app.isPackaged && /^https:\/\/accounts\.google\.com\//.test(url)) console.log("[vunemi] sign-in page:", new URL(url).pathname);
       if (!googleRefusedSignIn(url)) return;
       tab.signInRefused = true;
+      this.changed();
+    });
+    // Google moves to its refusal page inside the page (no new load), and away from it the same way.
+    wc.on("did-navigate-in-page", (_e, url, isMainFrame) => {
+      if (!isMainFrame) return;
+      const refused = googleRefusedSignIn(url);
+      if (refused === (tab.signInRefused === true)) return;
+      tab.signInRefused = refused;
       this.changed();
     });
     // Electron has no passkey window: the request would wait with nothing on screen.

@@ -595,7 +595,7 @@ export const messages: Catalogue = {
     signInWaiting: "Melde dich im {browser}-Fenster an. Wenn du fertig bist, drücke Fertig.",
     signInDone: "Fertig",
     signInCancel: "Abbrechen",
-    signInRefused: "Google erlaubt hier keine Anmeldung mit Passkey oder Sicherheitsschlüssel. Drücke „Andere Option wählen“ für dein Passwort oder melde dich mit {browser} an.",
+    signInRefused: "Google lässt dich in diesem Browser nicht anmelden. Melde dich stattdessen mit {browser} an: Die Sitzung kommt danach hierher.",
     signInNotCarried: "Ist die Seite immer noch nicht angemeldet, speichert diese Website ihre Anmeldung auf eine Weise, die sich nicht übertragen lässt.",
   },
 
