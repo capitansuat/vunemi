@@ -48,7 +48,14 @@ export class ModelStore {
   constructor(readonly dir: string) {}
 
   list(): InstalledModel[] {
-    return this.read().models.filter((m) => existsSync(this.pathOf(m)));
+    return this.read().models.filter((m) => this.filesOf(m).every((f) => existsSync(join(this.dir, f))));
+  }
+
+  /** The names on disk: the model's file, or every part of a split model. */
+  private filesOf(m: ModelSource): string[] {
+    const files = m.parts?.length ? m.parts.map((p) => p.file) : [m.file];
+    for (const f of files) if (!SAFE_FILE.test(f)) throw new Error(`Refusing model file name ${f}`);
+    return files;
   }
 
   get(id: string): InstalledModel | undefined {
@@ -62,6 +69,7 @@ export class ModelStore {
 
   add(m: PendingDownload): InstalledModel {
     this.pathOf(m);
+    this.filesOf(m);
     const entry: InstalledModel = { ...m, id: modelId(m.file) };
     const stored = this.read();
     this.write({
@@ -87,8 +95,10 @@ export class ModelStore {
     const stored = this.read();
     const m = stored.models.find((x) => x.id === id);
     if (!m) return;
-    rmSync(this.pathOf(m), { force: true });
-    rmSync(partPath(this.dir, m.file), { force: true });
+    for (const f of this.filesOf(m)) {
+      rmSync(join(this.dir, f), { force: true });
+      rmSync(partPath(this.dir, f), { force: true });
+    }
     rmSync(join(this.dir, projectorFile(m.file)), { force: true });
     rmSync(partPath(this.dir, projectorFile(m.file)), { force: true });
     this.write({ ...stored, models: stored.models.filter((x) => x.id !== id) });
@@ -99,22 +109,29 @@ export class ModelStore {
   }
 
   setPending(p: PendingDownload | null): void {
-    if (p) this.pathOf(p);
+    if (p) this.filesOf(p);
     this.write({ ...this.read(), pending: p });
   }
 
   /** Bytes of a download that already arrived. */
   partialBytes(p: ModelSource): number {
-    const part = partPath(this.dir, p.file);
-    return existsSync(part) ? statSync(part).size : 0;
+    if (!p.parts?.length) {
+      const part = partPath(this.dir, p.file);
+      return existsSync(part) ? statSync(part).size : 0;
+    }
+    return this.filesOf(p).reduce((n, f, i) => {
+      if (existsSync(join(this.dir, f))) return n + p.parts![i]!.size;
+      const part = partPath(this.dir, f);
+      return n + (existsSync(part) ? statSync(part).size : 0);
+    }, 0);
   }
 
   private read(): Stored {
     try {
       const raw = JSON.parse(readFileSync(join(this.dir, "models.json"), "utf8")) as Partial<Stored>;
       return {
-        models: Array.isArray(raw.models) ? raw.models.filter((m) => SAFE_FILE.test(String(m?.file))) : [],
-        pending: raw.pending && SAFE_FILE.test(String(raw.pending.file)) ? raw.pending : null,
+        models: Array.isArray(raw.models) ? raw.models.filter(safeRecord) : [],
+        pending: raw.pending && safeRecord(raw.pending) ? raw.pending : null,
       };
     } catch {
       return { models: [], pending: null };
@@ -127,4 +144,10 @@ export class ModelStore {
     writeFileSync(`${path}.tmp`, JSON.stringify(stored, null, 2));
     renameSync(`${path}.tmp`, path);
   }
+}
+
+/** A record whose file names, every part's included, stay inside the folder. */
+function safeRecord(m: ModelSource | undefined): boolean {
+  if (!m || !SAFE_FILE.test(String(m.file))) return false;
+  return m.parts === undefined || (Array.isArray(m.parts) && m.parts.every((p) => SAFE_FILE.test(String(p?.file))));
 }

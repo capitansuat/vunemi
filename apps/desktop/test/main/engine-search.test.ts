@@ -50,6 +50,32 @@ describe("choosing the file", () => {
     expect(pickFile([...ggml, file("m-Q4_K_S.gguf", 17)], 32 * GiB)).toMatchObject({ name: "m-Q4_K_S.gguf" });
   });
 
+  it("takes a model split into parts, from its folder, counting every part against the memory", () => {
+    const split = [
+      file("UD-Q4_K_XL/m-UD-Q4_K_XL-00001-of-00002.gguf", 12), file("UD-Q4_K_XL/m-UD-Q4_K_XL-00002-of-00002.gguf", 9),
+      file("UD-Q3_K_XL/m-UD-Q3_K_XL-00001-of-00002.gguf", 10), file("UD-Q3_K_XL/m-UD-Q3_K_XL-00002-of-00002.gguf", 8),
+      file("MTP/mtp-m-Q8_0.gguf", 2), file("mmproj-F16.gguf", 0.9),
+    ];
+    expect(pickFile(split, 20 * 1e9)).toEqual({
+      name: "m-UD-Q3_K_XL-00001-of-00002.gguf",
+      size: 18e9,
+      sha256: SHA,
+      remote: "UD-Q3_K_XL/m-UD-Q3_K_XL-00001-of-00002.gguf",
+      parts: [
+        { file: "m-UD-Q3_K_XL-00001-of-00002.gguf", remote: "UD-Q3_K_XL/m-UD-Q3_K_XL-00001-of-00002.gguf", size: 10e9, sha256: SHA },
+        { file: "m-UD-Q3_K_XL-00002-of-00002.gguf", remote: "UD-Q3_K_XL/m-UD-Q3_K_XL-00002-of-00002.gguf", size: 8e9, sha256: SHA },
+      ],
+    });
+    expect(pickFile(split, 22 * 1e9)).toMatchObject({ name: "m-UD-Q4_K_XL-00001-of-00002.gguf", size: 21e9 });
+    expect(pickFile(split, 15 * 1e9)).toBe("tooBig");
+  });
+
+  it("takes a single file kept in a folder, and leaves a split model with a part missing or a path that leaves the folder", () => {
+    expect(pickFile([file("Q4_K_M/m-Q4_K_M.gguf", 5)], 16 * GiB)).toEqual({ name: "m-Q4_K_M.gguf", size: 5e9, sha256: SHA, remote: "Q4_K_M/m-Q4_K_M.gguf" });
+    expect(pickFile([file("m-Q4_K_M-00001-of-00003.gguf", 1), file("m-Q4_K_M-00003-of-00003.gguf", 1)], 16 * GiB)).toBe("none");
+    expect(pickFile([file("../up/m-Q4_K_M.gguf", 1), file("a\\b/m-Q4_K_S.gguf", 1), file(".hidden/m-Q3_K_M.gguf", 1)], 16 * GiB)).toBe("none");
+  });
+
   it("says when nothing fits, and when there is nothing to take", () => {
     expect(pickFile(files, 1e9)).toBe("tooBig");
     expect(pickFile([file("mmproj-F16.gguf", 0.2), file("m-F16.gguf", 2)], 16 * GiB)).toBe("none");
@@ -87,6 +113,16 @@ describe("inspecting a repository", () => {
       source: { repo: "org/m-GGUF", commit: COMMIT, file: "m-Q4_K_M.gguf", size: 5e9, sha256: SHA },
     });
     expect(String((fetchFn as unknown as { mock: { calls: string[][] } }).mock.calls[0]![0])).toMatch(/^https:\/\/huggingface\.co\/api\/models\/org\/m-GGUF\?blobs=true&/);
+  });
+
+  it("names a split model without its part numbers", async () => {
+    const siblings = [
+      { rfilename: "Q4_K_M/m-Q4_K_M-00001-of-00002.gguf", size: 3e9, lfs: { sha256: SHA } },
+      { rfilename: "Q4_K_M/m-Q4_K_M-00002-of-00002.gguf", size: 2e9, lfs: { sha256: SHA } },
+    ];
+    const result = await inspectRepo("org/m-GGUF", 16 * GiB, { fetchFn: fetchWith(repo({ siblings })) });
+    expect(result).toMatchObject({ ok: true, name: "m-Q4_K_M", source: { file: "m-Q4_K_M-00001-of-00002.gguf", size: 5e9 } });
+    expect(result.ok && result.source.parts).toHaveLength(2);
   });
 
   it("brings the vision part along when the repository has one", async () => {

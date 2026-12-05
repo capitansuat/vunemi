@@ -15,16 +15,19 @@ let dir: string;
 let server: Server;
 let base: string;
 let ranges: (string | undefined)[];
+let urls: string[];
 let honourRange: boolean;
 let slow: boolean;
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "vunemi-dl-"));
   ranges = [];
+  urls = [];
   honourRange = true;
   slow = false;
   server = createServer((req, res) => {
     ranges.push(req.headers.range);
+    urls.push(req.url ?? "");
     const from = honourRange && req.headers.range ? Number(/bytes=(\d+)-/.exec(req.headers.range)![1]) : 0;
     res.writeHead(from > 0 ? 206 : 200, { "content-length": String(BYTES.length - from) });
     if (!slow) return res.end(BYTES.subarray(from));
@@ -119,5 +122,42 @@ describe("downloading a model", () => {
     expect((err as DownloadError).code).toBe("host");
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect(String((fetchFn.mock.calls[0] as unknown[])[0])).toBe(`https://huggingface.co/org/m/resolve/${"c".repeat(40)}/m-Q4_K_M.gguf`);
+  });
+});
+
+describe("downloading a model split into parts", () => {
+  const C = "c".repeat(40);
+  const part = (n: number) => ({ file: `m-Q4_K_M-0000${n}-of-00002.gguf`, remote: `Q4_K_M/m-Q4_K_M-0000${n}-of-00002.gguf`, size: BYTES.length, sha256: SHA });
+  const split = {
+    repo: "org/m", commit: C, file: part(1).file, remote: part(1).remote, size: 2 * BYTES.length, sha256: SHA, parts: [part(1), part(2)],
+  };
+
+  it("fetches every part from its folder and keeps them side by side under their own names", async () => {
+    const progress: DownloadProgress[] = [];
+    const path = await download(split, dir, opts({ onProgress: (p: DownloadProgress) => progress.push(p) }));
+    expect(path).toBe(join(dir, part(1).file));
+    expect(readFileSync(join(dir, part(2).file)).equals(BYTES)).toBe(true);
+    expect(urls).toEqual([1, 2].map((n) => `/org/m/resolve/${C}/Q4_K_M/m-Q4_K_M-0000${n}-of-00002.gguf`));
+    expect(progress.at(-1)).toMatchObject({ received: 2 * BYTES.length, total: 2 * BYTES.length });
+  });
+
+  it("carries on with the part that was cut short, skipping the ones already there", async () => {
+    writeFileSync(join(dir, part(1).file), BYTES);
+    writeFileSync(join(dir, `${part(2).file}.part`), BYTES.subarray(0, 40_000));
+    await download(split, dir, opts());
+    expect(ranges).toEqual(["bytes=40000-"]);
+    expect(readFileSync(join(dir, part(2).file)).equals(BYTES)).toBe(true);
+  });
+
+  it("asks for room for every part before fetching any", async () => {
+    const err = await download(split, dir, opts({ freeBytes: async () => 2 * 1024 ** 3 + 1.5 * BYTES.length })).catch((e: unknown) => e);
+    expect((err as DownloadError).code).toBe("space");
+    expect(urls).toEqual([]);
+  });
+
+  it("refuses a part whose path leaves the repository folder", async () => {
+    const bad = { ...split, parts: [part(1), { ...part(2), remote: "../x/m-Q4_K_M-00002-of-00002.gguf" }] };
+    await expect(download(bad, dir, opts())).rejects.toMatchObject({ code: "host" });
+    expect(urls).toEqual([]);
   });
 });

@@ -64,6 +64,22 @@ describe("the installed models", () => {
     expect(new ModelStore(dir).pending()).toBeNull();
   });
 
+  it("lists a split model only while every part is there, counts and deletes them all", () => {
+    const parts = [1, 2].map((n) => ({ file: `S-Q4_K_M-0000${n}-of-00002.gguf`, size: 4, sha256: "a".repeat(64) }));
+    const split = { ...src, file: parts[0]!.file, size: 8, parts };
+    const store = new ModelStore(dir);
+    writeFileSync(join(dir, parts[0]!.file), "gguf");
+    writeFileSync(join(dir, `${parts[1]!.file}.part`), "gg");
+    expect(store.partialBytes(split)).toBe(6);
+    store.add(split);
+    expect(store.list()).toEqual([]);
+    rmSync(join(dir, `${parts[1]!.file}.part`));
+    writeFileSync(join(dir, parts[1]!.file), "gguf");
+    expect(store.list().map((m) => m.id)).toEqual(["s-q4_k_m"]);
+    store.remove("s-q4_k_m");
+    for (const p of parts) expect(existsSync(join(dir, p.file))).toBe(false);
+  });
+
   it("survives a damaged record", () => {
     writeFileSync(join(dir, "models.json"), "{not json");
     expect(new ModelStore(dir).list()).toEqual([]);
