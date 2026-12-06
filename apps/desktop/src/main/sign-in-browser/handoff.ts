@@ -14,7 +14,7 @@ export interface BrowserProcess {
 export interface HandoffDeps {
   find: () => SignInBrowser | null;
   /** Starts the browser as the user would: no debugging, no automation flags. */
-  spawnPlain: (path: string, args: string[]) => BrowserProcess;
+  spawnPlain: (path: string, args: string[]) => BrowserProcess | Promise<BrowserProcess>;
   /** Asks the browser to quit as from its own menu (so it saves its cookies) and waits for it. */
   quit: (child: BrowserProcess) => Promise<void>;
   /** Reopens the closed profile out of sight and reads its cookies. */
@@ -70,7 +70,7 @@ export class SignInHandoff {
     const profile = `--user-data-dir=${this.deps.profileDir}`;
     if (this.open) {
       // The running browser takes the page as a new tab and comes forward; this process just hands it over.
-      if (!this.open.finishing) this.deps.spawnPlain(this.open.browser.path, [profile, url]);
+      if (!this.open.finishing) await Promise.resolve(this.deps.spawnPlain(this.open.browser.path, [profile, url])).catch(() => {});
       return;
     }
     if (!this.found) this.found = this.deps.find();
@@ -79,7 +79,15 @@ export class SignInHandoff {
       return;
     }
     const browser = this.found;
-    const child = this.deps.spawnPlain(browser.path, [profile, "--no-first-run", "--no-default-browser-check", url]);
+    let child: BrowserProcess;
+    try {
+      child = await this.deps.spawnPlain(browser.path, [profile, "--no-first-run", "--no-default-browser-check", url]);
+    } catch (err) {
+      this.deps.log(`couldn't start ${browser.name}: ${err instanceof Error ? err.message : String(err)}`);
+      return;
+    }
+    // Pressed twice while the browser was starting: the first press won.
+    if (this.open) return;
     const open: Open = { tabId, browser, child, finishing: false };
     this.open = open;
     child.once("exit", () => {

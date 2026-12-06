@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { quitBrowser, readProfileCookies } from "../../../src/main/sign-in-browser/profile.js";
+import { openOnMac, quitBrowser, readProfileCookies } from "../../../src/main/sign-in-browser/profile.js";
 
 const fixture = fileURLToPath(new URL("../fixtures/fake-cdp-browser.mjs", import.meta.url));
 
@@ -39,5 +39,34 @@ describe.skipIf(process.platform === "win32")("the sign-in profile, after the br
     const child = spawn(process.execPath, ["-e", "0"]);
     await new Promise((r) => child.once("exit", r));
     await expect(quitBrowser(child, "darwin")).resolves.toBeUndefined();
+  });
+});
+
+describe("starting the browser on a Mac", () => {
+  const binary = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+  const ps = (alive: boolean) => [
+    `  101 ${binary} --user-data-dir=/Users/someone/own-profile`,
+    ...(alive ? [`  202 ${binary} --user-data-dir=/p --no-first-run https://shop.example/`] : []),
+    `  203 /Applications/Google Chrome.app/Contents/Frameworks/Helper --type=renderer --user-data-dir=/p`,
+  ];
+
+  it("goes through macOS (open), so the browser answers for itself, and finds its process", async () => {
+    const runs: string[][] = [];
+    const browser = await openOnMac(binary, ["--user-data-dir=/p", "--no-first-run", "https://shop.example/"], {
+      run: (cmd, args) => void runs.push([cmd, ...args]),
+      list: () => ps(true),
+      pollMs: 5,
+    });
+    expect(runs).toEqual([["open", "-na", "/Applications/Google Chrome.app", "--args", "--user-data-dir=/p", "--no-first-run", "https://shop.example/"]]);
+    expect(browser.pid).toBe(202);
+  });
+
+  it("says it exited once its process is gone", async () => {
+    let alive = true;
+    const browser = await openOnMac(binary, ["--user-data-dir=/p"], { run: () => {}, list: () => ps(alive), pollMs: 5 });
+    const exited = new Promise<void>((resolve) => browser.once("exit", () => resolve()));
+    alive = false;
+    await exited;
+    expect(browser.exitCode).toBe(0);
   });
 });

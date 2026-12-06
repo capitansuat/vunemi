@@ -1,4 +1,5 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { launchBrowser } from "./cdp-pipe.js";
 import type { ChromeCookie } from "./cookies.js";
 import type { BrowserProcess } from "./handoff.js";
@@ -8,11 +9,88 @@ const QUIT_MS = 15_000;
 /** How long reading the closed profile may take. */
 const READ_MS = 20_000;
 
-/** Starts the browser as the user would: no debugging, no automation flags. */
-export function spawnPlain(path: string, args: string[]): ChildProcess {
+/**
+ * Starts the browser as the user would: no debugging, no automation flags. On a Mac through
+ * macOS (open), not as Vunemi's child: a child counts Vunemi as the app answering for it, and
+ * Chrome then loses what Vunemi isn't allowed (Bluetooth, the Touch ID and iCloud passkey choices).
+ */
+export async function spawnPlain(path: string, args: string[]): Promise<BrowserProcess> {
+  if (process.platform === "darwin" && path.includes(".app/Contents/MacOS/")) return openOnMac(path, args);
   const child = spawn(path, args, { stdio: "ignore", detached: false });
   child.on("error", () => {});
   return child;
+}
+
+export interface MacLaunchDeps {
+  run: (cmd: string, args: string[]) => void;
+  /** `ps` lines: pid, then the command line. */
+  list: () => string[];
+  pollMs: number;
+}
+
+const macDeps: MacLaunchDeps = {
+  run: (cmd, args) => spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref(),
+  list: () => execFileSync("ps", ["-Ax", "-o", "pid=,command="], { encoding: "utf8" }).split("\n"),
+  pollMs: 1000,
+};
+
+/** A browser started through macOS: not Vunemi's child, so it is found and watched by its process id. */
+class MacBrowser extends EventEmitter implements BrowserProcess {
+  exitCode: number | null = null;
+  signalCode: NodeJS.Signals | null = null;
+  private timer: NodeJS.Timeout | undefined;
+
+  constructor(
+    readonly pid: number,
+    private readonly isAlive: () => boolean,
+    pollMs: number,
+  ) {
+    super();
+    // Watched only once someone waits for it to exit (a page handed to a running browser isn't).
+    this.on("newListener", (event) => {
+      if (event !== "exit" || this.timer || this.exitCode !== null) return;
+      this.timer = setInterval(() => {
+        if (this.isAlive()) return;
+        clearInterval(this.timer);
+        this.exitCode = 0;
+        this.emit("exit", 0, null);
+      }, pollMs);
+      this.timer.unref?.();
+    });
+  }
+
+  kill(signal: NodeJS.Signals = "SIGTERM"): boolean {
+    try {
+      process.kill(this.pid, signal);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/** Opens the app bundle that `binary` belongs to through macOS and finds the browser it started. */
+export async function openOnMac(binary: string, args: string[], deps: MacLaunchDeps = macDeps): Promise<MacBrowser> {
+  const bundle = binary.slice(0, binary.indexOf(".app/") + 4);
+  const profile = args.find((a) => a.startsWith("--user-data-dir="));
+  deps.run("open", ["-na", bundle, "--args", ...args]);
+  const find = (): number | null => {
+    for (const line of deps.list()) {
+      const m = /^\s*(\d+)\s+(.*)$/.exec(line);
+      if (!m) continue;
+      const command = m[2]!;
+      if (!command.startsWith(binary + " ") || command.includes("--type=")) continue;
+      if (profile && !command.split(" ").includes(profile)) continue;
+      return Number(m[1]);
+    }
+    return null;
+  };
+  for (let waited = 0; waited < 15_000; waited += deps.pollMs) {
+    const pid = find();
+    if (pid) return new MacBrowser(pid, () => find() === pid, deps.pollMs);
+    await new Promise((r) => setTimeout(r, deps.pollMs));
+  }
+  throw new Error("the browser didn't start");
 }
 
 function exited(child: Pick<ChildProcess, "exitCode" | "signalCode" | "once">, ms: number): Promise<boolean> {
