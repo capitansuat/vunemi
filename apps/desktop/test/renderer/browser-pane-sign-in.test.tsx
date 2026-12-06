@@ -93,3 +93,12 @@ it("after signing in, says what to think if the page still isn't signed in", () 
   buttons(bar)[0].props.onClick();
   expect(dismiss).toHaveBeenCalled();
 });
+
+it("keeps a configured native passkey request inside Vunemi", () => {
+  const bar = PasskeyBar({ id: "t1", browser: "Chrome", native: true });
+  expect(text(bar)).toContain(html(t("pane.passkeyNative")));
+  expect(text(bar)).not.toContain(t("pane.openOutside"));
+  expect(text(bar)).not.toContain("Sign in with Chrome");
+  expect(buttons(bar)).toHaveLength(1);
+  expect(text(bar)).toContain("iCloud");
+});

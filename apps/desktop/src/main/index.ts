@@ -1,3 +1,4 @@
+import { configureBrowserWebAuthn, signedBrowserEntitlements } from "./browser-webauthn.js";
 import { coordinatorStatus } from "./coordinator-status.js";
 import { searchLocationInstructions } from "./search-location.js";
 import { NativeExecutionHost } from "./native-execution-host.js";
@@ -15,7 +16,7 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, realpathSync, r
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { homedir, totalmem } from "node:os";
 import { fileURLToPath } from "node:url";
 import { appMenuTemplate } from "./app-menu.js";
@@ -2905,6 +2906,13 @@ async function encryptOldCookies(): Promise<void> {
 
 void app.whenReady().then(async () => {
   if (await offerMoveToApplications()) return;
+  const nativePasskeys = configureBrowserWebAuthn({
+    platform: platform.id,
+    hardware: () => systemPreferences.canPromptTouchID(),
+    entitlements: () => app.isPackaged ? signedBrowserEntitlements(resolve(dirname(process.execPath), "../..")) : null,
+    configure: typeof app.configureWebAuthn === "function" ? (options) => app.configureWebAuthn(options) : undefined,
+  });
+  embedded.setNativePasskeys(nativePasskeys);
   await encryptOldCookies().catch((err: unknown) => console.error("[vunemi] cookies not encrypted again:", err instanceof Error ? err.message : String(err)));
   void vaultHost.start();
   // Startup never requests Keychain UI, including legacy safeStorage migration.

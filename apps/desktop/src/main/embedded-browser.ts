@@ -1,3 +1,5 @@
+import { t } from "@vunemi/i18n";
+import { chooseWebAuthnAccount } from "./browser-webauthn.js";
 /**
  * The browser inside the Vunemi window. Each tab is a WebContentsView shown in
  * the right-hand pane; the agent drives it over Electron's built-in CDP
@@ -15,7 +17,7 @@
  * whatever does arrive is recorded where the user can undo it.
  */
 
-import { app, session, WebContentsView, type BrowserWindow, type CookiesSetDetails, type LoadURLOptions, type PostBody, type Session, type WebContents, type WebContentsViewConstructorOptions, type WebPreferences } from "electron";
+import { app, dialog, session, webContents, WebContentsView, type BrowserWindow, type CookiesSetDetails, type LoadURLOptions, type PostBody, type Session, type WebContents, type WebContentsViewConstructorOptions, type WebPreferences } from "electron";
 import { randomUUID } from "node:crypto";
 import { existsSync, renameSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -65,7 +67,7 @@ interface Tab {
    * Google's once, as its question can come back; Trivago's whenever asked.
    */
   consent?: "decline" | "declined";
-  /** The page asked for a passkey, which Electron can't give; until it navigates again or the user closes the note. */
+  /** The page asked for a passkey; until it navigates again or the user closes the note. */
   passkey?: boolean;
   /** Google refused to sign in here (an embedded browser); until it navigates again. */
   signInRefused?: boolean;
@@ -134,6 +136,16 @@ export function googleRefusedSignIn(url: string): boolean {
   try {
     const u = new URL(url);
     return u.hostname === "accounts.google.com" && /\/signin\/(v2\/)?rejected/.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/** Google explicitly waiting for a passkey, including conditional requests not reported by preload. */
+export function googlePasskeyChallenge(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.hostname === "accounts.google.com" && u.pathname === "/v3/signin/challenge/pk";
   } catch {
     return false;
   }
@@ -212,6 +224,11 @@ export class EmbeddedBrowser {
   private readonly downloadListeners = new Set<(d: Downloaded) => void>();
   private downloads = 0;
   private ses: Session | null = null;
+  private nativePasskeys = false;
+  private choosingPasskey = false;
+
+  setNativePasskeys(enabled: boolean): void { this.nativePasskeys = enabled; this.changed(); }
+
 
   /** `trusted` is the user's list of private-network sites pages may open. */
   constructor(
@@ -266,6 +283,7 @@ export class EmbeddedBrowser {
           signInEnded: t.signInEnded === true,
         };
       }),
+      nativePasskeys: this.nativePasskeys,
       activeId: this.active,
       signIn: this.signIn(),
     };
@@ -570,9 +588,11 @@ export class EmbeddedBrowser {
   private markSignIn(tab: Tab, url: string): void {
     const refused = googleRefusedSignIn(url);
     const ended = googleSignInEnded(url, this.carried());
-    if (refused === (tab.signInRefused === true) && ended === (tab.signInEnded === true)) return;
+    const passkey = googleSignInPage(url) ? googlePasskeyChallenge(url) : tab.passkey === true;
+    if (refused === (tab.signInRefused === true) && ended === (tab.signInEnded === true) && passkey === (tab.passkey === true)) return;
     tab.signInRefused = refused;
     tab.signInEnded = ended;
+    tab.passkey = passkey;
     this.changed();
   }
 
@@ -603,7 +623,7 @@ export class EmbeddedBrowser {
       if (!isMainFrame) return;
       this.markSignIn(tab, url);
     });
-    // Electron has no passkey window: the request would wait with nothing on screen.
+    // The note explains the native prompt when configured, and the fallback otherwise.
     wc.ipc.on("vunemi:passkey", () => {
       if (tab.passkey) return;
       tab.passkey = true;
@@ -698,6 +718,45 @@ export class EmbeddedBrowser {
     if (this.ses === ses) return;
     this.ses = ses;
     secureWebSession(ses, { trusted: this.trusted, refused: (details, reason) => this.refused(details.webContentsId, details.url, reason) });
+    ses.on("select-webauthn-account", (_event, details, callback) => {
+      const frame = details.frame;
+      const wc = frame ? webContents.fromFrame(frame) : undefined;
+      const win = this.win;
+      const tab = wc && this.tabs.find((t) => t.view.webContents === wc);
+      const current = () => !!(win && !win.isDestroyed() && win.isVisible() && !this.covered && this.bounds && tab &&
+        this.active === tab.id && wc && !wc.isDestroyed() && frame && !frame.detached &&
+        wc.mainFrame === frame && wc.getURL() === url && frame.url === url && this.tabs.includes(tab));
+      const url = frame?.url ?? "";
+      if (this.choosingPasskey || !win?.isFocused() || !current()) { callback(); return; }
+      this.choosingPasskey = true;
+      const abort = new AbortController();
+      const invalidate = () => abort.abort();
+      const navigated = (details: { isMainFrame: boolean; isSameDocument: boolean }) => { if (details.isMainFrame && !details.isSameDocument) invalidate(); };
+      wc!.on("did-start-navigation", navigated);
+      wc!.on("destroyed", invalidate);
+      wc!.on("render-process-gone", invalidate);
+      const timer = setTimeout(invalidate, 90_000);
+      const poll = setInterval(() => { if (!current()) abort.abort(); }, 200);
+      const label = (v: string) => v.replace(/[\p{Cc}\p{Cf}]/gu, "").slice(0, 150);
+      void chooseWebAuthnAccount({
+        url, relyingPartyId: details.relyingPartyId, accounts: details.accounts, current, signal: abort.signal,
+        choose: async (accounts, rp, signal) => {
+          const { response } = await dialog.showMessageBox(win!, {
+            type: "question", title: t("pane.passkeyChoose"), message: t("pane.passkeyChoose"),
+            detail: t("pane.passkeyChooseFor", { site: rp }),
+            buttons: [t("common.cancel"), ...accounts.map((a, i) => label(a.displayName || a.name || `${i + 1}`))],
+            defaultId: 0, cancelId: 0, noLink: true, signal,
+          });
+          return response - 1;
+        },
+      }).then((id) => callback(id), () => callback()).finally(() => {
+        clearTimeout(timer); clearInterval(poll);
+        wc!.removeListener("did-start-navigation", navigated);
+        wc!.removeListener("destroyed", invalidate);
+        wc!.removeListener("render-process-gone", invalidate);
+        this.choosingPasskey = false;
+      });
+    });
     ses.on("will-download", (e, item) => {
       if (this.downloads >= MAX_DOWNLOADS) return e.preventDefault();
       const total = item.getTotalBytes();

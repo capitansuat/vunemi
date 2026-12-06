@@ -498,6 +498,8 @@ export interface EmbeddedTab {
 }
 
 export interface EmbeddedState {
+  /** The signed runtime was configured for device-bound passkeys, not a claim of iCloud support. */
+  nativePasskeys?: boolean;
   tabs: EmbeddedTab[];
   activeId: string | null;
   /**

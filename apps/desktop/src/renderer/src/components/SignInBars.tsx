@@ -31,16 +31,15 @@ function OpenOutside({ id }: { id: string }) {
 }
 
 /**
- * The page asked for a passkey. Electron has no passkey window, so the request would
- * wait with nothing on screen; a real browser has one.
+ * The page asked for a passkey: native instructions only when the signed runtime was configured.
  */
-export function PasskeyBar({ id, browser }: { id: string; browser: string | null }): ReactElement {
+export function PasskeyBar({ id, browser, native = false }: { id: string; browser: string | null; native?: boolean }): ReactElement {
   return (
     <div className={bar} role="status">
       <KeyRound size={14} className="mt-px shrink-0 text-muted" />
-      <span className="min-w-0 flex-1">{t("pane.passkey")}</span>
-      {browser && <SignInWith id={id} browser={browser} />}
-      <OpenOutside id={id} />
+      <span className="min-w-0 flex-1">{t(native ? "pane.passkeyNative" : "pane.passkey")}</span>
+      {!native && browser && <SignInWith id={id} browser={browser} />}
+      {!native && <OpenOutside id={id} />}
       <button type="button" aria-label={t("common.close")} title={t("common.close")} onClick={() => void window.vunemi.embeddedDismissPasskey(id)} className={closeBtn}>
         <X size={13} />
       </button>

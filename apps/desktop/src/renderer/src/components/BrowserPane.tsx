@@ -95,7 +95,7 @@ export function BrowserPane() {
         <SignInWaitingBar browser={browser} onCancel={() => (cancelled.current = true)} />
       ) : (
         <>
-          {active?.passkey && <PasskeyBar id={active.id} browser={waiting ? null : browser} />}
+          {active?.passkey && <PasskeyBar id={active.id} browser={waiting ? null : browser} native={embedded?.nativePasskeys === true} />}
           {active?.signInRefused && <SignInRefusedBar id={active.id} browser={waiting ? null : browser} />}
           {active?.signInEnded && !waiting && browser && <SignInEndedBar id={active.id} browser={browser} />}
           {active && after?.tabId === active.id && <SignInAfterBar onDismiss={() => setAfter(null)} />}

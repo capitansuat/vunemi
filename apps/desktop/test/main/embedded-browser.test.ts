@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ app: {}, session: {}, WebContentsView: class {} }));
-const { debuggerSession, googleRefusedSignIn, googleSignInEnded, newTabLoad, signInStartUrl } = await import("../../src/main/embedded-browser.js");
+const { EmbeddedBrowser, debuggerSession, googlePasskeyChallenge, googleRefusedSignIn, googleSignInEnded, newTabLoad, signInStartUrl } = await import("../../src/main/embedded-browser.js");
 
 describe("a page opened into a new tab", () => {
   it("keeps a posted form's body and the page it came from", () => {
@@ -117,5 +117,22 @@ describe("a Google sign-in carried from Chrome that has ended", () => {
   it("is not another site's \"Sign in with Google\", which shows the account chooser while signed in too", () => {
     expect(googleSignInEnded("https://accounts.google.com/v3/signin/accountchooser?continue=https%3A%2F%2Faccounts.google.com%2Fsignin%2Foauth%2Flegacy%2Fconsent%3Fx%3D1&flowName=GeneralOAuthFlow", carried)).toBe(false);
     expect(googleSignInEnded("https://accounts.google.com/signin/oauth/v3/consent?authuser=0&part=invented", carried)).toBe(false);
+  });
+});
+
+
+describe("Google waiting on a passkey", () => {
+  it("recognizes the explicit passkey challenge, even without a preload report", () => {
+    expect(googlePasskeyChallenge("https://accounts.google.com/v3/signin/challenge/pk?flowName=GlifWebSignIn")).toBe(true);
+    for (const url of ["http://accounts.google.com/v3/signin/challenge/pk", "https://accounts.google.com.attacker.example/v3/signin/challenge/pk", "https://accounts.google.com/v3/signin/challenge/pwd", "https://accounts.google.com/v3/signin/challenge/pk-extra", "not a url"]) expect(googlePasskeyChallenge(url)).toBe(false);
+  });
+  it("shows the passkey note and clears it when the user chooses password instead", () => {
+    const b = new EmbeddedBrowser() as any;
+    const tab = { passkey: false, signInRefused: false, signInEnded: false };
+    b.markSignIn(tab, "https://accounts.google.com/v3/signin/challenge/pk");
+    expect(tab.passkey).toBe(true);
+    expect(tab.signInRefused).toBe(false);
+    b.markSignIn(tab, "https://accounts.google.com/v3/signin/challenge/pwd");
+    expect(tab.passkey).toBe(false);
   });
 });

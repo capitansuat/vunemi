@@ -1,7 +1,7 @@
 /**
  * Runs in a browser tab's page, before its code: tells Vunemi when the page
- * asks for a passkey. Electron has no passkey window, so such a request waits
- * with nothing on screen; the pane then says so. The page still gets its
+ * asks for a passkey. The pane explains native authentication or an available
+ * fallback according to this build’s capabilities. The page still gets its
  * answer. A quiet autofill offer (mediation "conditional") is left out: many
  * sign-in pages make one as they load. Self-contained: it is sent to the page
  * as source, so it uses nothing from outside.

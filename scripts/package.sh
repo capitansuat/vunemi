@@ -77,6 +77,20 @@ else
   timestamp=(--timestamp=none)
 fi
 
+# Native browser Touch ID is opt-in: a real Apple profile must authorize this app and Keychain group.
+# The profile is decoded and checked before any build work; self-signed releases keep ordinary browsing.
+webauthn_profile="${VUNEMI_WEBAUTHN_PROFILE:-}"
+if [ -n "$webauthn_profile" ]; then
+  if ! security find-identity -p codesigning | grep -F "$identity" | grep -Eq '"(Developer ID Application:|Apple Development:)'; then
+    echo "! Native browser passkeys need an Apple signing identity and provisioning profile." >&2
+    exit 1
+  fi
+  webauthn_tmp="$(mktemp -d -t vunemi-webauthn)"
+  trap 'rm -rf "$webauthn_tmp"' EXIT
+  node "$here/scripts/browser-webauthn-signing.mjs" "$entitlements" "$webauthn_profile" "$webauthn_tmp/entitlements.plist" "$identity"
+  entitlements="$webauthn_tmp/entitlements.plist"
+fi
+
 # The desktop helper is cached per source version. It no longer reads the
 # vault key; the independent VunemiVaultHelper has its own narrow source cache.
 # Xcode or the SDK changing alone need not invalidate either binary — yet the same source then compiles to a different binary
@@ -219,6 +233,9 @@ codesign --force --options runtime "${timestamp[@]}" --entitlements "$recorder_e
 # No entitlements: it reads Vunemi's own files and answers on stdout.
 codesign --force --options runtime "${timestamp[@]}" \
   --identifier com.vunemi.meetings --sign "$identity" "$app/Contents/Resources/VunemiMeetings"
+if [ -n "$webauthn_profile" ]; then
+  cp "$webauthn_profile" "$app/Contents/embedded.provisionprofile"
+fi
 codesign --force --deep --options runtime "${timestamp[@]}" --entitlements "$entitlements" --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"
 # Packaging must never silently replace the cached Keychain caller signature.
