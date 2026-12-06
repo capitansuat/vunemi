@@ -96,8 +96,38 @@ const SUBMIT_KEYS = new Set(["Enter", "Space"]);
  * `trusted` is the user's list of trusted sites (Settings › Security); the
  * browser's own list when it is not given. Only the user adds to it.
  */
-export function createBrowserTools(browser: BrowserController, opts: { shotDir?: string; trusted?: () => TrustedSites } = {}): ToolDef[] {
+export function createBrowserTools(
+  browser: BrowserController,
+  opts: {
+    shotDir?: string;
+    trusted?: () => TrustedSites;
+    /** Sites (cookie domains) the user signed in to through Chrome, their session carried into this browser. */
+    signedIn?: () => ReadonlySet<string>;
+  } = {},
+): ToolDef[] {
   const trusted = opts.trusted ?? (() => browser.trusted?.() ?? new Set<string>());
+  // A session carried from Chrome (Gmail, say) is the user's account: a misleading page must not be able
+  // to steer the agent into it. Opening one always asks; a page of one reached any other way shows nothing.
+  const signedIn = opts.signedIn ?? (() => new Set<string>());
+  const signedInSite = (host: string | null | undefined): string | null => {
+    const h = host?.toLowerCase();
+    if (!h) return null;
+    for (const d of signedIn()) if (h === d || h.endsWith(`.${d}`)) return d;
+    return null;
+  };
+  const urlHost = (url: unknown): string | null => {
+    try {
+      return new URL(String(url)).hostname;
+    } catch {
+      return null;
+    }
+  };
+  /** Per task: the signed-in sites the user said yes to opening. */
+  const opened = new Map<string, Set<string>>();
+  const unapproved = (runId: string | undefined): string | null => {
+    const site = signedInSite(browser.host?.() ?? null);
+    return site && !opened.get(runId ?? "")?.has(site) ? site : null;
+  };
   const previewRef = (ref: unknown) => {
     const line = typeof ref === "number" ? browser.lineFor(ref) : undefined;
     return line ?? `element [${String(ref)}]`;
@@ -164,11 +194,20 @@ export function createBrowserTools(browser: BrowserController, opts: { shotDir?:
         required: ["url"],
       },
       actionClass: "read",
+      classify: (a) => (signedInSite(urlHost(a.url)) ? "outbound" : "read"),
+      // A card even when outbound actions run by themselves: this is the user's own account.
+      alwaysAskWhen: (a) => signedInSite(urlHost(a.url)) !== null,
       untrustedOutput: true,
       async run(a, ctx) {
         const url = String(a.url);
         const blocked = checkNavigation(url, browser.trusted());
         if (blocked) throw new PageActionError(blocked);
+        // Run only after the user's yes (alwaysAskWhen): the site is theirs to read in this task.
+        const site = signedInSite(urlHost(url));
+        if (site) {
+          const key = ctx.runId ?? "";
+          opened.set(key, new Set([...(opened.get(key) ?? []), site]));
+        }
         return guarded(browser, ctx, () => ctx.recordOutcomeEvidence
           ? browser.gotoWithOutcome(url,a.new_tab===true,e=>{ctx.assertToolActive?.();ctx.recordOutcomeEvidence!(e);})
           : browser.goto(url, a.new_tab === true));
@@ -408,7 +447,9 @@ export function createBrowserTools(browser: BrowserController, opts: { shotDir?:
         const whose = "These are the tabs of Vunemi's own browser, not the user's Safari or Chrome; browser_tabs lists those.";
         const tabs = await browser.tabs();
         if (tabs.length === 0) return `No tabs are open. ${whose}`;
-        return `${whose}\n${tabs.map((t) => `${t.current ? "*" : " "} tab ${t.id}: ${t.title || "(untitled)"} — ${t.url}`).join("\n")}`;
+        // A signed-in page's title can carry the account or the mail; it stays hidden until the user says yes.
+        const title = (t: { title: string; url: string }) => (signedInSite(urlHost(t.url)) ? "(a site the user is signed in to)" : t.title || "(untitled)");
+        return `${whose}\n${tabs.map((t) => `${t.current ? "*" : " "} tab ${t.id}: ${title(t)} — ${t.url}`).join("\n")}`;
       },
     },
     {
@@ -465,7 +506,34 @@ export function createBrowserTools(browser: BrowserController, opts: { shotDir?:
     async check(args,ctx){if(!ctx?.runId)throw new PageActionError("A trusted check run owner is required.");ctx.assertToolActive();await browser.checkBound(args as unknown as BoundAction,ctx.runId);return null;},
     async run(args,ctx){if(!ctx.runId||!ctx.assertToolActive)throw new PageActionError("A trusted active run owner is required.");ctx.assertToolActive();return JSON.stringify(await browser.actBound(args as unknown as BoundAction,{runId:ctx.runId,signal:ctx.signal,assertToolActive:ctx.assertToolActive}));},
   });
+  // Every tool but those that leave a page reads nothing of a signed-in site's page the user didn't
+  // say yes to; and what any tool shows is withheld when it ends on one (a link, a redirect).
+  for (const tool of tools) {
+    const run = tool.run.bind(tool);
+    tool.run = async (a, ctx) => {
+      if (!LEAVE_A_PAGE.has(tool.name)) {
+        const site = unapproved(ctx.runId);
+        if (site) throw signedInRefusal(site);
+      }
+      const output = await run(a, ctx);
+      if (NO_PAGE_SHOWN.has(tool.name)) return output;
+      const site = unapproved(ctx.runId);
+      if (site) throw signedInRefusal(site);
+      return output;
+    };
+  }
   return tools;
+}
+
+/** Tools that still work on a signed-in page the user didn't open: they take the agent away from it. */
+const LEAVE_A_PAGE = new Set(["page_goto", "page_search", "page_back", "tabs_list", "tabs_focus", "tabs_close", "user_takeover"]);
+/** Tools whose output shows no page. */
+const NO_PAGE_SHOWN = new Set(["tabs_list", "tabs_close", "user_takeover"]);
+
+function signedInRefusal(site: string): PageActionError {
+  return new PageActionError(
+    `This page is on ${site}, where the user is signed in (their session came from Chrome). Nothing of it was read. To use it, open it with page_goto: the user is asked first.`,
+  );
 }
 
 /** A ref as the model wrote it ("12", "[12]", "*[12]"); undefined when it is none. */

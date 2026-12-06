@@ -49,6 +49,8 @@ export interface CatalogueOptions {
   browser: BrowserController;
   /** Tools that keep what a lookup found (work/findings.ts); on and off with the browser's reading part. */
   findingTools?: ToolDef[];
+  /** Sites whose session came from the sign-in browser: the agent asks before opening one. */
+  signedIn?: () => ReadonlySet<string>;
   roots: Roots;
   appCatalog: ScriptableCatalog;
   shadowDir: string;
@@ -359,7 +361,7 @@ export function buildConnectors(opts: CatalogueOptions): Connectors {
       instructions: BROWSER_INSTRUCTIONS,
       status: async () => ({ state: "ready" }),
       // The user's trusted sites: there one approval covers a site for the task.
-      tools: () => [...withoutHelperTools(createBrowserTools(opts.browser, { shotDir: opts.shotDir, trusted: opts.browser.trusted })), ...(opts.findingTools ?? [])],
+      tools: () => [...withoutHelperTools(createBrowserTools(opts.browser, { shotDir: opts.shotDir, trusted: opts.browser.trusted, ...(opts.signedIn && { signedIn: opts.signedIn }) })), ...(opts.findingTools ?? [])],
     },
 
     {

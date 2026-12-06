@@ -35,7 +35,9 @@ function setup(opts: { readFails?: boolean } = {}) {
   const setCookie = vi.fn(async () => {});
   const reload = vi.fn();
   const lines: string[] = [];
+  const carriedSites: string[][] = [];
   const handoff = new SignInHandoff({
+    onCarried: (sites) => carriedSites.push(sites),
     find: () => ({ name: "Edge", path: "/fake/edge" }),
     spawnPlain,
     quit,
@@ -45,7 +47,7 @@ function setup(opts: { readFails?: boolean } = {}) {
     reload,
     log: (line) => lines.push(line),
   });
-  return { handoff, children, spawnPlain, quit, readCookies, setCookie, reload, lines };
+  return { handoff, children, spawnPlain, quit, readCookies, setCookie, reload, lines, carriedSites };
 }
 
 describe("signing in through Chrome", () => {
@@ -146,5 +148,20 @@ describe("signing in through Chrome", () => {
     expect(find).toHaveBeenCalledTimes(2);
     expect(spawnPlain).not.toHaveBeenCalled();
     expect(handoff.state).toBeNull();
+  });
+
+  it("names the sites it carried a session for (no values), so the agent can ask before opening them", async () => {
+    const { handoff, carriedSites } = setup();
+    await handoff.start("t1", "https://shop.example/login");
+    await handoff.done();
+    expect(carriedSites).toEqual([["shop.example", "idp.example"]]);
+    expect(JSON.stringify(carriedSites)).not.toMatch(/secret/);
+  });
+
+  it("names none when nothing came across", async () => {
+    const { handoff, carriedSites } = setup({ readFails: true });
+    await handoff.start("t1", "https://shop.example/login");
+    await handoff.done();
+    expect(carriedSites).toEqual([]);
   });
 });

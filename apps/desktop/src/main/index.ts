@@ -41,6 +41,7 @@ import { ArtefactStore, openable } from "./artefacts.js";
 import { carryOverBrowserData, EmbeddedBackend, EmbeddedBrowser, signInStartUrl } from "./embedded-browser.js";
 import { findSignInBrowser, whichSync } from "./sign-in-browser/find.js";
 import { SignInHandoff } from "./sign-in-browser/handoff.js";
+import { SignedInSites } from "./sign-in-browser/signed-in-sites.js";
 import { reencryptCookies } from "./cookie-encryption.js";
 import { quitBrowser, readProfileCookies, spawnPlain } from "./sign-in-browser/profile.js";
 import { browserHostObservation } from "./browser-host.js";
@@ -224,6 +225,8 @@ if (!existsSync(browserPagePreload)) console.error("[vunemi] browser: the tabs' 
 // Sign-ins the pane can't do (passkeys, Google) happen in a real Chrome-family browser with
 // Vunemi's own profile; the sites' cookies come back into the pane. Never the user's profile.
 const signInProfile = join(app.getPath("userData"), "sign-in-browser");
+// Names only: the sites a session came across for, so the agent asks before it opens one.
+const signedInSites = new SignedInSites(join(app.getPath("userData"), "sign-in-sites.json"));
 const signIn = new SignInHandoff({
   find: () => findSignInBrowser(process.platform, { exists: existsSync, which: (cmd) => whichSync(cmd), home: homedir(), env: process.env }),
   spawnPlain,
@@ -239,6 +242,13 @@ const signIn = new SignInHandoff({
     else embedded.history(id, "reload");
   },
   log: (line) => console.log("[vunemi] sign-in:", line),
+  onCarried: (sites) => {
+    try {
+      signedInSites.add(sites);
+    } catch (err) {
+      console.error("[vunemi] sign-in, keeping the site names:", err instanceof Error ? err.message : String(err));
+    }
+  },
 });
 const embedded = new EmbeddedBrowser(trustedSites, existsSync(browserPagePreload) ? browserPagePreload : undefined, () => ({
   browser: signIn.browser,
@@ -901,6 +911,7 @@ const connectors = buildConnectors({
   },
   mailBoxes,
   ...(findings && { findingTools: findings.tools }),
+  signedIn: () => signedInSites.sites(),
   // Set up further down, beside the scope lookup it needs; a tool asks for it only when it is called.
   automationGrants: () => automationGrants,
   scheduledApps: () => scheduledApps,
@@ -2442,6 +2453,7 @@ handle(CH.forgetEverything, async () => {
   await embedded.clearData();
   // The sign-in browser's profile is Vunemi's too: closed, then to the Trash.
   await signIn.cancel();
+  try { signedInSites.clear(); } catch (err) { console.error("[vunemi] sign-in, forgetting the site names:", err instanceof Error ? err.message : String(err)); }
   if (existsSync(signInProfile)) await shell.trashItem(signInProfile).catch((err: unknown) => console.error("[vunemi] sign-in browser, clearing its profile:", err instanceof Error ? err.message : String(err)));
   // The watches, what they kept and what their pages left (R22).
   watchService.stop();

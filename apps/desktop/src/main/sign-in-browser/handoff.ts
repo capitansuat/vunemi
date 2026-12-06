@@ -26,6 +26,8 @@ export interface HandoffDeps {
   reload: (tabId: string) => void;
   /** Counts and domains only: a cookie's value is never passed here. */
   log: (line: string) => void;
+  /** The sites a session was carried for (names only), when any. */
+  onCarried?: (sites: string[]) => void;
 }
 
 interface Open {
@@ -134,6 +136,7 @@ export class SignInHandoff {
         }
       }
       this.deps.log(`carried ${carried} cookies for ${domains.size} sites; skipped ${partitioned} partitioned`);
+      if (domains.size) this.deps.onCarried?.([...domains]);
     } catch (err) {
       this.deps.log(`couldn't read the browser's cookies: ${err instanceof Error ? err.message : String(err)}`);
     }
