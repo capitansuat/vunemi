@@ -1,62 +1,62 @@
 {
-  "currentRelease": "0.6.8",
+  "currentRelease": "0.6.9",
   "releases": [
     {
-      "version": "0.6.8",
+      "version": "0.6.9",
       "updateTo": {
-        "version": "0.6.8",
-        "name": "Vunemi 0.6.8",
+        "version": "0.6.9",
+        "name": "Vunemi 0.6.9",
         "pub_date": "2026-12-06T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.8/Vunemi-0.6.8-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.9/Vunemi-0.6.9-arm64.zip"
       }
     }
   ],
   "sizeMb": 243,
   "notes": {
     "en": [
-      "Sign in to Google directly in Vunemi's embedded browser. Gmail login and session persistence after one full app restart were verified on macOS; this does not guarantee Google will accept every sign-in.",
-      "Native passkeys are inactive in the public self-signed release: they need an Apple-authorized signature and profile. Existing iCloud/Chrome passkeys are not supported, and physical Touch ID is unverified."
+      "Fixes the missing Done button after Sign in with Chrome on macOS when the Vunemi profile path contains spaces, such as Application Support.",
+      "After sign-in, press Done to bring the session back and reload the built-in page. Existing iCloud/Chrome passkeys remain unsupported; native passkeys remain inactive in the public self-signed release, and physical Touch ID remains unverified."
     ],
     "de": [
-      "Melde dich direkt in Vunemis Browser bei Google an. Auf macOS wurden die Gmail-Anmeldung und der Erhalt der Sitzung nach einem vollständigen App-Neustart bestätigt. Das garantiert nicht, dass Google jede Anmeldung zulässt.",
-      "Native Passkeys sind in der öffentlichen, selbst signierten Version inaktiv: Sie brauchen eine von Apple autorisierte Signatur und ein entsprechendes Profil. Bestehende iCloud-/Chrome-Passkeys werden nicht unterstützt; physisches Touch ID ist unbestätigt."
+      "Behebt die fehlende Done-Schaltfläche nach Sign in with Chrome unter macOS, wenn der Vunemi-Profilpfad Leerzeichen enthält, etwa in Application Support.",
+      "Nach der Anmeldung Done drücken, um die Sitzung zurückzuholen und die integrierte Seite neu zu laden. Bestehende iCloud/Chrome-Passkeys bleiben nicht unterstützt; native Passkeys bleiben im öffentlichen selbstsignierten Release inaktiv, physisches Touch ID ungeprüft."
     ],
     "es": [
-      "Inicia sesión en Google directamente en el navegador integrado de Vunemi. En macOS se verificaron el acceso a Gmail y la conservación de la sesión tras un reinicio completo de la app. Esto no garantiza que Google acepte todos los inicios de sesión.",
-      "Las llaves de acceso nativas requieren firma y perfil autorizados por Apple y no están activas en la versión pública autofirmada. No se admiten las llaves existentes de iCloud/Chrome; el uso del sensor Touch ID no está verificado."
+      "Corrige la ausencia del botón Done tras Sign in with Chrome en macOS cuando la ruta del perfil de Vunemi contiene espacios, como Application Support.",
+      "Tras iniciar sesión, pulsa Done para recuperar la sesión y recargar la página integrada. Las passkeys existentes de iCloud/Chrome siguen sin admitirse; las nativas siguen inactivas en la versión pública autofirmada y Touch ID físico sigue sin verificarse."
     ],
     "fr": [
-      "Connectez-vous à Google directement dans le navigateur intégré de Vunemi. La connexion à Gmail et le maintien de la session après un redémarrage complet de l’app ont été vérifiés sur macOS, sans garantie que Google accepte toutes les connexions.",
-      "Les clés d’accès natives exigent une signature et un profil autorisés par Apple et restent inactives dans la version publique autosignée. Les clés iCloud/Chrome existantes ne sont pas prises en charge ; l’usage du capteur Touch ID reste non vérifié."
+      "Corrige l’absence du bouton Done après Sign in with Chrome sur macOS lorsque le chemin du profil Vunemi contient des espaces, comme Application Support.",
+      "Après connexion, appuyez sur Done pour récupérer la session et recharger la page intégrée. Les passkeys iCloud/Chrome existantes restent incompatibles ; les passkeys natives restent inactives dans la version publique autosignée, et Touch ID physique reste non vérifié."
     ],
     "it": [
-      "Accedi a Google direttamente nel browser integrato di Vunemi. Su macOS sono stati verificati l’accesso a Gmail e il mantenimento della sessione dopo un riavvio completo dell’app. Questo non garantisce che Google accetti ogni accesso.",
-      "Le passkey native richiedono firma e profilo autorizzati da Apple e non sono attive nella versione pubblica autofirmata. Le passkey esistenti di iCloud/Chrome non sono supportate; l’uso del sensore Touch ID non è verificato."
+      "Corregge l’assenza del pulsante Done dopo Sign in with Chrome su macOS quando il percorso del profilo Vunemi contiene spazi, come Application Support.",
+      "Dopo l’accesso premi Done per recuperare la sessione e ricaricare la pagina integrata. Le passkey iCloud/Chrome esistenti restano non supportate; quelle native restano inattive nella versione pubblica autofirmata e Touch ID fisico resta non verificato."
     ],
     "tr": [
-      "Google'a Vunemi'nin gömülü tarayıcısında giriş yapabilirsin. macOS'te Gmail girişi ve uygulamayı tamamen kapatıp bir kez yeniden açtıktan sonra oturumun korunması doğrulandı. Google'ın her girişe izin vereceği garanti değildir.",
-      "Yerel passkey desteği, Apple'ın yetkilendirdiği imza ve profil gerektirir; herkese açık, kendi imzasını taşıyan sürümde etkin değildir. Mevcut iCloud/Chrome passkey'leri desteklenmez; fiziksel Touch ID doğrulanmadı."
+      "macOS'te Vunemi profil yolu Application Support gibi boşluk içerdiğinde Sign in with Chrome sonrasında Done düğmesinin görünmemesi düzeltildi.",
+      "Girişten sonra oturumu geri getirmek ve yerleşik sayfayı yeniden yüklemek için Done'a bas. Mevcut iCloud/Chrome geçiş anahtarları desteklenmez; yerel geçiş anahtarları herkese açık, kendinden imzalı sürümde etkin değildir; fiziksel Touch ID doğrulanmamıştır."
     ],
     "pt": [
-      "Entre no Google diretamente no navegador integrado do Vunemi. No macOS, foram verificados o login no Gmail e a manutenção da sessão após reiniciar completamente o app uma vez. Isso não garante que o Google aceite todos os logins.",
-      "Chaves de acesso nativas exigem assinatura e perfil autorizados pela Apple e estão inativas na versão pública autoassinada. Chaves existentes do iCloud/Chrome não são compatíveis; o uso do sensor Touch ID não foi verificado."
+      "Corrige a ausência do botão Done após Sign in with Chrome no macOS quando o caminho do perfil do Vunemi contém espaços, como Application Support.",
+      "Após entrar, pressione Done para recuperar a sessão e recarregar a página integrada. Passkeys existentes do iCloud/Chrome continuam sem suporte; as nativas continuam inativas na versão pública autoassinada, e o Touch ID físico continua não verificado."
     ],
     "ru": [
-      "Войдите в Google прямо во встроенном браузере Vunemi. На macOS подтверждены вход в Gmail и сохранение сеанса после одного полного перезапуска приложения. Это не гарантирует, что Google разрешит любой вход.",
-      "Нативные ключи доступа требуют подписи и профиля, авторизованных Apple, и не активны в публичной версии с самоподписью. Существующие ключи iCloud/Chrome не поддерживаются; использование физического датчика Touch ID не проверено."
+      "Исправлено отсутствие кнопки Done после Sign in with Chrome в macOS, если путь профиля Vunemi содержит пробелы, например Application Support.",
+      "После входа нажмите Done, чтобы вернуть сеанс и перезагрузить встроенную страницу. Существующие ключи iCloud/Chrome по-прежнему не поддерживаются; нативные ключи неактивны в публичной самоподписанной версии, физический Touch ID не проверен."
     ],
     "zh": [
-      "直接在 Vunemi 内置浏览器中登录 Google。macOS 上已验证 Gmail 登录，以及应用完整重启一次后仍保持登录；这不保证 Google 会接受每次登录。",
-      "原生通行密钥需要 Apple 授权的签名和配置描述文件，未在公开的自签名版本中启用。不支持现有的 iCloud 或 Chrome 通行密钥，也未验证实体 Touch ID 传感器的使用。"
+      "修复 macOS 上 Vunemi 配置文件路径包含空格（如 Application Support）时，使用 Sign in with Chrome 登录后缺少 Done 按钮的问题。",
+      "登录后点击 Done，将会话带回 Vunemi 并重新加载内置页面。现有 iCloud/Chrome 通行密钥仍不受支持；原生通行密钥在公开的自签名版本中仍未启用，实体 Touch ID 仍未经验证。"
     ],
     "ja": [
-      "Vunemi の内蔵ブラウザから Google に直接ログインできます。macOS で Gmail へのログインと、アプリを完全に終了して一度開き直した後のログイン維持を確認しました。Google がすべてのログインを許可する保証はありません。",
-      "ネイティブのパスキー対応には Apple が認可した署名とプロファイルが必要で、公開中の自己署名版では無効です。既存の iCloud や Chrome のパスキーには対応しておらず、実機の Touch ID センサーの使用も未確認です。"
+      "macOS で Vunemi のプロファイルパスに Application Support などの空白が含まれる場合、Sign in with Chrome の後に Done ボタンが表示されない問題を修正。",
+      "ログイン後に Done を押すと、セッションを Vunemi に戻し、内蔵ページを再読み込みします。既存の iCloud/Chrome パスキーは引き続き非対応です。ネイティブパスキーは公開の自己署名版では無効のままで、実機の Touch ID は未検証です。"
     ],
     "ko": [
-      "Vunemi 내장 브라우저에서 Google에 직접 로그인할 수 있습니다. macOS에서 Gmail 로그인과 앱을 완전히 종료하고 한 번 다시 연 뒤의 로그인 유지가 확인되었습니다. Google이 모든 로그인을 허용한다는 보장은 아닙니다.",
-      "네이티브 패스키 지원에는 Apple이 승인한 서명과 프로파일이 필요하며 공개된 자체 서명 버전에서는 비활성화되어 있습니다. 기존 iCloud/Chrome 패스키는 지원하지 않으며 실제 Touch ID 센서 사용도 확인되지 않았습니다."
+      "macOS에서 Vunemi 프로필 경로에 Application Support처럼 공백이 있을 때 Sign in with Chrome 이후 Done 버튼이 표시되지 않는 문제를 수정했습니다.",
+      "로그인 후 Done을 눌러 세션을 Vunemi로 가져오고 내장 페이지를 새로고침하세요. 기존 iCloud/Chrome 패스키는 계속 지원되지 않으며, 네이티브 패스키는 공개 자체 서명 버전에서 비활성 상태이고 실제 Touch ID는 검증되지 않았습니다."
     ]
   }
 }

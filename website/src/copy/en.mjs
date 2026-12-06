@@ -30,9 +30,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: a personal assistant that runs on your Mac", description: "Vunemi helps with everyday tasks. Its AI runs on your Mac, without a Vunemi cloud account. You choose which outside services to connect." },
-    features: { title: "What Vunemi does", description: "Mail, calendar, files, the web and your Mac apps, with approval cards, undo and hard limits. Everything Vunemi 0.6.8 can do." },
+    features: { title: "What Vunemi does", description: "Mail, calendar, files, the web and your Mac apps, with approval cards, undo and hard limits. Everything Vunemi 0.6.9 can do." },
     screens: { title: "Vunemi screens", description: "Real screens from the Vunemi app for Mac, captured with sample data." },
-    download: { title: "Download Vunemi for Mac", description: "Download Vunemi 0.6.8 for Apple Silicon Macs with macOS 14 or later. Free and open source." },
+    download: { title: "Download Vunemi for Mac", description: "Download Vunemi 0.6.9 for Apple Silicon Macs with macOS 14 or later. Free and open source." },
   },
   hero: {
     eyebrow: "Personal assistant for Mac",
@@ -120,7 +120,7 @@ export default {
   },
   featuresPage: {
     title: "Everything Vunemi can do",
-    intro: "Vunemi 0.6.8 in detail: how you work with it, what it can connect to, and how you stay in control.",
+    intro: "Vunemi 0.6.9 in detail: how you work with it, what it can connect to, and how you stay in control.",
     chatTitle: "Working with Vunemi",
     chat: [
       { title: "Plan first", body: "For a task with several steps, Vunemi can show the plan first. Go ahead, edit the steps or cancel." },
@@ -196,8 +196,8 @@ export default {
     intro: "Free and open source. For Apple Silicon Macs with macOS 14 or later.",
     highlightsTitle: "What's new",
     highlights: [
-      "Sign in to Google directly in Vunemi's embedded browser. Gmail login and session persistence after one full app restart were verified on macOS; this does not guarantee Google will accept every sign-in.",
-      "Native passkeys are inactive in the public self-signed release: they need an Apple-authorized signature and profile. Existing iCloud/Chrome passkeys are not supported, and physical Touch ID is unverified.",
+      "Fixes the missing Done button after Sign in with Chrome on macOS when the Vunemi profile path contains spaces, such as Application Support.",
+      "After sign-in, press Done to bring the session back and reload the built-in page. Existing iCloud/Chrome passkeys remain unsupported; native passkeys remain inactive in the public self-signed release, and physical Touch ID remains unverified.",
     ],
     requirementsTitle: "You need",
     requirements: ["A Mac with Apple Silicon (M1 or later)", "macOS 14 or later", "Space for a model: the app shows each model's size before downloading"],

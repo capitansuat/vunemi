@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi：在你的 Mac 上运行的个人助理", description: "Vunemi 帮你处理日常事务。AI 在你的 Mac 上运行，无需 Vunemi 云账号；由你选择要连接的外部服务。" },
-    features: { title: "Vunemi 能做什么", description: "邮件、日历、文件、网页和 Mac 应用，配有确认卡片、撤销功能和明确的限制。Vunemi 0.6.8 的全部功能。" },
+    features: { title: "Vunemi 能做什么", description: "邮件、日历、文件、网页和 Mac 应用，配有确认卡片、撤销功能和明确的限制。Vunemi 0.6.9 的全部功能。" },
     screens: { title: "Vunemi 应用画面", description: "Mac 版 Vunemi 的真实画面，使用示例数据截取。" },
-    download: { title: "下载 Mac 版 Vunemi", description: "下载 Vunemi 0.6.8，适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。免费且开源。" },
+    download: { title: "下载 Mac 版 Vunemi", description: "下载 Vunemi 0.6.9，适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。免费且开源。" },
   },
   hero: {
     eyebrow: "Mac 上的个人助理",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi 的全部功能",
-    intro: "详细了解 Vunemi 0.6.8：如何与它协作、它能连接什么，以及你如何保持掌控。",
+    intro: "详细了解 Vunemi 0.6.9：如何与它协作、它能连接什么，以及你如何保持掌控。",
     chatTitle: "与 Vunemi 协作",
     chat: [
       { title: "先看计划", body: "遇到需要多个步骤的任务，Vunemi 可以先给出计划。你可以开始执行、编辑步骤或取消。" },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "本次更新",
     highlights: [
-      "直接在 Vunemi 内置浏览器中登录 Google。macOS 上已验证 Gmail 登录，以及应用完整重启一次后仍保持登录；这不保证 Google 会接受每次登录。",
-      "原生通行密钥需要 Apple 授权的签名和配置描述文件，未在公开的自签名版本中启用。不支持现有的 iCloud 或 Chrome 通行密钥，也未验证实体 Touch ID 传感器的使用。",
+      "修复 macOS 上 Vunemi 配置文件路径包含空格（如 Application Support）时，使用 Sign in with Chrome 登录后缺少 Done 按钮的问题。",
+      "登录后点击 Done，将会话带回 Vunemi 并重新加载内置页面。现有 iCloud/Chrome 通行密钥仍不受支持；原生通行密钥在公开的自签名版本中仍未启用，实体 Touch ID 仍未经验证。",
     ],
     title: "下载 Vunemi",
     intro: "免费且开源。适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。",

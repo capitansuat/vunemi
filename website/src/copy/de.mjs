@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: ein persönlicher Assistent, der auf deinem Mac läuft", description: "Vunemi hilft im Alltag. Die KI läuft auf deinem Mac, ohne Vunemi-Cloud-Konto. Du entscheidest, welche externen Dienste du verbindest." },
-    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.6.8 kann." },
+    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.6.9 kann." },
     screens: { title: "Vunemi-Ansichten", description: "Echte Ansichten der Vunemi-App für den Mac, mit Beispieldaten aufgenommen." },
-    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.6.8 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
+    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.6.9 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
   },
   hero: {
     eyebrow: "Persönlicher Assistent für den Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Alles, was Vunemi kann",
-    intro: "Vunemi 0.6.8 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
+    intro: "Vunemi 0.6.9 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
     chatTitle: "Mit Vunemi arbeiten",
     chat: [
       { title: "Erst der Plan", body: "Bei Aufgaben mit mehreren Schritten kann Vunemi zuerst den Plan zeigen. Leg los, bearbeite die Schritte oder brich ab." },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Neu in dieser Version",
     highlights: [
-      "Melde dich direkt in Vunemis Browser bei Google an. Auf macOS wurden die Gmail-Anmeldung und der Erhalt der Sitzung nach einem vollständigen App-Neustart bestätigt. Das garantiert nicht, dass Google jede Anmeldung zulässt.",
-      "Native Passkeys sind in der öffentlichen, selbst signierten Version inaktiv: Sie brauchen eine von Apple autorisierte Signatur und ein entsprechendes Profil. Bestehende iCloud-/Chrome-Passkeys werden nicht unterstützt; physisches Touch ID ist unbestätigt.",
+      "Behebt die fehlende Done-Schaltfläche nach Sign in with Chrome unter macOS, wenn der Vunemi-Profilpfad Leerzeichen enthält, etwa in Application Support.",
+      "Nach der Anmeldung Done drücken, um die Sitzung zurückzuholen und die integrierte Seite neu zu laden. Bestehende iCloud/Chrome-Passkeys bleiben nicht unterstützt; native Passkeys bleiben im öffentlichen selbstsignierten Release inaktiv, physisches Touch ID ungeprüft.",
     ],
     title: "Vunemi herunterladen",
     intro: "Kostenlos und Open Source. Für Macs mit Apple Silicon und macOS 14 oder neuer.",

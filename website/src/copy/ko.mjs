@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: 내 Mac에서 실행되는 개인 비서", description: "Vunemi는 일상 업무를 돕습니다. AI는 Mac에서 실행되며 Vunemi 클라우드 계정이 필요 없습니다. 연결할 외부 서비스를 직접 선택합니다." },
-    features: { title: "Vunemi가 하는 일", description: "이메일, 캘린더, 파일, 웹, Mac 앱까지. 승인 카드, 실행 취소, 분명한 한계와 함께. Vunemi 0.6.8의 모든 기능입니다." },
+    features: { title: "Vunemi가 하는 일", description: "이메일, 캘린더, 파일, 웹, Mac 앱까지. 승인 카드, 실행 취소, 분명한 한계와 함께. Vunemi 0.6.9의 모든 기능입니다." },
     screens: { title: "Vunemi 화면", description: "Mac용 Vunemi 앱의 실제 화면으로, 샘플 데이터로 촬영했습니다." },
-    download: { title: "Mac용 Vunemi 다운로드", description: "Apple 실리콘, macOS 14 이상 Mac용 Vunemi 0.6.8을 다운로드하세요. 무료 오픈 소스입니다." },
+    download: { title: "Mac용 Vunemi 다운로드", description: "Apple 실리콘, macOS 14 이상 Mac용 Vunemi 0.6.9을 다운로드하세요. 무료 오픈 소스입니다." },
   },
   hero: {
     eyebrow: "Mac을 위한 개인 비서",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi가 할 수 있는 모든 것",
-    intro: "Vunemi 0.6.8 자세히 보기: 함께 일하는 방법, 연결할 수 있는 것, 그리고 주도권을 지키는 방법.",
+    intro: "Vunemi 0.6.9 자세히 보기: 함께 일하는 방법, 연결할 수 있는 것, 그리고 주도권을 지키는 방법.",
     chatTitle: "Vunemi와 함께 일하기",
     chat: [
       { title: "계획 먼저", body: "여러 단계가 필요한 작업이면 Vunemi가 먼저 계획을 보여 줄 수 있습니다. 진행하거나, 단계를 고치거나, 취소하세요." },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
     highlights: [
-      "Vunemi 내장 브라우저에서 Google에 직접 로그인할 수 있습니다. macOS에서 Gmail 로그인과 앱을 완전히 종료하고 한 번 다시 연 뒤의 로그인 유지가 확인되었습니다. Google이 모든 로그인을 허용한다는 보장은 아닙니다.",
-      "네이티브 패스키 지원에는 Apple이 승인한 서명과 프로파일이 필요하며 공개된 자체 서명 버전에서는 비활성화되어 있습니다. 기존 iCloud/Chrome 패스키는 지원하지 않으며 실제 Touch ID 센서 사용도 확인되지 않았습니다.",
+      "macOS에서 Vunemi 프로필 경로에 Application Support처럼 공백이 있을 때 Sign in with Chrome 이후 Done 버튼이 표시되지 않는 문제를 수정했습니다.",
+      "로그인 후 Done을 눌러 세션을 Vunemi로 가져오고 내장 페이지를 새로고침하세요. 기존 iCloud/Chrome 패스키는 계속 지원되지 않으며, 네이티브 패스키는 공개 자체 서명 버전에서 비활성 상태이고 실제 Touch ID는 검증되지 않았습니다.",
     ],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",

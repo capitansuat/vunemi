@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: Mac'inde çalışan kişisel asistan", description: "Vunemi günlük işlerde yardımcı olur. Yapay zekâ Mac'inde çalışır; Vunemi bulut hesabı gerekmez. Hangi dış hizmetlere bağlanacağını sen seçersin." },
-    features: { title: "Vunemi neler yapar?", description: "E-posta, takvim, dosyalar, web ve Mac uygulamaların; onay kartları, geri alma ve kesin sınırlarla. Vunemi 0.6.8'nin yapabildiği her şey." },
+    features: { title: "Vunemi neler yapar?", description: "E-posta, takvim, dosyalar, web ve Mac uygulamaların; onay kartları, geri alma ve kesin sınırlarla. Vunemi 0.6.9'un yapabildiği her şey." },
     screens: { title: "Vunemi ekranları", description: "Mac için Vunemi uygulamasından, örnek verilerle çekilmiş gerçek ekranlar." },
-    download: { title: "Vunemi'yi Mac için indir", description: "Vunemi 0.6.8'yi Apple Silicon ve macOS 14 veya sonrası için indir. Ücretsiz ve açık kaynak." },
+    download: { title: "Vunemi'yi Mac için indir", description: "Vunemi 0.6.9'u Apple Silicon ve macOS 14 veya sonrası için indir. Ücretsiz ve açık kaynak." },
   },
   hero: {
     eyebrow: "Mac için kişisel asistan",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi'nin yapabildiği her şey",
-    intro: "Ayrıntılarıyla Vunemi 0.6.8: onunla nasıl çalışırsın, nelere bağlanabilir ve kontrol nasıl sende kalır.",
+    intro: "Ayrıntılarıyla Vunemi 0.6.9: onunla nasıl çalışırsın, nelere bağlanabilir ve kontrol nasıl sende kalır.",
     chatTitle: "Vunemi ile çalışmak",
     chat: [
       { title: "Önce plan", body: "Birkaç adımlı bir işte Vunemi önce planı gösterebilir. Devam et, adımları düzenle ya da iptal et." },
@@ -194,8 +194,8 @@ export default {
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
     highlights: [
-      "Google'a Vunemi'nin gömülü tarayıcısında giriş yapabilirsin. macOS'te Gmail girişi ve uygulamayı tamamen kapatıp bir kez yeniden açtıktan sonra oturumun korunması doğrulandı. Google'ın her girişe izin vereceği garanti değildir.",
-      "Yerel passkey desteği, Apple'ın yetkilendirdiği imza ve profil gerektirir; herkese açık, kendi imzasını taşıyan sürümde etkin değildir. Mevcut iCloud/Chrome passkey'leri desteklenmez; fiziksel Touch ID doğrulanmadı.",
+      "macOS'te Vunemi profil yolu Application Support gibi boşluk içerdiğinde Sign in with Chrome sonrasında Done düğmesinin görünmemesi düzeltildi.",
+      "Girişten sonra oturumu geri getirmek ve yerleşik sayfayı yeniden yüklemek için Done'a bas. Mevcut iCloud/Chrome geçiş anahtarları desteklenmez; yerel geçiş anahtarları herkese açık, kendinden imzalı sürümde etkin değildir; fiziksel Touch ID doğrulanmamıştır.",
     ],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],
