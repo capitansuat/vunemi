@@ -9,7 +9,7 @@ import {installNativeRecipes} from './native-recipes/install.js';
 import {installNativeRecipesUnavailable} from './native-recipes/unavailable.js';
 import {assertModelRecoveryAllowed} from './task-recovery.js';
 import {scopedApprovalRequest,permissionListRequest,permissionRevokeRequest} from "./task-permissions-ipc.js";
-import { app, autoUpdater, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, safeStorage, shell, systemPreferences, utilityProcess, type IpcMainInvokeEvent } from "electron";
+import { app, autoUpdater, BrowserWindow, session as electronSession, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, safeStorage, shell, systemPreferences, utilityProcess, type IpcMainInvokeEvent } from "electron";
 import { execFile, execFileSync, spawn as spawnProcess } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -41,6 +41,7 @@ import { ArtefactStore, openable } from "./artefacts.js";
 import { carryOverBrowserData, EmbeddedBackend, EmbeddedBrowser, signInStartUrl } from "./embedded-browser.js";
 import { findSignInBrowser, whichSync } from "./sign-in-browser/find.js";
 import { SignInHandoff } from "./sign-in-browser/handoff.js";
+import { reencryptCookies } from "./cookie-encryption.js";
 import { quitBrowser, readProfileCookies, spawnPlain } from "./sign-in-browser/profile.js";
 import { browserHostObservation } from "./browser-host.js";
 import { Presence } from "./presence.js";
@@ -2870,8 +2871,29 @@ async function offerMoveToApplications(): Promise<boolean> {
   }
 }
 
+/**
+ * Once, in the packaged app (where the EnableCookieEncryption fuse is on): cookies written
+ * before cookies were encrypted are written again, so none stays on disk as plain text.
+ * A sign-in carried from Chrome or made in the pane lives there.
+ */
+async function encryptOldCookies(): Promise<void> {
+  if (!app.isPackaged) return;
+  const marker = join(app.getPath("userData"), "cookies-encrypted");
+  if (existsSync(marker)) return;
+  for (const [name, ses] of [
+    ["window", electronSession.defaultSession],
+    ["browser", electronSession.fromPartition("persist:vunemi-browser")],
+    ["watches", electronSession.fromPartition("persist:vunemi-watch")],
+  ] as const) {
+    const { rewritten, failed } = await reencryptCookies(ses.cookies).catch(() => ({ rewritten: 0, failed: -1 }));
+    console.log(`[vunemi] cookies encrypted (${name}): ${rewritten} written again, ${failed} not`);
+  }
+  writeFileSync(marker, new Date().toISOString());
+}
+
 void app.whenReady().then(async () => {
   if (await offerMoveToApplications()) return;
+  await encryptOldCookies().catch((err: unknown) => console.error("[vunemi] cookies not encrypted again:", err instanceof Error ? err.message : String(err)));
   void vaultHost.start();
   // Startup never requests Keychain UI, including legacy safeStorage migration.
   // Show chat immediately; Vault operations wait for the silent startup result.
