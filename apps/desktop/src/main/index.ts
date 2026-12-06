@@ -237,7 +237,7 @@ const signIn = new SignInHandoff({
   // Reloading Google's refusal page would only refuse again: go where the sign-in was going.
   reload: (id) => {
     const url = embedded.state.tabs.find((t) => t.id === id)?.url ?? "";
-    const next = signInStartUrl(url);
+    const next = signInStartUrl(url, embedded.signInEarlier(id));
     if (next !== url) embedded.navigate(id, next);
     else embedded.history(id, "reload");
   },
@@ -2839,7 +2839,7 @@ handle(CH.embeddedDismissPasskey, (_e, id: string) => embedded.dismissPasskey(St
 handle(CH.embeddedSignIn, async (_e, id: string) => {
   const url = embedded.state.tabs.find((t) => t.id === String(id))?.url ?? "";
   if (!/^https?:\/\//i.test(url)) throw new Error("Only http(s) pages can be signed in to.");
-  await signIn.start(String(id), signInStartUrl(url));
+  await signIn.start(String(id), signInStartUrl(url, embedded.signInEarlier(String(id))));
 });
 handle(CH.embeddedSignInDone, async () => {
   await signIn.done();

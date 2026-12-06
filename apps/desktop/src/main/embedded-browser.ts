@@ -71,6 +71,8 @@ interface Tab {
   signInRefused?: boolean;
   /** Google asks again for a sign-in that came from Chrome; until it navigates again. */
   signInEnded?: boolean;
+  /** The tab that opened this one (a pop-up such as a "Sign in with…" window). */
+  opener?: string;
 }
 
 /** The part of Electron's debugger a tab's session is built on. */
@@ -157,15 +159,19 @@ export function googleSignInEnded(url: string, carried: ReadonlySet<string>): bo
 }
 
 /**
- * Where Chrome opens to sign in: the page, or for a Google sign-in page the page the
- * sign-in was going to (its `continue`); the refusal itself is no place to start.
+ * Where Chrome opens to sign in: the page itself, unless it is one of Google's sign-in
+ * steps. Those carry a token of this browser's sign-in flow, so Chrome would answer 400.
+ * Then: the page the sign-in was going to (its `continue`), else the site that started
+ * it (`earlier`: this tab's earlier pages, newest first, then the page that opened it,
+ * as a "Sign in with Google" pop-up has one), else Google's own sign-in.
  */
-export function signInStartUrl(url: string): string {
+export function signInStartUrl(url: string, earlier: readonly string[] = []): string {
   const page = googleSignInPage(url);
   if (!page) return url;
   const next = page.searchParams.get("continue");
   if (next && /^https:\/\//i.test(next)) return next;
-  return googleRefusedSignIn(url) ? "https://accounts.google.com/" : url;
+  const site = earlier.find((u) => /^https?:\/\//i.test(u) && !/^https?:\/\/accounts\.google\.com(\/|$)/i.test(u));
+  return site ?? "https://accounts.google.com/";
 }
 
 function webUrl(raw: string): string | null {
@@ -320,7 +326,7 @@ export class EmbeddedBrowser {
   }
 
   /** Makes a view a tab of the pane and shows it. */
-  private adopt(view: WebContentsView, opts: { declineCookies?: boolean }): Tab {
+  private adopt(view: WebContentsView, opts: { declineCookies?: boolean; opener?: string }): Tab {
     const win = this.win;
     if (!win || win.isDestroyed()) throw new Error("The Vunemi window is closed.");
     this.secureSession(view.webContents.session);
@@ -328,12 +334,33 @@ export class EmbeddedBrowser {
     view.setBackgroundColor("#ffffff");
     // A real size even while the pane is closed, so layout and hit-testing work.
     view.setBounds(this.bounds ?? this.parked());
-    const tab: Tab = { id: String(view.webContents.id), view, session: null, blocked: null, ...(opts.declineCookies && { consent: "decline" as const }) };
+    const tab: Tab = {
+      id: String(view.webContents.id),
+      view,
+      session: null,
+      blocked: null,
+      ...(opts.declineCookies && { consent: "decline" as const }),
+      ...(opts.opener && { opener: opts.opener }),
+    };
     this.tabs.push(tab);
     this.wire(tab);
     win.contentView.addChildView(view);
     this.activate(tab.id);
     return tab;
+  }
+
+  /**
+   * The pages a sign-in in this tab may have started from, newest first: the tab's own
+   * earlier pages, then the page of the tab that opened it.
+   */
+  signInEarlier(id: string): string[] {
+    const tab = this.tabs.find((t) => t.id === id);
+    if (!tab || tab.view.webContents.isDestroyed()) return [];
+    const history = tab.view.webContents.navigationHistory;
+    const back = history.getAllEntries().slice(0, history.getActiveIndex()).map((e) => e.url).reverse();
+    const opener = this.tabs.find((t) => t.id === tab.opener);
+    const from = opener && !opener.view.webContents.isDestroyed() ? [opener.view.webContents.getURL()] : [];
+    return [...back, ...from];
   }
 
   navigate(id: string, raw: string): void {
@@ -595,7 +622,7 @@ export class EmbeddedBrowser {
         createWindow: (options) => {
           // At run time the options carry the page Chromium made, as `webContents`; the types leave it out.
           const view = new WebContentsView(options as WebContentsViewConstructorOptions);
-          this.adopt(view, {});
+          this.adopt(view, { opener: tab.id });
           return view.webContents;
         },
       };

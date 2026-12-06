@@ -81,7 +81,19 @@ describe("where sign-in in Chrome starts", () => {
 
   it("is the page a Google sign-in page was going to", () => {
     expect(signInStartUrl("https://accounts.google.com/v3/signin/accountchooser?continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F&service=mail")).toBe("https://mail.google.com/mail/u/0/");
-    expect(signInStartUrl("https://accounts.google.com/v3/signin/identifier?continue=http%3A%2F%2Fevil.example%2F")).toBe("https://accounts.google.com/v3/signin/identifier?continue=http%3A%2F%2Fevil.example%2F");
+    expect(signInStartUrl("https://accounts.google.com/v3/signin/identifier?continue=http%3A%2F%2Fevil.example%2F")).toBe("https://accounts.google.com/");
+  });
+
+  it("is the site that started a \"Sign in with Google\", not Google's step, whose token works only here", () => {
+    const consent = "https://accounts.google.com/signin/oauth/v3/consent?authuser=0&part=invented-flow-token&flowName=GeneralOAuthFlow&client_id=1.apps.example";
+    // The pop-up's own earlier pages first (newest first), then the page that opened it.
+    expect(signInStartUrl(consent, ["https://accounts.google.com/v3/signin/identifier?x=1", "https://shop.example/login"])).toBe("https://shop.example/login");
+    expect(signInStartUrl(consent, ["about:blank", "https://shop.example/account"])).toBe("https://shop.example/account");
+    expect(signInStartUrl(consent, [])).toBe("https://accounts.google.com/");
+  });
+
+  it("keeps a page that isn't Google's sign-in, whatever came before", () => {
+    expect(signInStartUrl("https://passkeys.example/login", ["https://other.example/"])).toBe("https://passkeys.example/login");
   });
 });
 
