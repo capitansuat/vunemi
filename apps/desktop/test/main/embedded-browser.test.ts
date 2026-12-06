@@ -113,4 +113,9 @@ describe("a Google sign-in carried from Chrome that has ended", () => {
     expect(googleSignInEnded("https://accounts.google.com.evil.example/v3/signin/identifier", carried)).toBe(false);
     expect(googleSignInEnded("not a url", carried)).toBe(false);
   });
+
+  it("is not another site's \"Sign in with Google\", which shows the account chooser while signed in too", () => {
+    expect(googleSignInEnded("https://accounts.google.com/v3/signin/accountchooser?continue=https%3A%2F%2Faccounts.google.com%2Fsignin%2Foauth%2Flegacy%2Fconsent%3Fx%3D1&flowName=GeneralOAuthFlow", carried)).toBe(false);
+    expect(googleSignInEnded("https://accounts.google.com/signin/oauth/v3/consent?authuser=0&part=invented", carried)).toBe(false);
+  });
 });

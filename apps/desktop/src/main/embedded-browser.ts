@@ -155,7 +155,17 @@ function googleSignInPage(url: string): URL | null {
  * a copy elsewhere lasts a few hours. Signing in with Chrome again brings a fresh one.
  */
 export function googleSignInEnded(url: string, carried: ReadonlySet<string>): boolean {
-  return carried.has("google.com") && googleSignInPage(url) !== null && !googleRefusedSignIn(url);
+  const page = googleSignInPage(url);
+  if (!carried.has("google.com") || !page || googleRefusedSignIn(url)) return false;
+  // Another site's "Sign in with Google" shows Google's chooser while signed in too.
+  const oauth = (u: URL) => /\/oauth/i.test(u.pathname) || /oauth/i.test(u.searchParams.get("flowName") ?? "");
+  if (oauth(page)) return false;
+  const next = page.searchParams.get("continue");
+  try {
+    return !(next && oauth(new URL(next)));
+  } catch {
+    return true;
+  }
 }
 
 /**
