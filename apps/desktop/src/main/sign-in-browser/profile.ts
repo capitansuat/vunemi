@@ -132,6 +132,9 @@ export async function readProfileCookies(path: string, profileDir: string): Prom
     "--no-first-run",
     "--no-default-browser-check",
     "--no-startup-window",
+    // Session cookies (how many sites keep a sign-in) come back only when the last session is restored;
+    // with no startup window no tab of it opens.
+    "--restore-last-session",
   ]);
   let timer: NodeJS.Timeout | undefined;
   try {

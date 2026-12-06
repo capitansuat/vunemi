@@ -24,7 +24,8 @@ describe.skipIf(process.platform === "win32")("the sign-in profile, after the br
     const cookies = await readProfileCookies(path, "/p");
     expect(cookies.map((c) => c.domain)).toEqual([".shop.example"]);
     const args = readFileSync(argsFile, "utf8").trim().split("\n");
-    expect(args).toEqual(["--user-data-dir=/p", "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check", "--no-startup-window"]);
+    // --restore-last-session brings back session cookies (many sites' sign-ins); --no-startup-window keeps tabs closed.
+    expect(args).toEqual(["--user-data-dir=/p", "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check", "--no-startup-window", "--restore-last-session"]);
   });
 
   it("asks the browser to quit as Ctrl+C would (a normal quit that saves cookies) and waits for it", async () => {
