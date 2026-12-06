@@ -27,8 +27,9 @@ describe.skipIf(process.platform === "win32")("the sign-in profile, after the br
     expect(args).toEqual(["--user-data-dir=/p", "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check", "--no-startup-window"]);
   });
 
-  it("asks the browser to quit and waits for it", async () => {
-    const child = spawn(process.execPath, ["-e", "process.on('SIGTERM', () => setTimeout(() => process.exit(0), 50)); setInterval(() => {}, 1000)"]);
+  it("asks the browser to quit as Ctrl+C would (a normal quit that saves cookies) and waits for it", async () => {
+    // Chrome treats SIGTERM as the session ending and skips writing its cookies; SIGINT is a normal quit.
+    const child = spawn(process.execPath, ["-e", "process.on('SIGINT', () => setTimeout(() => process.exit(0), 50)); process.on('SIGTERM', () => process.exit(3)); setInterval(() => {}, 1000)"]);
     await new Promise((r) => setTimeout(r, 200));
     await quitBrowser(child, "darwin");
     expect(child.exitCode).toBe(0);

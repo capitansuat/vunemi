@@ -28,14 +28,15 @@ function exited(child: Pick<ChildProcess, "exitCode" | "signalCode" | "once">, m
 
 /**
  * Asks the browser to quit as from its own menu, so it writes its cookies to disk:
- * SIGTERM on Mac and Linux, a plain `taskkill` (a close request, not /F) on Windows.
+ * SIGINT on Mac and Linux, a plain `taskkill` (a close request, not /F) on Windows.
+ * Not SIGTERM: Chrome takes it as the session ending and skips writing its cookies.
  * Stopped by force only if it hasn't quit in time.
  */
 export async function quitBrowser(child: BrowserProcess | ChildProcess, platform: NodeJS.Platform = process.platform): Promise<void> {
   const proc = child as ChildProcess;
   if (proc.exitCode !== null || proc.signalCode !== null || !proc.pid) return;
   if (platform === "win32") spawn("taskkill", ["/PID", String(proc.pid)], { stdio: "ignore" }).on("error", () => {});
-  else proc.kill("SIGTERM");
+  else proc.kill("SIGINT");
   if (await exited(proc, QUIT_MS)) return;
   if (platform === "win32") spawn("taskkill", ["/F", "/T", "/PID", String(proc.pid)], { stdio: "ignore" }).on("error", () => {});
   else proc.kill("SIGKILL");
