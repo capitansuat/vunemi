@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 const UA = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) vunemi/0.5.1 Chrome/150.0.0.0 Electron/44.7.0 Safari/537.36";
-vi.mock("electron", () => ({ app: { userAgentFallback: UA }, session: {}, WebContentsView: class {} }));
+vi.mock("electron", () => ({ app: { userAgentFallback: UA, getVersion: () => "0.6.6" }, session: {}, WebContentsView: class {} }));
 vi.mock("node:dns/promises", () => ({ lookup: async (host: string) => [{ address: host === "inside.example" ? "10.0.0.5" : "203.0.113.7", family: 4 }] }));
 const { secureWebSession } = await import("../../src/main/web-session.js");
 const { EmbeddedBrowser } = await import("../../src/main/embedded-browser.js");
@@ -21,10 +21,10 @@ function fake() {
 }
 
 describe("secureWebSession", () => {
-  it("is the Chrome this is, and grants nothing", async () => {
+  it("is the Chromium this is, named Vunemi, and grants nothing", async () => {
     const f = fake();
     secureWebSession(f.ses, { trusted: () => new Set(), refused: () => {} });
-    expect(f.set.ua).toBe("Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36");
+    expect(f.set.ua).toBe("Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Vunemi/0.6.6 Chrome/150.0.0.0 Safari/537.36");
     // and so do pages Chromium makes itself (pop-ups), which take the app's fallback
     const { app } = await import("electron");
     expect(app.userAgentFallback).toBe(f.set.ua);
@@ -34,11 +34,19 @@ describe("secureWebSession", () => {
     expect(f.set.check()).toBe(false);
   });
 
-  it("drops the app's own name in any form, as a development run names itself", async () => {
-    const { chromeUserAgent } = await import("../../src/main/web-session.js");
-    for (const name of ["vunemi/0.6.4", "Vunemi/0.6.4", "@vunemi/desktop/0.6.4", "@vunemi/desktop-dev/0.6.4"])
-      expect(chromeUserAgent(`Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) ${name} Chrome/152.0.0.0 Electron/44.7.0 Safari/537.36`))
-        .toBe("Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36");
+  it("names the app once, as Vunemi, whatever form Electron gave it, and drops Electron", async () => {
+    // Google refuses outright a browser that says plain Chrome while its client
+    // hints say Chromium; one that names itself gets the password step.
+    const { siteUserAgent } = await import("../../src/main/web-session.js");
+    for (const name of ["vunemi/0.6.4", "Vunemi/0.6.4", "@vunemi/desktop/0.6.4", "@vunemi/desktop-dev/0.6.4", ""])
+      expect(siteUserAgent(`Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) ${name} Chrome/152.0.0.0 Electron/44.7.0 Safari/537.36`.replace("  ", " "), "0.6.6"))
+        .toBe("Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Vunemi/0.6.6 Chrome/152.0.0.0 Safari/537.36");
+  });
+
+  it("is the same when made twice, as the fallback is fed back in", async () => {
+    const { siteUserAgent } = await import("../../src/main/web-session.js");
+    const once = siteUserAgent(UA, "0.6.6");
+    expect(siteUserAgent(once, "0.6.6")).toBe(once);
   });
 
   it("judges every request, and tells only of a page refused", async () => {
