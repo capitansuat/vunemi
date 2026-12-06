@@ -596,6 +596,7 @@ export const messages: Catalogue = {
     signInDone: "완료",
     signInCancel: "취소",
     signInRefused: "Google이 이 브라우저에서의 로그인을 허용하지 않습니다. 대신 {browser}(으)로 로그인하세요. 그러면 세션이 이곳으로 옵니다.",
+    signInEnded: "{browser}에서 가져온 Google 로그인이 여기서 만료되었습니다. Google은 {browser} 밖에서는 몇 시간만 유지합니다. {browser}(으)로 다시 로그인하세요. 아직 로그인되어 있다면 완료만 누르면 됩니다.",
     signInNotCarried: "페이지가 여전히 로그인되지 않았다면, 이 사이트는 옮길 수 없는 방식으로 로그인을 보관합니다.",
   },
 

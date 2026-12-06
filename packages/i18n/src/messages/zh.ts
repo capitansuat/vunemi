@@ -596,6 +596,7 @@ export const messages: Catalogue = {
     signInDone: "完成",
     signInCancel: "取消",
     signInRefused: "Google 不允许在此浏览器中登录。请改用 {browser} 登录：之后会话会回到这里。",
+    signInEnded: "从 {browser} 带来的 Google 登录在这里已失效：Google 在 {browser} 之外只保留几个小时。请再次用 {browser} 登录；如果那里仍已登录，只需点“完成”。",
     signInNotCarried: "如果页面仍未登录，说明此网站保存登录的方式无法转移。",
   },
 

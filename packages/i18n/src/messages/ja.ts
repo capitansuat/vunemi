@@ -596,6 +596,7 @@ export const messages: Catalogue = {
     signInDone: "完了",
     signInCancel: "キャンセル",
     signInRefused: "Googleはこのブラウザでのサインインを許可していません。代わりに{browser}でサインインしてください。セッションはその後ここに戻ります。",
+    signInEnded: "{browser}から引き継いだGoogleのサインインはここで期限切れになりました。Googleは{browser}の外では数時間しか保持しません。もう一度{browser}でサインインしてください。まだサインインしたままなら「完了」を押すだけです。",
     signInNotCarried: "ページがまだサインインしていない場合、このサイトは引き継げない方法でサインインを保存しています。",
   },
 

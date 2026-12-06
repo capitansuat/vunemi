@@ -596,6 +596,7 @@ export const messages: Catalogue = {
     signInDone: "Fertig",
     signInCancel: "Abbrechen",
     signInRefused: "Google lässt dich in diesem Browser nicht anmelden. Melde dich stattdessen mit {browser} an: Die Sitzung kommt danach hierher.",
+    signInEnded: "Deine Google-Anmeldung aus {browser} ist hier abgelaufen: Google hält sie außerhalb von {browser} nur ein paar Stunden. Melde dich erneut mit {browser} an; bist du dort noch angemeldet, drück einfach auf Fertig.",
     signInNotCarried: "Ist die Seite immer noch nicht angemeldet, speichert diese Website ihre Anmeldung auf eine Weise, die sich nicht übertragen lässt.",
   },
 

@@ -602,6 +602,7 @@ export const messages = {
     signInDone: "Bitti",
     signInCancel: "Vazgeç",
     signInRefused: "Google bu tarayıcıda girişe izin vermiyor. Bunun yerine {browser} ile giriş yap: oturum sonra buraya gelir.",
+    signInEnded: "{browser} ile yaptığın Google girişi burada sona erdi: Google bu girişi {browser} dışında yalnızca birkaç saat tutuyor. Yeniden {browser} ile giriş yap; orada hâlâ girişliysen yalnızca Bitti'ye bas.",
     signInNotCarried: "Sayfa hâlâ girişli değilse bu site girişini taşınamayan bir yolla saklıyor.",
   },
 

@@ -493,6 +493,8 @@ export interface EmbeddedTab {
   passkey: boolean;
   /** Google refused to sign in on this page. */
   signInRefused: boolean;
+  /** Google asks again for a sign-in that came from the sign-in browser: it has ended. */
+  signInEnded: boolean;
 }
 
 export interface EmbeddedState {

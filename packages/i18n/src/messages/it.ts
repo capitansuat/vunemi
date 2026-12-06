@@ -596,6 +596,7 @@ export const messages: Catalogue = {
     signInDone: "Fatto",
     signInCancel: "Annulla",
     signInRefused: "Google non ti permette di accedere in questo browser. Accedi invece con {browser}: poi la sessione torna qui.",
+    signInEnded: "L'accesso a Google da {browser} è scaduto qui: Google lo mantiene fuori da {browser} solo per poche ore. Accedi di nuovo con {browser}; se sei ancora connesso lì, premi semplicemente Fatto.",
     signInNotCarried: "Se la pagina non risulta ancora connessa, questo sito conserva l'accesso in un modo che non si può trasferire.",
   },
 

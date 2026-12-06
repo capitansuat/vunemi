@@ -596,6 +596,7 @@ export const messages: Catalogue = {
     signInDone: "Terminé",
     signInCancel: "Annuler",
     signInRefused: "Google ne vous laisse pas vous connecter dans ce navigateur. Connectez-vous plutôt avec {browser} : la session revient ensuite ici.",
+    signInEnded: "Votre connexion Google venue de {browser} a pris fin ici : Google ne la garde que quelques heures en dehors de {browser}. Reconnectez-vous avec {browser} ; si vous y êtes encore connecté, appuyez simplement sur Terminé.",
     signInNotCarried: "Si la page n'est toujours pas connectée, ce site garde sa connexion d'une façon qui ne peut pas être transférée.",
   },
 

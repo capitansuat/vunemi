@@ -596,6 +596,7 @@ export const messages: Catalogue = {
     signInDone: "Done",
     signInCancel: "Cancel",
     signInRefused: "Google won't let you sign in in this browser. Sign in with {browser} instead: the session then comes back here.",
+    signInEnded: "Your Google sign-in from {browser} has ended here: Google keeps it outside {browser} for only a few hours. Sign in with {browser} again; if it is still signed in, just press Done.",
     signInNotCarried: "If the page still isn't signed in, this site keeps its sign-in in a way that can't be carried.",
   },
 

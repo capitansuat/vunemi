@@ -60,6 +60,21 @@ export function SignInRefusedBar({ id, browser }: { id: string; browser: string 
   );
 }
 
+/**
+ * A Google sign-in that came from the browser has ended: the browser binds Google's session
+ * to this device and renews it itself, so a copy here lasts a few hours. Signing in again
+ * with the browser (most often already signed in: just Done) brings a fresh one.
+ */
+export function SignInEndedBar({ id, browser }: { id: string; browser: string }): ReactElement {
+  return (
+    <div className={bar} role="status">
+      <KeyRound size={14} className="mt-px shrink-0 text-muted" />
+      <span className="min-w-0 flex-1">{t("pane.signInEnded", { browser })}</span>
+      <SignInWith id={id} browser={browser} />
+    </div>
+  );
+}
+
 /** The sign-in is under way in the browser's window. */
 export function SignInWaitingBar({ browser, onCancel }: { browser: string; onCancel: () => void }): ReactElement {
   return (

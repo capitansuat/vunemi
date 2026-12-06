@@ -69,6 +69,8 @@ interface Tab {
   passkey?: boolean;
   /** Google refused to sign in here (an embedded browser); until it navigates again. */
   signInRefused?: boolean;
+  /** Google asks again for a sign-in that came from Chrome; until it navigates again. */
+  signInEnded?: boolean;
 }
 
 /** The part of Electron's debugger a tab's session is built on. */
@@ -135,14 +137,35 @@ export function googleRefusedSignIn(url: string): boolean {
   }
 }
 
+/** One of Google's sign-in pages (account chooser, identifier, the old ServiceLogin). */
+function googleSignInPage(url: string): URL | null {
+  try {
+    const u = new URL(url);
+    return u.hostname === "accounts.google.com" && /^\/(v3\/)?signin\/|^\/ServiceLogin|^\/AccountChooser/.test(u.pathname) ? u : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Where Chrome opens to sign in: the page, or for Google's refusal page the page the
- * sign-in was going to (its `continue`), since the refusal itself is no place to start.
+ * Google asks to sign in again although a Google session came from Chrome: it has ended.
+ * Chrome binds Google's session to the device and renews it with a key only it holds, so
+ * a copy elsewhere lasts a few hours. Signing in with Chrome again brings a fresh one.
+ */
+export function googleSignInEnded(url: string, carried: ReadonlySet<string>): boolean {
+  return carried.has("google.com") && googleSignInPage(url) !== null && !googleRefusedSignIn(url);
+}
+
+/**
+ * Where Chrome opens to sign in: the page, or for a Google sign-in page the page the
+ * sign-in was going to (its `continue`); the refusal itself is no place to start.
  */
 export function signInStartUrl(url: string): string {
-  if (!googleRefusedSignIn(url)) return url;
-  const next = new URL(url).searchParams.get("continue");
-  return next && /^https:\/\//i.test(next) ? next : "https://accounts.google.com/";
+  const page = googleSignInPage(url);
+  if (!page) return url;
+  const next = page.searchParams.get("continue");
+  if (next && /^https:\/\//i.test(next)) return next;
+  return googleRefusedSignIn(url) ? "https://accounts.google.com/" : url;
 }
 
 function webUrl(raw: string): string | null {
@@ -181,6 +204,8 @@ export class EmbeddedBrowser {
     private readonly preload?: string,
     /** The sign-in-through-Chrome part of the state: the browser found, the tab waiting. */
     private readonly signIn: () => EmbeddedState["signIn"] = () => ({ browser: null, waiting: null }),
+    /** Sites whose session came from the sign-in browser (names only). */
+    private readonly carried: () => ReadonlySet<string> = () => new Set(),
   ) {}
 
   /** Call once the window exists; tabs live in it. */
@@ -222,6 +247,7 @@ export class EmbeddedBrowser {
           blocked: t.blocked ? { host: t.blocked.host, trustable: t.blocked.trustable } : null,
           passkey: t.passkey === true,
           signInRefused: t.signInRefused === true,
+          signInEnded: t.signInEnded === true,
         };
       }),
       activeId: this.active,
@@ -503,6 +529,16 @@ export class EmbeddedBrowser {
     });
   }
 
+  /** Google's refusal page, or Google asking again for a sign-in that came from Chrome. */
+  private markSignIn(tab: Tab, url: string): void {
+    const refused = googleRefusedSignIn(url);
+    const ended = googleSignInEnded(url, this.carried());
+    if (refused === (tab.signInRefused === true) && ended === (tab.signInEnded === true)) return;
+    tab.signInRefused = refused;
+    tab.signInEnded = ended;
+    this.changed();
+  }
+
   private wire(tab: Tab): void {
     const wc = tab.view.webContents;
     const update = () => this.changed();
@@ -513,26 +549,22 @@ export class EmbeddedBrowser {
     wc.on("page-title-updated", update);
     wc.on("render-process-gone", update);
     wc.on("did-start-navigation", (details) => {
-      if (!details.isMainFrame || details.isSameDocument || (!tab.blocked && !tab.passkey && !tab.signInRefused)) return;
+      if (!details.isMainFrame || details.isSameDocument || (!tab.blocked && !tab.passkey && !tab.signInRefused && !tab.signInEnded)) return;
       tab.blocked = null;
       tab.passkey = false;
       tab.signInRefused = false;
+      tab.signInEnded = false;
       this.changed();
     });
     wc.on("did-navigate", (_e, url) => {
       // Dev builds only: Google's sign-in pages by path (no query), to confirm the refused page's address.
       if (!app.isPackaged && /^https:\/\/accounts\.google\.com\//.test(url)) console.log("[vunemi] sign-in page:", new URL(url).pathname);
-      if (!googleRefusedSignIn(url)) return;
-      tab.signInRefused = true;
-      this.changed();
+      this.markSignIn(tab, url);
     });
     // Google moves to its refusal page inside the page (no new load), and away from it the same way.
     wc.on("did-navigate-in-page", (_e, url, isMainFrame) => {
       if (!isMainFrame) return;
-      const refused = googleRefusedSignIn(url);
-      if (refused === (tab.signInRefused === true)) return;
-      tab.signInRefused = refused;
-      this.changed();
+      this.markSignIn(tab, url);
     });
     // Electron has no passkey window: the request would wait with nothing on screen.
     wc.ipc.on("vunemi:passkey", () => {

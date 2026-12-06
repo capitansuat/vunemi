@@ -596,6 +596,7 @@ export const messages: Catalogue = {
     signInDone: "Listo",
     signInCancel: "Cancelar",
     signInRefused: "Google no te deja iniciar sesión en este navegador. Inicia sesión con {browser}: luego la sesión vuelve aquí.",
+    signInEnded: "Tu inicio de sesión de Google desde {browser} ha caducado aquí: Google lo mantiene fuera de {browser} solo unas horas. Vuelve a iniciar sesión con {browser}; si sigues conectado allí, pulsa Listo.",
     signInNotCarried: "Si la página sigue sin sesión iniciada, este sitio guarda su sesión de una forma que no se puede trasladar.",
   },
 

@@ -253,7 +253,7 @@ const signIn = new SignInHandoff({
 const embedded = new EmbeddedBrowser(trustedSites, existsSync(browserPagePreload) ? browserPagePreload : undefined, () => ({
   browser: signIn.browser,
   waiting: signIn.state ? { tabId: signIn.state.tabId } : null,
-}));
+}), () => signedInSites.sites());
 signIn.onChange(() => embedded.refresh());
 const browser = new BrowserController(async () => {
   if (!embedded.available) throw new Error("The Vunemi window is closed, so its browser is unavailable.");

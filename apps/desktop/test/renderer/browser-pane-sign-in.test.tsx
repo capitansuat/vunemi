@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { setLocale, t } from "@vunemi/i18n";
-import { PasskeyBar, SignInAfterBar, SignInButton, SignInRefusedBar, SignInWaitingBar } from "../../src/renderer/src/components/SignInBars.js";
+import { PasskeyBar, SignInAfterBar, SignInButton, SignInEndedBar, SignInRefusedBar, SignInWaitingBar } from "../../src/renderer/src/components/SignInBars.js";
 import type { EmbeddedTab } from "../../src/shared/ipc.js";
 
 /** The element tree, with small function components drawn in place. */
@@ -17,7 +17,7 @@ const text = (node: any) => renderToStaticMarkup(node);
 
 const tab = (extra: Partial<EmbeddedTab> = {}): EmbeddedTab => ({
   id: "t1", url: "https://shop.example/login", title: "Shop", loading: false, canGoBack: false, canGoForward: false,
-  agent: false, blocked: null, passkey: false, signInRefused: false, ...extra,
+  agent: false, blocked: null, passkey: false, signInRefused: false, signInEnded: false, ...extra,
 });
 
 beforeEach(() => {
@@ -76,6 +76,14 @@ it("the refused bar appears for a refused tab", () => {
   const bar = SignInRefusedBar({ id: "t1", browser: "Edge" });
   expect(text(bar)).toContain(html(t("pane.signInRefused", { browser: "Edge" })));
   expect(text(buttons(bar)[0])).toContain("Sign in with Edge");
+});
+
+it("says a Google sign-in from Chrome has ended and offers signing in again", () => {
+  const bar = SignInEndedBar({ id: "t1", browser: "Chrome" });
+  expect(text(bar)).toContain(html(t("pane.signInEnded", { browser: "Chrome" })));
+  expect(text(buttons(bar)[0])).toContain("Sign in with Chrome");
+  buttons(bar)[0].props.onClick();
+  expect(window.vunemi.embeddedSignIn).toHaveBeenCalledWith("t1");
 });
 
 it("after signing in, says what to think if the page still isn't signed in", () => {

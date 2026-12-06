@@ -4,7 +4,7 @@ import { awaitingChoice } from "../lib/fold.js";
 import { callDetail, toolLabel } from "../lib/labels.js";
 import type { EmbeddedTab } from "../../../shared/ipc.js";
 import { useStore } from "../store.js";
-import { PasskeyBar, SignInAfterBar, SignInButton, SignInRefusedBar, SignInWaitingBar } from "./SignInBars.js";
+import { PasskeyBar, SignInAfterBar, SignInButton, SignInEndedBar, SignInRefusedBar, SignInWaitingBar } from "./SignInBars.js";
 import { t } from "@vunemi/i18n";
 
 /**
@@ -97,6 +97,7 @@ export function BrowserPane() {
         <>
           {active?.passkey && <PasskeyBar id={active.id} browser={waiting ? null : browser} />}
           {active?.signInRefused && <SignInRefusedBar id={active.id} browser={waiting ? null : browser} />}
+          {active?.signInEnded && !waiting && browser && <SignInEndedBar id={active.id} browser={browser} />}
           {active && after?.tabId === active.id && <SignInAfterBar onDismiss={() => setAfter(null)} />}
         </>
       )}

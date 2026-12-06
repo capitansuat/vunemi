@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ app: {}, session: {}, WebContentsView: class {} }));
-const { debuggerSession, googleRefusedSignIn, newTabLoad, signInStartUrl } = await import("../../src/main/embedded-browser.js");
+const { debuggerSession, googleRefusedSignIn, googleSignInEnded, newTabLoad, signInStartUrl } = await import("../../src/main/embedded-browser.js");
 
 describe("a page opened into a new tab", () => {
   it("keeps a posted form's body and the page it came from", () => {
@@ -77,5 +77,28 @@ describe("where sign-in in Chrome starts", () => {
     expect(signInStartUrl("https://accounts.google.com/v3/signin/rejected?continue=https%3A%2F%2Fmail.google.com%2Fmail%2F&idnf=x")).toBe("https://mail.google.com/mail/");
     expect(signInStartUrl("https://accounts.google.com/v3/signin/rejected?continue=javascript%3Aalert(1)")).toBe("https://accounts.google.com/");
     expect(signInStartUrl("https://accounts.google.com/v3/signin/rejected")).toBe("https://accounts.google.com/");
+  });
+
+  it("is the page a Google sign-in page was going to", () => {
+    expect(signInStartUrl("https://accounts.google.com/v3/signin/accountchooser?continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F&service=mail")).toBe("https://mail.google.com/mail/u/0/");
+    expect(signInStartUrl("https://accounts.google.com/v3/signin/identifier?continue=http%3A%2F%2Fevil.example%2F")).toBe("https://accounts.google.com/v3/signin/identifier?continue=http%3A%2F%2Fevil.example%2F");
+  });
+});
+
+describe("a Google sign-in carried from Chrome that has ended", () => {
+  const carried = new Set(["google.com"]);
+  it("is Google asking to sign in again once a session came from Chrome", () => {
+    expect(googleSignInEnded("https://accounts.google.com/v3/signin/accountchooser?continue=https%3A%2F%2Fmail.google.com%2F", carried)).toBe(true);
+    expect(googleSignInEnded("https://accounts.google.com/v3/signin/identifier?flowName=GlifWebSignIn", carried)).toBe(true);
+    expect(googleSignInEnded("https://accounts.google.com/ServiceLogin?service=mail", carried)).toBe(true);
+  });
+
+  it("is not a first sign-in, the refusal, or another page", () => {
+    expect(googleSignInEnded("https://accounts.google.com/v3/signin/accountchooser", new Set())).toBe(false);
+    expect(googleSignInEnded("https://accounts.google.com/v3/signin/accountchooser", new Set(["shop.example"]))).toBe(false);
+    expect(googleSignInEnded("https://accounts.google.com/v3/signin/rejected", carried)).toBe(false);
+    expect(googleSignInEnded("https://mail.google.com/mail/u/0/", carried)).toBe(false);
+    expect(googleSignInEnded("https://accounts.google.com.evil.example/v3/signin/identifier", carried)).toBe(false);
+    expect(googleSignInEnded("not a url", carried)).toBe(false);
   });
 });
