@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: Mac'inde çalışan kişisel asistan", description: "Vunemi günlük işlerde yardımcı olur. Yapay zekâ Mac'inde çalışır; Vunemi bulut hesabı gerekmez. Hangi dış hizmetlere bağlanacağını sen seçersin." },
-    features: { title: "Vunemi neler yapar?", description: "E-posta, takvim, dosyalar, web ve Mac uygulamaların; onay kartları, geri alma ve kesin sınırlarla. Vunemi 0.6.5'in yapabildiği her şey." },
+    features: { title: "Vunemi neler yapar?", description: "E-posta, takvim, dosyalar, web ve Mac uygulamaların; onay kartları, geri alma ve kesin sınırlarla. Vunemi 0.6.6'nın yapabildiği her şey." },
     screens: { title: "Vunemi ekranları", description: "Mac için Vunemi uygulamasından, örnek verilerle çekilmiş gerçek ekranlar." },
-    download: { title: "Vunemi'yi Mac için indir", description: "Vunemi 0.6.5'i Apple Silicon ve macOS 14 veya sonrası için indir. Ücretsiz ve açık kaynak." },
+    download: { title: "Vunemi'yi Mac için indir", description: "Vunemi 0.6.6'yı Apple Silicon ve macOS 14 veya sonrası için indir. Ücretsiz ve açık kaynak." },
   },
   hero: {
     eyebrow: "Mac için kişisel asistan",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi'nin yapabildiği her şey",
-    intro: "Ayrıntılarıyla Vunemi 0.6.5: onunla nasıl çalışırsın, nelere bağlanabilir ve kontrol nasıl sende kalır.",
+    intro: "Ayrıntılarıyla Vunemi 0.6.6: onunla nasıl çalışırsın, nelere bağlanabilir ve kontrol nasıl sende kalır.",
     chatTitle: "Vunemi ile çalışmak",
     chat: [
       { title: "Önce plan", body: "Birkaç adımlı bir işte Vunemi önce planı gösterebilir. Devam et, adımları düzenle ya da iptal et." },
@@ -142,7 +142,7 @@ export default {
     partsLabel: "Anahtarlar",
     connections: [
       { name: "Dosyalar", body: "Masaüstü, Belgeler ve İndirilenler klasörlerin; başka hiçbir yer. Bir dosyayı taşırken yedek alınır ve orada zaten olan bir dosyanın üzerine asla yazılmaz. Arşiv de oluşturup açar, böylece “bu klasörü zip'le” sohbette biter; bu olmadan Finder'la elle yapılır. Word, PowerPoint, Excel ve PDF dosyalarını, web sayfalarını ve daha fazlasını başlıkları ve tablolarıyla Markdown'a da çevirir; not uygulaması ya da başka bir asistan için. Bu iş Mac'inde, ağa çıkmadan yapılır ve hiçbir dosyanın yerine yazılmaz. Bu olmadan da Vunemi bu dosyaları okur, ama tablolar düz satır olarak gelir.", parts: "Okuma · Yazma (geri alınabilir; silinenler Çöp'e gider) · Dönüştürme (resim, ses, belge, Markdown)" },
-      { name: "Tarayıcı", body: "Chrome veya Safari'nden ayrı, Vunemi penceresindeki bir tarayıcı. Bir kez giriş yap, oturumun açık kalsın; istediğin an Kontrolü al.", parts: "Sayfa okuma · Tıklama ve yazma" },
+      { name: "Tarayıcı", body: "Chrome veya Safari'nden ayrı, Vunemi penceresindeki bir tarayıcı. Bir kez giriş yap, oturumun açık kalsın; istediğin an Kontrolü al. Bir site passkey isterse ya da Google izin vermezse Chrome ile giriş yap, giriş buraya gelir.", parts: "Sayfa okuma · Tıklama ve yazma" },
       { name: "Uçuş ve otel", body: "Google Flights ve Trivago'da arar, seçenekleri kart olarak gösterir. Bir kartı seçince teklifi sohbetin yanında açılır. Rotan ya da gideceğin yer, tarihler ve kişi sayısı Google'a ya da Trivago'ya gider. Vunemi rezervasyon ya da ödeme yapmaz.", parts: "Google Flights · Trivago" },
       { name: "E-posta", body: "Mac'teki Mail uygulamasındaki hesaplar (parola gerekmez), Gmail (uygulama şifresiyle), diğer IMAP/SMTP hesapları ve Outlook (kendi Microsoft Entra uygulama kimliğinle). Giden e-posta Giden Kutusu'nda 45 saniye bekler. Tek kullanımlık kodlar ve giriş bağlantıları modele asla gösterilmez.", parts: "Okuma · Taslak · Gönderme · Düzenleme" },
       { name: "Takvim", body: "İnternet Hesapları'na eklediğin Google veya Outlook takvimleri dahil Mac'indeki takvimler. Kimseyi davet edemez.", parts: "Okuma · Ekleme ve değiştirme (geri alınabilir)" },
@@ -194,8 +194,11 @@ export default {
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
     highlights: [
-      "Vunemi'nin tarayıcısında Google girişi \"This browser or app may not be secure\" diye reddediliyordu. Vunemi açıldıktan sonraki ilk sekme ve her giriş penceresi sitelere kendini Electron olarak tanıtıyordu. Artık her sekme ve pencere, üzerine kurulduğu Chrome olarak tanıtıyor.",
-      "Başka sitelerin açtığı \"Google ile giriş\" pencereleri için de aynısı geçerli. Google yine reddederse o siteye başka bir yolla gir ya da sayfayı kendi tarayıcında aç.",
+      "Bazı siteler giriş için passkey istiyor, Google da Vunemi'nin tarayıcısında giriş yaptırmıyor. Artık bunun yerine Chrome (ya da Edge, Brave, Chromium) ile giriş yapabilirsin: Vunemi'nin kendi profiliyle açılır, Bitti'ye basınca giriş Vunemi'nin tarayıcısına gelir.",
+      "Bu olmadan, Vunemi'nin tarayıcısında eskisi gibi şifre ya da kodla giriş yaparsın. Google'da \"Başka bir yol dene\" artık şifre adımını sunuyor. 0.6.5, Google'ın reddinin düzeldiğini söylüyordu; o değişiklik tek başına yetmedi.",
+      "Google, Chrome'dan gelen bir girişi yalnızca birkaç saat tutuyor. Sona erince bir not yeniden Chrome ile girişi önerir; Chrome hâlâ girişliyse Bitti'ye basman yeter.",
+      "Vunemi artık Chrome üzerinden giriş yaptığın bir siteyi açmadan önce, ayarların ne izin verirse versin, sana soruyor. Böyle bir sitenin başka yoldan, bir bağlantıyla vardığı sayfası ona hiçbir şey göstermez.",
+      "Vunemi'nin tarayıcısı çerezlerini artık diskte şifreli tutuyor, anahtarı anahtar zincirinde. Önceden kaydedilmiş çerezler bu sürüm ilk açıldığında bir kez şifrelenir.",
     ],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],

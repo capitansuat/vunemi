@@ -1,53 +1,64 @@
 {
-  "currentRelease": "0.6.5",
+  "currentRelease": "0.6.6",
   "releases": [
     {
-      "version": "0.6.5",
+      "version": "0.6.6",
       "updateTo": {
-        "version": "0.6.5",
-        "name": "Vunemi 0.6.5",
-        "pub_date": "2026-12-05T00:00:00Z",
+        "version": "0.6.6",
+        "name": "Vunemi 0.6.6",
+        "pub_date": "2026-12-06T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.5-windows.1/Vunemi-Setup-0.6.5-arm64.exe",
-        "sha256": "3ccb2bb2a4239e3d63477862f73162c86442f8d095ec3167d4fbb9678afeb533",
-        "signature": "UjBzAG5ZV/qWaRKDuAfx+o153ceVpJSqhCXHRhcAy2WRyuVq+o6AyPVPGclFOQmiFNK0pNRj2XTcFu/uTqGmCQ=="
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.6-windows.1/Vunemi-Setup-0.6.6-arm64.exe",
+        "sha256": "e1aefc893e99fd1226f681174566ae7c19b8434b99ef8e5f91959e4581e6595e",
+        "signature": "89W9vh71+KElNUe7ItVuv5tNx2rf1dorFSqGro5ugems7oNnt30I//CaWNmFGpLevLYy/rKrS55aUX7OZWDVBA=="
       }
     }
   ],
   "sizeMb": 120,
   "notes": {
     "en": [
-      "Google sign-in in Vunemi's browser is no longer refused for saying Electron: every tab and window now says Chrome."
+      "Where a site needs a passkey or Google won't sign you in, you can now sign in with Edge or Chrome, and the sign-in comes back into Vunemi's browser. On Windows this was tried only with a test site, not yet with Google.",
+      "Vunemi asks before it opens a site you signed in to that way, and its browser now keeps cookies encrypted on disk."
     ],
     "de": [
-      "Die Google-Anmeldung im Browser von Vunemi wird nicht mehr wegen „Electron“ abgelehnt: jeder Tab und jedes Fenster nennt sich Chrome."
+      "Will eine Seite einen Passkey oder lässt Google dich nicht an, kannst du dich jetzt mit Edge oder Chrome anmelden, und die Anmeldung kommt in den Browser von Vunemi. Unter Windows wurde das nur mit einer Testseite ausprobiert, noch nicht mit Google.",
+      "Vunemi fragt, bevor es eine so angemeldete Seite öffnet, und sein Browser speichert Cookies jetzt verschlüsselt auf der Festplatte."
     ],
     "es": [
-      "Google ya no rechaza el inicio de sesión en el navegador de Vunemi por decir Electron: cada pestaña y ventana dice Chrome."
+      "Si un sitio pide una llave de acceso o Google no te deja entrar, ahora puedes iniciar sesión con Edge o Chrome, y la sesión vuelve al navegador de Vunemi. En Windows solo se probó con un sitio de prueba, aún no con Google.",
+      "Vunemi pregunta antes de abrir un sitio en el que iniciaste sesión así, y su navegador guarda ahora las cookies cifradas en el disco."
     ],
     "fr": [
-      "Google ne refuse plus la connexion dans le navigateur de Vunemi parce qu'il se disait Electron : chaque onglet et fenêtre se dit Chrome."
+      "Si un site demande une clé d'accès ou si Google refuse la connexion, vous pouvez maintenant vous connecter avec Edge ou Chrome, et la connexion revient dans le navigateur de Vunemi. Sous Windows, essayé seulement avec un site de test, pas encore avec Google.",
+      "Vunemi demande avant d'ouvrir un site où vous êtes connecté ainsi, et son navigateur garde maintenant les cookies chiffrés sur le disque."
     ],
     "it": [
-      "Google non rifiuta più l'accesso nel browser di Vunemi perché si presentava come Electron: ogni scheda e finestra dice Chrome."
+      "Se un sito chiede una passkey o Google non ti fa accedere, ora puoi accedere con Edge o Chrome, e l'accesso torna nel browser di Vunemi. Su Windows è stato provato solo con un sito di prova, non ancora con Google.",
+      "Vunemi chiede prima di aprire un sito a cui hai acceduto così, e il suo browser ora conserva i cookie cifrati sul disco."
     ],
     "tr": [
-      "Vunemi'nin tarayıcısında Google girişi artık Electron dediği için reddedilmiyor: her sekme ve pencere Chrome diyor."
+      "Bir site passkey isterse ya da Google giriş yaptırmazsa artık Edge veya Chrome ile giriş yapabilirsin; giriş Vunemi'nin tarayıcısına gelir. Windows'ta bu yalnız bir deneme sitesiyle denendi, henüz Google ile değil.",
+      "Vunemi böyle giriş yaptığın bir siteyi açmadan önce soruyor; tarayıcısı çerezleri artık diskte şifreli tutuyor."
     ],
     "pt": [
-      "O Google não recusa mais o login no navegador do Vunemi por ele dizer Electron: cada aba e janela diz Chrome."
+      "Se um site pedir uma chave de acesso ou o Google não deixar entrar, agora você pode entrar com o Edge ou o Chrome, e o login volta para o navegador do Vunemi. No Windows isso foi testado só com um site de teste, ainda não com o Google.",
+      "O Vunemi pergunta antes de abrir um site em que você entrou assim, e o navegador dele agora guarda os cookies criptografados no disco."
     ],
     "ru": [
-      "Google больше не отклоняет вход в браузере Vunemi из-за «Electron»: каждая вкладка и окно представляются как Chrome."
+      "Если сайт просит ключ доступа или Google не пускает, теперь можно войти через Edge или Chrome, и вход перейдёт в браузер Vunemi. В Windows это проверено только на тестовом сайте, с Google ещё нет.",
+      "Vunemi спрашивает, прежде чем открыть сайт, в который вы так вошли, а его браузер теперь хранит cookie на диске зашифрованными."
     ],
     "zh": [
-      "Vunemi 的浏览器不再因自称 Electron 而被 Google 拒绝登录：每个标签页和窗口都自称 Chrome。"
+      "如果网站要求通行密钥或 Google 不让登录，现在可以用 Edge 或 Chrome 登录，登录会回到 Vunemi 的浏览器。在 Windows 上只用测试网站试过，尚未用 Google 试过。",
+      "Vunemi 在打开以这种方式登录的网站之前会先询问，它的浏览器现在把 Cookie 加密保存在磁盘上。"
     ],
     "ja": [
-      "Vunemi のブラウザが Electron と名乗るために Google のサインインを拒否されることはなくなりました。すべてのタブとウインドウが Chrome と名乗ります。"
+      "パスキーが必要なサイトや、Googleがサインインを拒否する場合、EdgeまたはChromeでサインインできるようになり、サインインはVunemiのブラウザに戻ります。Windowsではテスト用サイトでのみ試しており、Googleではまだです。",
+      "そうしてサインインしたサイトを開く前にVunemiが確認します。ブラウザのCookieはディスク上で暗号化して保存されるようになりました。"
     ],
     "ko": [
-      "Vunemi 브라우저가 Electron이라고 알려 Google 로그인이 거부되는 일이 없어졌습니다. 모든 탭과 창이 Chrome이라고 알립니다."
+      "사이트가 패스키를 요구하거나 Google이 로그인을 막으면 이제 Edge나 Chrome으로 로그인할 수 있고, 로그인은 Vunemi 브라우저로 돌아옵니다. Windows에서는 테스트 사이트로만 시험했고 Google로는 아직입니다.",
+      "Vunemi는 그렇게 로그인한 사이트를 열기 전에 묻고, 브라우저는 이제 쿠키를 디스크에 암호화해 저장합니다."
     ]
   }
 }

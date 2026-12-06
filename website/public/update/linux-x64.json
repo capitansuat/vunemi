@@ -1,53 +1,64 @@
 {
-  "currentRelease": "0.6.5",
+  "currentRelease": "0.6.6",
   "releases": [
     {
-      "version": "0.6.5",
+      "version": "0.6.6",
       "updateTo": {
-        "version": "0.6.5",
-        "name": "Vunemi 0.6.5",
-        "pub_date": "2026-12-05T00:00:00Z",
+        "version": "0.6.6",
+        "name": "Vunemi 0.6.6",
+        "pub_date": "2026-12-06T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.5-linux.1/Vunemi-0.6.5-linux-x86_64.AppImage",
-        "sha256": "ab8b2e49a5661ec4435b38bd4a326213e3b2d341c4dffdad8609567429ae5e4c",
-        "signature": "A/d9Xl+jkezjYcpniIg4xOiz+NjSE0Ql6Q2U82U378hR07dtwIqW1IqW4T9+gtq84v3nMOAe517Ky3ASssDYCg=="
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.6-linux.1/Vunemi-0.6.6-linux-x86_64.AppImage",
+        "sha256": "f87b634e2c6a75b16150dd4672493a6b683f9f3a23c7f3f71f19fdc0f4e9a4a3",
+        "signature": "84iitIkpPllPsHEunELDo4Qs2JPEkThaT2yR6Pe0I4fbK0iATLj7IIpp2yUHeU1M6GQalPv8SbliUACelqpJDw=="
       }
     }
   ],
   "sizeMb": 133,
   "notes": {
     "en": [
-      "Google sign-in in Vunemi's browser is no longer refused for saying Electron: every tab and window now says Chrome."
+      "Where a site needs a passkey or Google won't sign you in, you can now sign in with Chrome or Chromium (not the snap package), and the sign-in comes back into Vunemi's browser. On Linux this was tried only with a test site, not yet with Google.",
+      "Vunemi asks before it opens a site you signed in to that way, and its browser now keeps cookies encrypted on disk where GNOME Keyring or KWallet is available."
     ],
     "de": [
-      "Die Google-Anmeldung im Browser von Vunemi wird nicht mehr wegen „Electron“ abgelehnt: jeder Tab und jedes Fenster nennt sich Chrome."
+      "Will eine Seite einen Passkey oder lässt Google dich nicht an, kannst du dich jetzt mit Chrome oder Chromium (nicht dem Snap-Paket) anmelden, und die Anmeldung kommt in den Browser von Vunemi. Unter Linux nur mit einer Testseite ausprobiert, noch nicht mit Google.",
+      "Vunemi fragt, bevor es eine so angemeldete Seite öffnet, und sein Browser speichert Cookies jetzt verschlüsselt, wo GNOME Keyring oder KWallet da ist."
     ],
     "es": [
-      "Google ya no rechaza el inicio de sesión en el navegador de Vunemi por decir Electron: cada pestaña y ventana dice Chrome."
+      "Si un sitio pide una llave de acceso o Google no te deja entrar, ahora puedes iniciar sesión con Chrome o Chromium (no el paquete snap), y la sesión vuelve al navegador de Vunemi. En Linux solo se probó con un sitio de prueba, aún no con Google.",
+      "Vunemi pregunta antes de abrir un sitio en el que iniciaste sesión así, y su navegador cifra ahora las cookies en el disco si hay GNOME Keyring o KWallet."
     ],
     "fr": [
-      "Google ne refuse plus la connexion dans le navigateur de Vunemi parce qu'il se disait Electron : chaque onglet et fenêtre se dit Chrome."
+      "Si un site demande une clé d'accès ou si Google refuse, vous pouvez maintenant vous connecter avec Chrome ou Chromium (pas le paquet snap), et la connexion revient dans le navigateur de Vunemi. Sous Linux, essayé seulement avec un site de test, pas encore avec Google.",
+      "Vunemi demande avant d'ouvrir un site où vous êtes connecté ainsi, et son navigateur chiffre maintenant ses cookies sur le disque quand GNOME Keyring ou KWallet est présent."
     ],
     "it": [
-      "Google non rifiuta più l'accesso nel browser di Vunemi perché si presentava come Electron: ogni scheda e finestra dice Chrome."
+      "Se un sito chiede una passkey o Google non ti fa accedere, ora puoi accedere con Chrome o Chromium (non il pacchetto snap), e l'accesso torna nel browser di Vunemi. Su Linux provato solo con un sito di prova, non ancora con Google.",
+      "Vunemi chiede prima di aprire un sito a cui hai acceduto così, e il suo browser ora cifra i cookie sul disco se c'è GNOME Keyring o KWallet."
     ],
     "tr": [
-      "Vunemi'nin tarayıcısında Google girişi artık Electron dediği için reddedilmiyor: her sekme ve pencere Chrome diyor."
+      "Bir site passkey isterse ya da Google giriş yaptırmazsa artık Chrome veya Chromium (snap paketi değil) ile giriş yapabilirsin; giriş Vunemi'nin tarayıcısına gelir. Linux'ta bu yalnız bir deneme sitesiyle denendi, henüz Google ile değil.",
+      "Vunemi böyle giriş yaptığın bir siteyi açmadan önce soruyor; GNOME Keyring ya da KWallet varsa tarayıcısı çerezleri artık diskte şifreli tutuyor."
     ],
     "pt": [
-      "O Google não recusa mais o login no navegador do Vunemi por ele dizer Electron: cada aba e janela diz Chrome."
+      "Se um site pedir uma chave de acesso ou o Google não deixar entrar, agora você pode entrar com o Chrome ou o Chromium (não o pacote snap), e o login volta para o navegador do Vunemi. No Linux, testado só com um site de teste, ainda não com o Google.",
+      "O Vunemi pergunta antes de abrir um site em que você entrou assim, e o navegador dele agora criptografa os cookies no disco quando há GNOME Keyring ou KWallet."
     ],
     "ru": [
-      "Google больше не отклоняет вход в браузере Vunemi из-за «Electron»: каждая вкладка и окно представляются как Chrome."
+      "Если сайт просит ключ доступа или Google не пускает, теперь можно войти через Chrome или Chromium (не snap-пакет), и вход перейдёт в браузер Vunemi. В Linux проверено только на тестовом сайте, с Google ещё нет.",
+      "Vunemi спрашивает, прежде чем открыть сайт, в который вы так вошли, а его браузер теперь шифрует cookie на диске, если есть GNOME Keyring или KWallet."
     ],
     "zh": [
-      "Vunemi 的浏览器不再因自称 Electron 而被 Google 拒绝登录：每个标签页和窗口都自称 Chrome。"
+      "如果网站要求通行密钥或 Google 不让登录，现在可以用 Chrome 或 Chromium（不是 snap 包）登录，登录会回到 Vunemi 的浏览器。在 Linux 上只用测试网站试过，尚未用 Google 试过。",
+      "Vunemi 在打开以这种方式登录的网站之前会先询问；有 GNOME Keyring 或 KWallet 时，它的浏览器会把 Cookie 加密保存在磁盘上。"
     ],
     "ja": [
-      "Vunemi のブラウザが Electron と名乗るために Google のサインインを拒否されることはなくなりました。すべてのタブとウインドウが Chrome と名乗ります。"
+      "パスキーが必要なサイトや、Googleがサインインを拒否する場合、ChromeまたはChromium（snapパッケージ以外）でサインインできるようになり、サインインはVunemiのブラウザに戻ります。Linuxではテスト用サイトでのみ試しており、Googleではまだです。",
+      "そうしてサインインしたサイトを開く前にVunemiが確認します。GNOME KeyringかKWalletがあれば、ブラウザのCookieはディスク上で暗号化されます。"
     ],
     "ko": [
-      "Vunemi 브라우저가 Electron이라고 알려 Google 로그인이 거부되는 일이 없어졌습니다. 모든 탭과 창이 Chrome이라고 알립니다."
+      "사이트가 패스키를 요구하거나 Google이 로그인을 막으면 이제 Chrome이나 Chromium(snap 패키지 제외)으로 로그인할 수 있고, 로그인은 Vunemi 브라우저로 돌아옵니다. Linux에서는 테스트 사이트로만 시험했고 Google로는 아직입니다.",
+      "Vunemi는 그렇게 로그인한 사이트를 열기 전에 묻고, GNOME Keyring이나 KWallet이 있으면 브라우저가 쿠키를 디스크에 암호화해 저장합니다."
     ]
   }
 }

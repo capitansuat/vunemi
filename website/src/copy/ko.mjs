@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: 내 Mac에서 실행되는 개인 비서", description: "Vunemi는 일상 업무를 돕습니다. AI는 Mac에서 실행되며 Vunemi 클라우드 계정이 필요 없습니다. 연결할 외부 서비스를 직접 선택합니다." },
-    features: { title: "Vunemi가 하는 일", description: "이메일, 캘린더, 파일, 웹, Mac 앱까지. 승인 카드, 실행 취소, 분명한 한계와 함께. Vunemi 0.6.5의 모든 기능입니다." },
+    features: { title: "Vunemi가 하는 일", description: "이메일, 캘린더, 파일, 웹, Mac 앱까지. 승인 카드, 실행 취소, 분명한 한계와 함께. Vunemi 0.6.6의 모든 기능입니다." },
     screens: { title: "Vunemi 화면", description: "Mac용 Vunemi 앱의 실제 화면으로, 샘플 데이터로 촬영했습니다." },
-    download: { title: "Mac용 Vunemi 다운로드", description: "Apple 실리콘, macOS 14 이상 Mac용 Vunemi 0.6.5를 다운로드하세요. 무료 오픈 소스입니다." },
+    download: { title: "Mac용 Vunemi 다운로드", description: "Apple 실리콘, macOS 14 이상 Mac용 Vunemi 0.6.6을 다운로드하세요. 무료 오픈 소스입니다." },
   },
   hero: {
     eyebrow: "Mac을 위한 개인 비서",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi가 할 수 있는 모든 것",
-    intro: "Vunemi 0.6.5 자세히 보기: 함께 일하는 방법, 연결할 수 있는 것, 그리고 주도권을 지키는 방법.",
+    intro: "Vunemi 0.6.6 자세히 보기: 함께 일하는 방법, 연결할 수 있는 것, 그리고 주도권을 지키는 방법.",
     chatTitle: "Vunemi와 함께 일하기",
     chat: [
       { title: "계획 먼저", body: "여러 단계가 필요한 작업이면 Vunemi가 먼저 계획을 보여 줄 수 있습니다. 진행하거나, 단계를 고치거나, 취소하세요." },
@@ -142,7 +142,7 @@ export default {
     partsLabel: "스위치",
     connections: [
       { name: "파일", body: "데스크탑, 문서, 다운로드 폴더뿐, 다른 곳은 건드리지 않습니다. 파일을 옮길 때는 백업을 남기며, 이미 있는 파일을 덮어쓰지 않습니다. 압축 파일도 만들고 열 수 있어 “이 폴더를 압축해 줘”가 대화 안에서 끝납니다. 이 기능 없이도 Finder에서 직접 할 수 있습니다. Word, PowerPoint, Excel, PDF 파일과 웹 페이지 등을 제목과 표를 유지한 Markdown으로 변환할 수도 있습니다. 메모 앱이나 다른 어시스턴트에서 쓰기 위한 것으로, 변환은 Mac에서 네트워크 없이 이루어지며 파일을 덮어쓰지 않습니다. 이 기능 없이도 Vunemi는 이 파일들을 읽지만 표는 단순한 줄로 들어옵니다.", parts: "읽기 · 쓰기(되돌리기 가능, 삭제한 항목은 휴지통으로) · 변환(이미지, 오디오, 문서, Markdown)" },
-      { name: "브라우저", body: "Chrome이나 Safari와 분리된, Vunemi 창 안의 브라우저입니다. 한 번 로그인하면 계속 유지되고, 언제든 직접 조작할 수 있습니다.", parts: "페이지 읽기 · 클릭과 입력" },
+      { name: "브라우저", body: "Chrome이나 Safari와 분리된, Vunemi 창 안의 브라우저입니다. 한 번 로그인하면 계속 유지되고, 언제든 직접 조작할 수 있습니다. 사이트가 패스키를 요구하거나 Google이 허용하지 않으면 Chrome으로 로그인하세요. 로그인이 여기로 옵니다.", parts: "페이지 읽기 · 클릭과 입력" },
       { name: "항공편과 호텔", body: "Google Flights와 Trivago에서 검색해 결과를 카드로 보여 줍니다. 카드를 선택하면 해당 제안이 채팅 옆에 열립니다. 경로나 목적지, 날짜, 인원수는 Google 또는 Trivago로 전송됩니다. Vunemi는 예약하거나 결제하지 않습니다.", parts: "Google Flights · Trivago" },
       { name: "이메일", body: "Mac의 Mail 앱에 있는 계정(암호 불필요), Gmail(앱 비밀번호 사용), 기타 IMAP/SMTP 계정, Outlook(본인의 Microsoft Entra 앱 ID 사용). 보내는 메일은 보낼 편지함에서 45초간 대기합니다. 일회용 코드와 로그인 링크는 모델에게 절대 보여 주지 않습니다.", parts: "읽기 · 초안 · 보내기 · 정리" },
       { name: "캘린더", body: "인터넷 계정에 추가한 Google 또는 Outlook 캘린더를 포함한 Mac의 캘린더. 누구도 초대할 수 없습니다.", parts: "읽기 · 추가와 변경(되돌리기 가능)" },
@@ -192,8 +192,11 @@ export default {
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
     highlights: [
-      "Vunemi 브라우저에서 Google 로그인이 \"This browser or app may not be secure\"로 거부되었습니다. Vunemi를 연 뒤 첫 탭과 모든 로그인 창이 자신을 Electron이라고 알렸기 때문입니다. 이제 모든 탭과 창이 기반인 Chrome으로 알립니다.",
-      "다른 사이트가 여는 \"Google로 로그인\" 창도 마찬가지입니다. 그래도 Google이 거부하면 그 사이트에 다른 방법으로 로그인하거나 내 브라우저에서 페이지를 여세요.",
+      "일부 사이트는 패스키를 요구하고, Google은 Vunemi 브라우저에서 로그인을 허용하지 않습니다. 이제 Chrome(또는 Edge, Brave, Chromium)으로 대신 로그인할 수 있습니다. Vunemi 전용 프로필로 열리고, 완료를 누르면 로그인이 Vunemi 브라우저로 돌아옵니다.",
+      "이 기능 없이도 Vunemi 브라우저에서 전처럼 비밀번호나 코드로 로그인할 수 있습니다. Google에서는 \"다른 방법 시도\"가 이제 비밀번호 단계를 보여 줍니다. 0.6.5는 Google의 거부가 고쳐졌다고 했지만, 그 변경만으로는 부족했습니다.",
+      "Google은 Chrome에서 가져온 로그인을 몇 시간만 유지합니다. 만료되면 Chrome으로 다시 로그인하라는 안내가 나옵니다. Chrome이 아직 로그인되어 있으면 완료만 누르면 됩니다.",
+      "이제 Vunemi는 Chrome으로 로그인한 사이트를 열기 전에, 설정이 무엇을 허용하든 먼저 묻습니다. 링크처럼 다른 경로로 도착한 그 사이트의 페이지는 Vunemi에게 아무것도 보여 주지 않습니다.",
+      "Vunemi 브라우저는 이제 쿠키를 디스크에 암호화해 저장하며, 키는 키체인에 있습니다. 이전에 저장된 쿠키는 이 버전을 처음 실행할 때 한 번 암호화됩니다.",
     ],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",

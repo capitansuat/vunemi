@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: un assistente personale che funziona sul tuo Mac", description: "Vunemi aiuta nelle attività quotidiane. L’IA funziona sul tuo Mac, senza account cloud Vunemi. Scegli tu quali servizi esterni collegare." },
-    features: { title: "Cosa fa Vunemi", description: "Email, calendario, file, web e le tue app per Mac, con schede di approvazione, annulla e limiti precisi. Tutto ciò che fa Vunemi 0.6.5." },
+    features: { title: "Cosa fa Vunemi", description: "Email, calendario, file, web e le tue app per Mac, con schede di approvazione, annulla e limiti precisi. Tutto ciò che fa Vunemi 0.6.6." },
     screens: { title: "Schermate di Vunemi", description: "Schermate reali dell'app Vunemi per Mac, catturate con dati di esempio." },
-    download: { title: "Scarica Vunemi per Mac", description: "Scarica Vunemi 0.6.5 per Mac con Apple Silicon e macOS 14 o successivo. Gratuito e open source." },
+    download: { title: "Scarica Vunemi per Mac", description: "Scarica Vunemi 0.6.6 per Mac con Apple Silicon e macOS 14 o successivo. Gratuito e open source." },
   },
   hero: {
     eyebrow: "Assistente personale per Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Tutto ciò che Vunemi sa fare",
-    intro: "Vunemi 0.6.5 nel dettaglio: come lavori con lui, a cosa si collega e come mantieni il controllo.",
+    intro: "Vunemi 0.6.6 nel dettaglio: come lavori con lui, a cosa si collega e come mantieni il controllo.",
     chatTitle: "Lavorare con Vunemi",
     chat: [
       { title: "Prima il piano", body: "Per un'attività con più passaggi, Vunemi può mostrarti prima il piano. Vai avanti, modifica i passaggi o annulla." },
@@ -142,7 +142,7 @@ export default {
     partsLabel: "Interruttori",
     connections: [
       { name: "File", body: "Le cartelle Scrivania, Documenti e Download, nient'altro. Spostando un file si conserva una copia di backup e non si sovrascrive mai un file già presente. Crea e apre anche archivi, così «comprimi questa cartella» si conclude nella chat; altrimenti lo fai a mano nel Finder. Converte anche in Markdown file Word, PowerPoint, Excel e PDF, pagine web e altro, mantenendo titoli e tabelle, per un’app di note o un altro assistente; lo fa sul tuo Mac senza accesso alla rete e non sostituisce mai un file. Senza, Vunemi legge comunque questi file, ma le tabelle arrivano come semplici righe.", parts: "Lettura · Scrittura (annullabile; ciò che elimini va nel Cestino) · Conversione (immagini, audio, documenti, Markdown)" },
-      { name: "Browser", body: "Un browser nella finestra di Vunemi, separato dal tuo Chrome o Safari. Accedi una volta e resti connesso; prendi il controllo quando vuoi.", parts: "Lettura delle pagine · Clic e digitazione" },
+      { name: "Browser", body: "Un browser nella finestra di Vunemi, separato dal tuo Chrome o Safari. Accedi una volta e resti connesso; prendi il controllo quando vuoi. Se un sito chiede una passkey o Google non lo consente, accedi con Chrome e l'accesso torna qui.", parts: "Lettura delle pagine · Clic e digitazione" },
       { name: "Voli e hotel", body: "Cerca su Google Flights e Trivago e mostra le opzioni come schede. Scegliendo una scheda, la sua offerta si apre accanto alla chat. Tratta o destinazione, date e numero di viaggiatori vanno a Google o a Trivago. Vunemi non prenota e non paga.", parts: "Google Flights · Trivago" },
       { name: "Email", body: "Gli account dell'app Mail del tuo Mac (senza password), Gmail (con password per app), altri account IMAP/SMTP e Outlook (con il tuo ID applicazione Microsoft Entra). La posta in uscita aspetta 45 secondi nella Posta in uscita. Codici monouso e link di accesso non vengono mai mostrati al modello.", parts: "Lettura · Bozze · Invio · Organizzazione" },
       { name: "Calendario", body: "I calendari del tuo Mac, compresi quelli Google o Outlook aggiunti in Account Internet. Non può invitare nessuno.", parts: "Lettura · Aggiunta e modifica (annullabile)" },
@@ -192,8 +192,11 @@ export default {
   downloadPage: {
     highlightsTitle: "Novità di questa versione",
     highlights: [
-      "Google rifiutava l'accesso nel browser di Vunemi con «This browser or app may not be secure». La prima scheda dopo l'avvio e ogni finestra di accesso si presentavano come Electron. Ora ogni scheda e finestra si presenta come Chrome, su cui il browser si basa.",
-      "Lo stesso vale per le finestre «Accedi con Google» aperte da altri siti. Se Google rifiuta ancora, accedi a quel sito in un altro modo o apri la pagina nel tuo browser.",
+      "Alcuni siti chiedono una passkey, e Google non ti fa accedere nel browser di Vunemi. Ora puoi accedere con Chrome (o Edge, Brave, Chromium): si apre con il profilo di Vunemi e, quando premi Fatto, l'accesso torna nel browser di Vunemi.",
+      "Senza questo, accedi nel browser di Vunemi come prima, con password o codice. Su Google, «Prova un altro metodo» ora offre il passaggio della password. 0.6.5 diceva che il rifiuto di Google era risolto; da sola quella modifica non bastava.",
+      "Google mantiene un accesso portato da Chrome solo per poche ore. Quando scade, una nota propone di accedere di nuovo con Chrome; se Chrome è ancora connesso, basta premere Fatto.",
+      "Vunemi ora ti chiede prima di aprire un sito a cui hai acceduto tramite Chrome, qualunque cosa consentano le tue impostazioni. Una pagina di quel sito raggiunta in altro modo, da un link, non gli mostra nulla.",
+      "Il browser di Vunemi ora conserva i cookie cifrati sul disco, con una chiave nel tuo portachiavi. I cookie salvati prima vengono cifrati una volta, al primo avvio di questa versione.",
     ],
     title: "Scarica Vunemi",
     intro: "Gratuito e open source. Per Mac con Apple Silicon e macOS 14 o successivo.",

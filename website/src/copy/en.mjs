@@ -30,9 +30,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: a personal assistant that runs on your Mac", description: "Vunemi helps with everyday tasks. Its AI runs on your Mac, without a Vunemi cloud account. You choose which outside services to connect." },
-    features: { title: "What Vunemi does", description: "Mail, calendar, files, the web and your Mac apps, with approval cards, undo and hard limits. Everything Vunemi 0.6.5 can do." },
+    features: { title: "What Vunemi does", description: "Mail, calendar, files, the web and your Mac apps, with approval cards, undo and hard limits. Everything Vunemi 0.6.6 can do." },
     screens: { title: "Vunemi screens", description: "Real screens from the Vunemi app for Mac, captured with sample data." },
-    download: { title: "Download Vunemi for Mac", description: "Download Vunemi 0.6.5 for Apple Silicon Macs with macOS 14 or later. Free and open source." },
+    download: { title: "Download Vunemi for Mac", description: "Download Vunemi 0.6.6 for Apple Silicon Macs with macOS 14 or later. Free and open source." },
   },
   hero: {
     eyebrow: "Personal assistant for Mac",
@@ -120,7 +120,7 @@ export default {
   },
   featuresPage: {
     title: "Everything Vunemi can do",
-    intro: "Vunemi 0.6.5 in detail: how you work with it, what it can connect to, and how you stay in control.",
+    intro: "Vunemi 0.6.6 in detail: how you work with it, what it can connect to, and how you stay in control.",
     chatTitle: "Working with Vunemi",
     chat: [
       { title: "Plan first", body: "For a task with several steps, Vunemi can show the plan first. Go ahead, edit the steps or cancel." },
@@ -144,7 +144,7 @@ export default {
     partsLabel: "Switches",
     connections: [
       { name: "Files", body: "Your Desktop, Documents and Downloads folders, nothing else. Moving a file keeps a backup and never overwrites a file that is already there. It also makes and opens archives, so “zip this folder” finishes in the chat; without that, Finder still does it by hand. It can also turn Word, PowerPoint, Excel and PDF files, web pages and more into Markdown, keeping headings and tables, for a notes app or another assistant; this runs on your Mac without network access and never replaces a file. Without it, Vunemi still reads those files, but tables come through as plain lines.", parts: "Reading · Writing (undoable; deletes go to the Trash) · Converting (images, audio, documents, Markdown)" },
-      { name: "Browser", body: "A browser inside Vunemi's window, separate from your Chrome or Safari. Sign in once and stay signed in; press Take control at any time.", parts: "Reading pages · Clicking and typing" },
+      { name: "Browser", body: "A browser inside Vunemi's window, separate from your Chrome or Safari. Sign in once and stay signed in; press Take control at any time. Where a site needs a passkey or Google won't allow it, sign in with Chrome and the sign-in comes back here.", parts: "Reading pages · Clicking and typing" },
       { name: "Flights and hotels", body: "Searches Google Flights and Trivago and shows the options as cards. Choosing a card opens its offer beside the chat. Your route or destination, dates and traveller count go to Google or Trivago. Vunemi does not book or pay.", parts: "Google Flights · Trivago" },
       { name: "Mail", body: "The accounts in the Mac's Mail app (no password needed), Gmail (with an app password), other IMAP/SMTP accounts, and Outlook (with your own Microsoft Entra app ID). Outgoing mail waits 45 seconds in the Outbox. One-time codes and sign-in links are never shown to the model.", parts: "Reading · Drafts · Sending · Organising" },
       { name: "Calendar", body: "The calendars on your Mac, including Google or Outlook calendars added in Internet Accounts. It can't invite anyone.", parts: "Reading · Adding and changing (undoable)" },
@@ -196,8 +196,11 @@ export default {
     intro: "Free and open source. For Apple Silicon Macs with macOS 14 or later.",
     highlightsTitle: "What's new",
     highlights: [
-      "Google sign-in in Vunemi's browser was refused with \"This browser or app may not be secure\". The first tab after starting Vunemi, and every sign-in window, told sites it was Electron. Now every tab and window says Chrome, the browser it is built on.",
-      "The same goes for \"Sign in with Google\" windows that other sites open. If Google still refuses, sign in to that site another way, or open the page in your own browser.",
+      "Some sites ask for a passkey, and Google won't sign you in inside Vunemi's browser. Now you can sign in with Chrome (or Edge, Brave, Chromium) instead: it opens with Vunemi's own profile, and when you press Done the sign-in comes back into Vunemi's browser.",
+      "Without it, sign in in Vunemi's browser as before, with a password or a code. For Google, \"Try another way\" now offers the password step. 0.6.5 said Google's refusal was fixed; on its own that change wasn't enough.",
+      "Google keeps a sign-in brought over from Chrome for only a few hours. When it ends, a note offers to sign in with Chrome again; if Chrome is still signed in, pressing Done is all it takes.",
+      "Vunemi now asks you before it opens a site you signed in to through Chrome, whatever your settings allow. A page of such a site that it reaches another way, through a link, shows it nothing.",
+      "Vunemi's browser now keeps its cookies encrypted on disk, with a key in your Keychain. Cookies saved before are encrypted once, the first time this version starts.",
     ],
     requirementsTitle: "You need",
     requirements: ["A Mac with Apple Silicon (M1 or later)", "macOS 14 or later", "Space for a model: the app shows each model's size before downloading"],

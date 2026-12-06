@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi：在你的 Mac 上运行的个人助理", description: "Vunemi 帮你处理日常事务。AI 在你的 Mac 上运行，无需 Vunemi 云账号；由你选择要连接的外部服务。" },
-    features: { title: "Vunemi 能做什么", description: "邮件、日历、文件、网页和 Mac 应用，配有确认卡片、撤销功能和明确的限制。Vunemi 0.6.5 的全部功能。" },
+    features: { title: "Vunemi 能做什么", description: "邮件、日历、文件、网页和 Mac 应用，配有确认卡片、撤销功能和明确的限制。Vunemi 0.6.6 的全部功能。" },
     screens: { title: "Vunemi 应用画面", description: "Mac 版 Vunemi 的真实画面，使用示例数据截取。" },
-    download: { title: "下载 Mac 版 Vunemi", description: "下载 Vunemi 0.6.5，适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。免费且开源。" },
+    download: { title: "下载 Mac 版 Vunemi", description: "下载 Vunemi 0.6.6，适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。免费且开源。" },
   },
   hero: {
     eyebrow: "Mac 上的个人助理",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi 的全部功能",
-    intro: "详细了解 Vunemi 0.6.5：如何与它协作、它能连接什么，以及你如何保持掌控。",
+    intro: "详细了解 Vunemi 0.6.6：如何与它协作、它能连接什么，以及你如何保持掌控。",
     chatTitle: "与 Vunemi 协作",
     chat: [
       { title: "先看计划", body: "遇到需要多个步骤的任务，Vunemi 可以先给出计划。你可以开始执行、编辑步骤或取消。" },
@@ -142,7 +142,7 @@ export default {
     partsLabel: "开关",
     connections: [
       { name: "文件", body: "只限你的桌面、文稿和下载文件夹。移动文件时会保留备份，绝不会覆盖已经存在的文件。它还能创建和打开归档，“把这个文件夹压缩一下”可以直接在对话中完成；没有这项功能时，也可以在访达中手动完成。它还能把 Word、PowerPoint、Excel 和 PDF 文件、网页等转换为保留标题和表格的 Markdown，方便用于笔记应用或其他助手；转换在你的 Mac 上进行，不联网，也绝不替换任何文件。没有这项功能时，Vunemi 仍能读取这些文件，只是表格会变成普通的文本行。", parts: "读取 · 写入（可撤销；删除的内容进入废纸篓）· 转换（图片、音频、文档、Markdown）" },
-      { name: "浏览器", body: "Vunemi 窗口中的浏览器，与你的 Chrome 或 Safari 分开。登录一次即可保持登录；随时可以接管控制。", parts: "读取网页 · 点击和输入" },
+      { name: "浏览器", body: "Vunemi 窗口中的浏览器，与你的 Chrome 或 Safari 分开。登录一次即可保持登录；随时可以接管控制。如果网站要求通行密钥或 Google 不允许，用 Chrome 登录，登录会回到这里。", parts: "读取网页 · 点击和输入" },
       { name: "航班和酒店", body: "在 Google Flights 和 Trivago 搜索，并以卡片展示结果。选择一张卡片即可在对话旁打开对应报价。你的航线或目的地、日期和人数会发送给 Google 或 Trivago。Vunemi 不会预订或付款。", parts: "Google Flights · Trivago" },
       { name: "邮件", body: "Mac 上“邮件”App 中的账户（无需密码）、Gmail（使用应用专用密码）、其他 IMAP/SMTP 账户，以及 Outlook（使用你自己的 Microsoft Entra 应用 ID）。发出的邮件会在发件箱等待 45 秒。一次性验证码和登录链接绝不会显示给模型。", parts: "读取 · 草稿 · 发送 · 整理" },
       { name: "日历", body: "你 Mac 上的日历，包括在“互联网账户”中添加的 Google 或 Outlook 日历。它无法邀请任何人。", parts: "读取 · 添加和修改（可撤销）" },
@@ -192,8 +192,11 @@ export default {
   downloadPage: {
     highlightsTitle: "本次更新",
     highlights: [
-      "在 Vunemi 的浏览器中登录 Google 时，会被“This browser or app may not be secure”拒绝。原因是启动后的第一个标签页和每个登录窗口都向网站自称 Electron。现在每个标签页和窗口都自称其所基于的 Chrome。",
-      "其他网站打开的“使用 Google 登录”窗口也是如此。如果 Google 仍然拒绝，请用其他方式登录该网站，或在你自己的浏览器中打开页面。",
+      "有些网站要求通行密钥，而 Google 不允许在 Vunemi 的浏览器中登录。现在你可以改用 Chrome（或 Edge、Brave、Chromium）登录：它以 Vunemi 自己的配置文件打开，点“完成”后，登录会回到 Vunemi 的浏览器。",
+      "不用它也行：像以前一样在 Vunemi 的浏览器中用密码或验证码登录。在 Google，“试试其他方式”现在会给出密码步骤。0.6.5 曾说 Google 的拒绝已修复；仅靠那项改动还不够。",
+      "从 Chrome 带来的登录，Google 只保留几个小时。到期后，会有提示请你再用 Chrome 登录；如果 Chrome 仍已登录，只需点“完成”。",
+      "现在，Vunemi 在打开你通过 Chrome 登录的网站之前会先问你，无论设置允许什么。它经由其他途径（例如链接）到达的这类网站页面，不会向它显示任何内容。",
+      "Vunemi 的浏览器现在把 Cookie 加密保存在磁盘上，密钥在你的钥匙串中。之前保存的 Cookie 会在此版本首次启动时加密一次。",
     ],
     title: "下载 Vunemi",
     intro: "免费且开源。适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。",

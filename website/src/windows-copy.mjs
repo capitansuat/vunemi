@@ -30,7 +30,7 @@ export const windowsCopy = {
     x64Button: "Download for x64",
     arm64Button: "Download for ARM (arm64)",
     notes: "Windows release notes",
-    updateNotes: ["Google sign-in in Vunemi's browser is no longer refused for saying Electron: every tab and window now says Chrome."],
+    updateNotes: ["Where a site needs a passkey or Google won't sign you in, you can now sign in with Edge or Chrome, and the sign-in comes back into Vunemi's browser. On Windows this was tried only with a test site, not yet with Google.", "Vunemi asks before it opens a site you signed in to that way, and its browser now keeps cookies encrypted on disk."],
   },
   tr: {
     title: "Windows için Vunemi (önizleme)",
@@ -57,7 +57,7 @@ export const windowsCopy = {
     x64Button: "x64 için indir",
     arm64Button: "ARM (arm64) için indir",
     notes: "Windows sürüm notları",
-    updateNotes: ["Vunemi'nin tarayıcısında Google girişi artık Electron dediği için reddedilmiyor: her sekme ve pencere Chrome diyor."],
+    updateNotes: ["Bir site passkey isterse ya da Google giriş yaptırmazsa artık Edge veya Chrome ile giriş yapabilirsin; giriş Vunemi'nin tarayıcısına gelir. Windows'ta bu yalnız bir deneme sitesiyle denendi, henüz Google ile değil.", "Vunemi böyle giriş yaptığın bir siteyi açmadan önce soruyor; tarayıcısı çerezleri artık diskte şifreli tutuyor."],
   },
   de: {
     title: "Vunemi für Windows (Vorschau)",
@@ -84,7 +84,7 @@ export const windowsCopy = {
     x64Button: "Für x64 herunterladen",
     arm64Button: "Für ARM (arm64) herunterladen",
     notes: "Versionshinweise für Windows",
-    updateNotes: ["Die Google-Anmeldung im Browser von Vunemi wird nicht mehr wegen „Electron“ abgelehnt: jeder Tab und jedes Fenster nennt sich Chrome."],
+    updateNotes: ["Will eine Seite einen Passkey oder lässt Google dich nicht an, kannst du dich jetzt mit Edge oder Chrome anmelden, und die Anmeldung kommt in den Browser von Vunemi. Unter Windows wurde das nur mit einer Testseite ausprobiert, noch nicht mit Google.", "Vunemi fragt, bevor es eine so angemeldete Seite öffnet, und sein Browser speichert Cookies jetzt verschlüsselt auf der Festplatte."],
   },
   fr: {
     title: "Vunemi pour Windows (aperçu)",
@@ -111,7 +111,7 @@ export const windowsCopy = {
     x64Button: "Télécharger pour x64",
     arm64Button: "Télécharger pour ARM (arm64)",
     notes: "Notes de version Windows",
-    updateNotes: ["Google ne refuse plus la connexion dans le navigateur de Vunemi parce qu'il se disait Electron : chaque onglet et fenêtre se dit Chrome."],
+    updateNotes: ["Si un site demande une clé d'accès ou si Google refuse la connexion, vous pouvez maintenant vous connecter avec Edge ou Chrome, et la connexion revient dans le navigateur de Vunemi. Sous Windows, essayé seulement avec un site de test, pas encore avec Google.", "Vunemi demande avant d'ouvrir un site où vous êtes connecté ainsi, et son navigateur garde maintenant les cookies chiffrés sur le disque."],
   },
   es: {
     title: "Vunemi para Windows (versión preliminar)",
@@ -138,7 +138,7 @@ export const windowsCopy = {
     x64Button: "Descargar para x64",
     arm64Button: "Descargar para ARM (arm64)",
     notes: "Notas de la versión para Windows",
-    updateNotes: ["Google ya no rechaza el inicio de sesión en el navegador de Vunemi por decir Electron: cada pestaña y ventana dice Chrome."],
+    updateNotes: ["Si un sitio pide una llave de acceso o Google no te deja entrar, ahora puedes iniciar sesión con Edge o Chrome, y la sesión vuelve al navegador de Vunemi. En Windows solo se probó con un sitio de prueba, aún no con Google.", "Vunemi pregunta antes de abrir un sitio en el que iniciaste sesión así, y su navegador guarda ahora las cookies cifradas en el disco."],
   },
   it: {
     title: "Vunemi per Windows (anteprima)",
@@ -165,7 +165,7 @@ export const windowsCopy = {
     x64Button: "Scarica per x64",
     arm64Button: "Scarica per ARM (arm64)",
     notes: "Note di rilascio per Windows",
-    updateNotes: ["Google non rifiuta più l'accesso nel browser di Vunemi perché si presentava come Electron: ogni scheda e finestra dice Chrome."],
+    updateNotes: ["Se un sito chiede una passkey o Google non ti fa accedere, ora puoi accedere con Edge o Chrome, e l'accesso torna nel browser di Vunemi. Su Windows è stato provato solo con un sito di prova, non ancora con Google.", "Vunemi chiede prima di aprire un sito a cui hai acceduto così, e il suo browser ora conserva i cookie cifrati sul disco."],
   },
   pt: {
     title: "Vunemi para Windows (prévia)",
@@ -192,7 +192,7 @@ export const windowsCopy = {
     x64Button: "Baixar para x64",
     arm64Button: "Baixar para ARM (arm64)",
     notes: "Notas da versão para Windows",
-    updateNotes: ["O Google não recusa mais o login no navegador do Vunemi por ele dizer Electron: cada aba e janela diz Chrome."],
+    updateNotes: ["Se um site pedir uma chave de acesso ou o Google não deixar entrar, agora você pode entrar com o Edge ou o Chrome, e o login volta para o navegador do Vunemi. No Windows isso foi testado só com um site de teste, ainda não com o Google.", "O Vunemi pergunta antes de abrir um site em que você entrou assim, e o navegador dele agora guarda os cookies criptografados no disco."],
   },
   ru: {
     title: "Vunemi для Windows (предварительная версия)",
@@ -219,7 +219,7 @@ export const windowsCopy = {
     x64Button: "Скачать для x64",
     arm64Button: "Скачать для ARM (arm64)",
     notes: "Примечания к выпуску для Windows",
-    updateNotes: ["Google больше не отклоняет вход в браузере Vunemi из-за «Electron»: каждая вкладка и окно представляются как Chrome."],
+    updateNotes: ["Если сайт просит ключ доступа или Google не пускает, теперь можно войти через Edge или Chrome, и вход перейдёт в браузер Vunemi. В Windows это проверено только на тестовом сайте, с Google ещё нет.", "Vunemi спрашивает, прежде чем открыть сайт, в который вы так вошли, а его браузер теперь хранит cookie на диске зашифрованными."],
   },
   ja: {
     title: "Windows 版 Vunemi(プレビュー)",
@@ -246,7 +246,7 @@ export const windowsCopy = {
     x64Button: "x64 版をダウンロード",
     arm64Button: "ARM(arm64)版をダウンロード",
     notes: "Windows 版リリースノート",
-    updateNotes: ["Vunemi のブラウザが Electron と名乗るために Google のサインインを拒否されることはなくなりました。すべてのタブとウインドウが Chrome と名乗ります。"],
+    updateNotes: ["パスキーが必要なサイトや、Googleがサインインを拒否する場合、EdgeまたはChromeでサインインできるようになり、サインインはVunemiのブラウザに戻ります。Windowsではテスト用サイトでのみ試しており、Googleではまだです。", "そうしてサインインしたサイトを開く前にVunemiが確認します。ブラウザのCookieはディスク上で暗号化して保存されるようになりました。"],
   },
   ko: {
     title: "Windows용 Vunemi(미리 보기)",
@@ -273,7 +273,7 @@ export const windowsCopy = {
     x64Button: "x64용 다운로드",
     arm64Button: "ARM(arm64)용 다운로드",
     notes: "Windows 릴리스 노트",
-    updateNotes: ["Vunemi 브라우저가 Electron이라고 알려 Google 로그인이 거부되는 일이 없어졌습니다. 모든 탭과 창이 Chrome이라고 알립니다."],
+    updateNotes: ["사이트가 패스키를 요구하거나 Google이 로그인을 막으면 이제 Edge나 Chrome으로 로그인할 수 있고, 로그인은 Vunemi 브라우저로 돌아옵니다. Windows에서는 테스트 사이트로만 시험했고 Google로는 아직입니다.", "Vunemi는 그렇게 로그인한 사이트를 열기 전에 묻고, 브라우저는 이제 쿠키를 디스크에 암호화해 저장합니다."],
   },
   zh: {
     title: "Windows 版 Vunemi(预览)",
@@ -300,6 +300,6 @@ export const windowsCopy = {
     x64Button: "下载 x64 版",
     arm64Button: "下载 ARM(arm64)版",
     notes: "Windows 版发布说明",
-    updateNotes: ["Vunemi 的浏览器不再因自称 Electron 而被 Google 拒绝登录：每个标签页和窗口都自称 Chrome。"],
+    updateNotes: ["如果网站要求通行密钥或 Google 不让登录，现在可以用 Edge 或 Chrome 登录，登录会回到 Vunemi 的浏览器。在 Windows 上只用测试网站试过，尚未用 Google 试过。", "Vunemi 在打开以这种方式登录的网站之前会先询问，它的浏览器现在把 Cookie 加密保存在磁盘上。"],
   },
 };
