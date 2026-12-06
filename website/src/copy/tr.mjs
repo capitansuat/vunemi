@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: Mac'inde çalışan kişisel asistan", description: "Vunemi günlük işlerde yardımcı olur. Yapay zekâ Mac'inde çalışır; Vunemi bulut hesabı gerekmez. Hangi dış hizmetlere bağlanacağını sen seçersin." },
-    features: { title: "Vunemi neler yapar?", description: "E-posta, takvim, dosyalar, web ve Mac uygulamaların; onay kartları, geri alma ve kesin sınırlarla. Vunemi 0.6.7'nin yapabildiği her şey." },
+    features: { title: "Vunemi neler yapar?", description: "E-posta, takvim, dosyalar, web ve Mac uygulamaların; onay kartları, geri alma ve kesin sınırlarla. Vunemi 0.6.8'nin yapabildiği her şey." },
     screens: { title: "Vunemi ekranları", description: "Mac için Vunemi uygulamasından, örnek verilerle çekilmiş gerçek ekranlar." },
-    download: { title: "Vunemi'yi Mac için indir", description: "Vunemi 0.6.7'yi Apple Silicon ve macOS 14 veya sonrası için indir. Ücretsiz ve açık kaynak." },
+    download: { title: "Vunemi'yi Mac için indir", description: "Vunemi 0.6.8'yi Apple Silicon ve macOS 14 veya sonrası için indir. Ücretsiz ve açık kaynak." },
   },
   hero: {
     eyebrow: "Mac için kişisel asistan",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi'nin yapabildiği her şey",
-    intro: "Ayrıntılarıyla Vunemi 0.6.7: onunla nasıl çalışırsın, nelere bağlanabilir ve kontrol nasıl sende kalır.",
+    intro: "Ayrıntılarıyla Vunemi 0.6.8: onunla nasıl çalışırsın, nelere bağlanabilir ve kontrol nasıl sende kalır.",
     chatTitle: "Vunemi ile çalışmak",
     chat: [
       { title: "Önce plan", body: "Birkaç adımlı bir işte Vunemi önce planı gösterebilir. Devam et, adımları düzenle ya da iptal et." },
@@ -142,7 +142,7 @@ export default {
     partsLabel: "Anahtarlar",
     connections: [
       { name: "Dosyalar", body: "Masaüstü, Belgeler ve İndirilenler klasörlerin; başka hiçbir yer. Bir dosyayı taşırken yedek alınır ve orada zaten olan bir dosyanın üzerine asla yazılmaz. Arşiv de oluşturup açar, böylece “bu klasörü zip'le” sohbette biter; bu olmadan Finder'la elle yapılır. Word, PowerPoint, Excel ve PDF dosyalarını, web sayfalarını ve daha fazlasını başlıkları ve tablolarıyla Markdown'a da çevirir; not uygulaması ya da başka bir asistan için. Bu iş Mac'inde, ağa çıkmadan yapılır ve hiçbir dosyanın yerine yazılmaz. Bu olmadan da Vunemi bu dosyaları okur, ama tablolar düz satır olarak gelir.", parts: "Okuma · Yazma (geri alınabilir; silinenler Çöp'e gider) · Dönüştürme (resim, ses, belge, Markdown)" },
-      { name: "Tarayıcı", body: "Chrome veya Safari'nden ayrı, Vunemi penceresindeki bir tarayıcı. Bir kez giriş yap, oturumun açık kalsın; istediğin an Kontrolü al. Bir site passkey isterse ya da Google izin vermezse Chrome ile giriş yap, giriş buraya gelir.", parts: "Sayfa okuma · Tıklama ve yazma" },
+      { name: "Tarayıcı", body: "Chrome veya Safari'nden ayrı olarak Vunemi içinde gezin; istediğin an kontrolü al. Google'a burada giriş yapabilirsin. macOS'te Gmail girişi ve uygulamayı tamamen kapatıp bir kez yeniden açtıktan sonra oturumun korunması doğrulandı. Google başka hesaplarda farklı kontroller uygulayabilir. Passkey beklerse sayfadan başka bir yöntem veya parola seç. Harici Chrome ile giriş seçeneği de var; doğrulanan bu akışta gerekmedi. Yerel passkey desteği, Apple'ın yetkilendirdiği imza ve profil gerektirir; herkese açık, kendi imzasını taşıyan sürümde etkin değildir. Mevcut iCloud/Chrome passkey'leri desteklenmez; fiziksel Touch ID doğrulanmadı.", parts: "Sayfa okuma · Tıklama ve yazma" },
       { name: "Uçuş ve otel", body: "Google Flights ve Trivago'da arar, seçenekleri kart olarak gösterir. Bir kartı seçince teklifi sohbetin yanında açılır. Rotan ya da gideceğin yer, tarihler ve kişi sayısı Google'a ya da Trivago'ya gider. Vunemi rezervasyon ya da ödeme yapmaz.", parts: "Google Flights · Trivago" },
       { name: "E-posta", body: "Mac'teki Mail uygulamasındaki hesaplar (parola gerekmez), Gmail (uygulama şifresiyle), diğer IMAP/SMTP hesapları ve Outlook (kendi Microsoft Entra uygulama kimliğinle). Giden e-posta Giden Kutusu'nda 45 saniye bekler. Tek kullanımlık kodlar ve giriş bağlantıları modele asla gösterilmez.", parts: "Okuma · Taslak · Gönderme · Düzenleme" },
       { name: "Takvim", body: "İnternet Hesapları'na eklediğin Google veya Outlook takvimleri dahil Mac'indeki takvimler. Kimseyi davet edemez.", parts: "Okuma · Ekleme ve değiştirme (geri alınabilir)" },
@@ -194,8 +194,8 @@ export default {
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
     highlights: [
-      "Bir sitenin \"Google ile giriş\"inde \"Chrome ile giriş yap\"a basınca Google \"400. That's an error.\" gösteriyordu: Vunemi, Chrome'a Google girişinin yalnız Vunemi'nin tarayıcısında geçerli bir adımını veriyordu. Artık Chrome sitenin kendisini açıyor: orada Google ile giriş yap, Bitti'ye bas.",
-      "\"Chrome'dan gelen Google girişin sona erdi\" notu artık başka bir sitenin \"Google ile giriş\"inde çıkmıyor; Google orada hesaplarını girişliyken de listeliyor.",
+      "Google'a Vunemi'nin gömülü tarayıcısında giriş yapabilirsin. macOS'te Gmail girişi ve uygulamayı tamamen kapatıp bir kez yeniden açtıktan sonra oturumun korunması doğrulandı. Google'ın her girişe izin vereceği garanti değildir.",
+      "Yerel passkey desteği, Apple'ın yetkilendirdiği imza ve profil gerektirir; herkese açık, kendi imzasını taşıyan sürümde etkin değildir. Mevcut iCloud/Chrome passkey'leri desteklenmez; fiziksel Touch ID doğrulanmadı.",
     ],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],

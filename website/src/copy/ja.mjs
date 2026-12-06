@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi：Mac の上で動くパーソナルアシスタント", description: "Vunemi は日々の作業を手伝います。AI は Mac 上で動作し、Vunemi のクラウドアカウントは不要です。外部サービスとの接続は自分で選べます。" },
-    features: { title: "Vunemi にできること", description: "メール、カレンダー、ファイル、Web、Mac のアプリ。承認カード、取り消し、はっきりした制限つき。Vunemi 0.6.7 の全機能です。" },
+    features: { title: "Vunemi にできること", description: "メール、カレンダー、ファイル、Web、Mac のアプリ。承認カード、取り消し、はっきりした制限つき。Vunemi 0.6.8 の全機能です。" },
     screens: { title: "Vunemi の画面", description: "Mac 版 Vunemi の実際の画面です。サンプルデータで撮影しています。" },
-    download: { title: "Mac 版 Vunemi をダウンロード", description: "Vunemi 0.6.7 をダウンロード。Apple シリコン搭載、macOS 14 以降の Mac 向け。無料でオープンソースです。" },
+    download: { title: "Mac 版 Vunemi をダウンロード", description: "Vunemi 0.6.8 をダウンロード。Apple シリコン搭載、macOS 14 以降の Mac 向け。無料でオープンソースです。" },
   },
   hero: {
     eyebrow: "Mac のためのパーソナルアシスタント",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi にできることのすべて",
-    intro: "Vunemi 0.6.7 の詳細です。使い方、接続できるもの、そしてあなたが主導権を保つしくみを紹介します。",
+    intro: "Vunemi 0.6.8 の詳細です。使い方、接続できるもの、そしてあなたが主導権を保つしくみを紹介します。",
     chatTitle: "Vunemi との作業",
     chat: [
       { title: "まず計画", body: "いくつかの手順が必要なタスクでは、Vunemi が先に計画を示せます。そのまま進める、手順を編集する、キャンセルする、から選べます。" },
@@ -142,7 +142,7 @@ export default {
     partsLabel: "スイッチ",
     connections: [
       { name: "ファイル", body: "デスクトップ、書類、ダウンロードの各フォルダだけ。それ以外には触れません。ファイルを移動するときはバックアップを残し、すでにあるファイルを上書きすることはありません。アーカイブの作成と展開もできるので、「このフォルダを zip にして」がチャットの中で完了します。これがなくても Finder で手作業でできます。Word、PowerPoint、Excel、PDF のファイルや Web ページなどを、見出しと表を保ったまま Markdown に変換することもできます。メモアプリや別のアシスタントで使うためのもので、変換は Mac 上でネットワークに接続せずに行われ、ファイルを置き換えることはありません。これがなくても Vunemi はこれらのファイルを読めますが、表はただの行になります。", parts: "読み取り・書き込み（取り消し可。削除したものはゴミ箱へ）・変換（画像、音声、書類、Markdown）" },
-      { name: "ブラウザ", body: "Chrome や Safari とは別の、Vunemi のウインドウ内のブラウザです。一度ログインすればそのまま。いつでも操作を代われます。パスキーが必要なサイトや、Googleが許可しない場合は、Chromeでサインインすればここに戻ってきます。", parts: "ページの読み取り・クリックと入力" },
+      { name: "ブラウザ", body: "Chrome や Safari とは別に、Vunemi 内で閲覧でき、いつでも自分で操作できます。ここで Google にログインできます。macOS では、Gmail へのログインと、アプリを完全に終了して一度開き直した後のログイン状態の保持を確認しました。他のアカウントでは Google が別の確認を求める場合があります。パスキー待ちになったら、ページ上で別の方法やパスワードを選んでください。外部の Chrome でのログインも引き続き利用できますが、今回確認した手順では不要でした。 ネイティブのパスキー対応には Apple が認可した署名とプロファイルが必要で、公開中の自己署名版では無効です。既存の iCloud や Chrome のパスキーには対応しておらず、実機の Touch ID センサーの使用も未確認です。", parts: "ページの読み取り・クリックと入力" },
       { name: "フライトとホテル", body: "Google Flights と Trivago で検索し、候補をカードで表示します。カードを選ぶと、そのオファーがチャットの横に開きます。経路や目的地、日付、人数は Google または Trivago に送信されます。Vunemi は予約も支払いもしません。", parts: "Google Flights · Trivago" },
       { name: "メール", body: "Mac の「メール」App のアカウント（パスワード不要）、Gmail（アプリパスワードを使用）、その他の IMAP/SMTP アカウント、Outlook（ご自身の Microsoft Entra アプリ ID を使用）。送信メールは送信トレイで 45 秒間待機します。ワンタイムコードやログイン用リンクがモデルに見えることはありません。", parts: "読み取り・下書き・送信・整理" },
       { name: "カレンダー", body: "「インターネットアカウント」で追加した Google や Outlook のカレンダーを含む、Mac 上のカレンダー。誰かを招待することはできません。", parts: "読み取り・追加と変更（取り消し可）" },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "このバージョンの新機能",
     highlights: [
-      "サイトの「Googleでログイン」で「Chromeでサインイン」を押すと、Googleの「400. That's an error.」が出ていました。VunemiがChromeに、Vunemiのブラウザでしか通用しないGoogleのサインイン途中の画面を渡していたためです。今後はChromeがそのサイト自体を開くので、そこでGoogleでログインして「完了」を押してください。",
-      "Chromeから引き継いだGoogleのサインインが切れたという案内は、他サイトの「Googleでログイン」では表示されなくなりました。そこではサインイン中でもGoogleがアカウント一覧を出すためです。",
+      "Vunemi の内蔵ブラウザから Google に直接ログインできます。macOS で Gmail へのログインと、アプリを完全に終了して一度開き直した後のログイン維持を確認しました。Google がすべてのログインを許可する保証はありません。",
+      "ネイティブのパスキー対応には Apple が認可した署名とプロファイルが必要で、公開中の自己署名版では無効です。既存の iCloud や Chrome のパスキーには対応しておらず、実機の Touch ID センサーの使用も未確認です。",
     ],
     title: "Vunemi をダウンロード",
     intro: "無料でオープンソース。Apple シリコン搭載、macOS 14 以降の Mac 向けです。",

@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: un asistente personal que funciona en tu Mac", description: "Vunemi ayuda con las tareas diarias. La IA funciona en tu Mac, sin cuenta en la nube de Vunemi. Tú eliges qué servicios externos conectar." },
-    features: { title: "Qué hace Vunemi", description: "Correo, calendario, archivos, la web y tus apps del Mac, con tarjetas de aprobación, deshacer y límites claros. Todo lo que puede hacer Vunemi 0.6.7." },
+    features: { title: "Qué hace Vunemi", description: "Correo, calendario, archivos, la web y tus apps del Mac, con tarjetas de aprobación, deshacer y límites claros. Todo lo que puede hacer Vunemi 0.6.8." },
     screens: { title: "Pantallas de Vunemi", description: "Pantallas reales de la app Vunemi para Mac, capturadas con datos de ejemplo." },
-    download: { title: "Descarga Vunemi para Mac", description: "Descarga Vunemi 0.6.7 para Mac con Apple Silicon y macOS 14 o posterior. Gratis y de código abierto." },
+    download: { title: "Descarga Vunemi para Mac", description: "Descarga Vunemi 0.6.8 para Mac con Apple Silicon y macOS 14 o posterior. Gratis y de código abierto." },
   },
   hero: {
     eyebrow: "Asistente personal para Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Todo lo que puede hacer Vunemi",
-    intro: "Vunemi 0.6.7 en detalle: cómo trabajas con él, con qué se puede conectar y cómo mantienes el control.",
+    intro: "Vunemi 0.6.8 en detalle: cómo trabajas con él, con qué se puede conectar y cómo mantienes el control.",
     chatTitle: "Trabajar con Vunemi",
     chat: [
       { title: "Primero, el plan", body: "En una tarea de varios pasos, Vunemi puede mostrarte antes el plan. Adelante, edita los pasos o cancela." },
@@ -142,7 +142,7 @@ export default {
     partsLabel: "Interruptores",
     connections: [
       { name: "Archivos", body: "Tus carpetas Escritorio, Documentos y Descargas, nada más. Al mover un archivo se guarda una copia de seguridad y nunca se sobrescribe un archivo que ya esté ahí. También crea y abre archivos comprimidos, para que «comprime esta carpeta» termine en el chat; sin eso, se hace a mano en el Finder. También convierte a Markdown archivos de Word, PowerPoint, Excel y PDF, páginas web y más, con sus títulos y tablas, para una app de notas u otro asistente; lo hace en tu Mac sin acceso a la red y nunca reemplaza un archivo. Sin ello, Vunemi sigue leyendo esos archivos, pero las tablas llegan como líneas sueltas.", parts: "Lectura · Escritura (se puede deshacer; lo borrado va a la Papelera) · Conversión (imágenes, audio, documentos, Markdown)" },
-      { name: "Navegador", body: "Un navegador dentro de la ventana de Vunemi, separado de tu Chrome o Safari. Inicia sesión una vez y sigue conectado; toma el control cuando quieras. Si un sitio pide una llave de acceso o Google no lo permite, inicia sesión con Chrome y la sesión vuelve aquí.", parts: "Leer páginas · Hacer clic y escribir" },
+      { name: "Navegador", body: "Navega dentro de Vunemi, por separado de Chrome o Safari, y toma el control cuando quieras. Puedes iniciar sesión en Google aquí. En macOS se verificaron el acceso a Gmail y la conservación de la sesión tras cerrar por completo y volver a abrir la app una vez. Google puede exigir otras comprobaciones a otras cuentas. Si espera una llave de acceso, elige otro método o tu contraseña en la página. El acceso mediante Chrome externo sigue disponible; no hizo falta en este flujo verificado. Las llaves de acceso nativas requieren firma y perfil autorizados por Apple y no están activas en la versión pública autofirmada. No se admiten las llaves existentes de iCloud/Chrome; el uso del sensor Touch ID no está verificado.", parts: "Leer páginas · Hacer clic y escribir" },
       { name: "Vuelos y hoteles", body: "Busca en Google Flights y Trivago y muestra las opciones como tarjetas. Al elegir una tarjeta, su oferta se abre junto al chat. Tu ruta o destino, las fechas y el número de viajeros se envían a Google o a Trivago. Vunemi no reserva ni paga.", parts: "Google Flights · Trivago" },
       { name: "Correo", body: "Las cuentas de la app Mail de tu Mac (sin contraseña), Gmail (con contraseña de aplicación), otras cuentas IMAP/SMTP y Outlook (con tu propio ID de aplicación de Microsoft Entra). El correo saliente espera 45 segundos en la Bandeja de salida. Los códigos de un solo uso y los enlaces de acceso nunca se muestran al modelo.", parts: "Lectura · Borradores · Envío · Organización" },
       { name: "Calendario", body: "Los calendarios de tu Mac, incluidos los de Google u Outlook añadidos en Cuentas de internet. No puede invitar a nadie.", parts: "Lectura · Añadir y cambiar (se puede deshacer)" },
@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Novedades de esta versión",
     highlights: [
-      "En el «Iniciar sesión con Google» de un sitio, «Iniciar sesión con Chrome» mostraba «400. That's an error.» de Google: Vunemi daba a Chrome un paso del inicio de sesión que solo vale en su navegador. Ahora Chrome abre el propio sitio: inicia sesión con Google allí y pulsa Listo.",
-      "La nota que decía que tu sesión de Google traída de Chrome había caducado ya no aparece en el «Iniciar sesión con Google» de otro sitio, donde Google lista tus cuentas aunque hayas iniciado sesión.",
+      "Inicia sesión en Google directamente en el navegador integrado de Vunemi. En macOS se verificaron el acceso a Gmail y la conservación de la sesión tras un reinicio completo de la app. Esto no garantiza que Google acepte todos los inicios de sesión.",
+      "Las llaves de acceso nativas requieren firma y perfil autorizados por Apple y no están activas en la versión pública autofirmada. No se admiten las llaves existentes de iCloud/Chrome; el uso del sensor Touch ID no está verificado.",
     ],
     title: "Descarga Vunemi",
     intro: "Gratis y de código abierto. Para Mac con Apple Silicon y macOS 14 o posterior.",
