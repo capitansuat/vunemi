@@ -80,7 +80,14 @@ export async function openOnMac(binary: string, args: string[], deps: MacLaunchD
       if (!m) continue;
       const command = m[2]!;
       if (!command.startsWith(binary + " ") || command.includes("--type=")) continue;
-      if (profile && !command.split(" ").includes(profile)) continue;
+      // ps prints arguments without quoting: splitting on spaces breaks Application Support.
+      // The profile argument must end before the next flag/URL, not a neighbouring profile suffix.
+      if (profile) {
+        const at = command.indexOf(` ${profile}`);
+        if (at < 0) continue;
+        const rest = command.slice(at + profile.length + 1);
+        if (rest !== "" && !/^ (?:--|https?:\/\/)/.test(rest)) continue;
+      }
       return Number(m[1]);
     }
     return null;

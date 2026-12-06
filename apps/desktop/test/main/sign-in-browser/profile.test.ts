@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { openOnMac, quitBrowser, readProfileCookies } from "../../../src/main/sign-in-browser/profile.js";
 
 const fixture = fileURLToPath(new URL("../fixtures/fake-cdp-browser.mjs", import.meta.url));
@@ -60,6 +60,27 @@ describe("starting the browser on a Mac", () => {
     });
     expect(runs).toEqual([["open", "-na", "/Applications/Google Chrome.app", "--args", "--user-data-dir=/p", "--no-first-run", "https://shop.example/"]]);
     expect(browser.pid).toBe(202);
+  });
+
+  it("finds the exact profile when its Application Support path contains spaces", async () => {
+    vi.useFakeTimers();
+    try {
+      const profile = "--user-data-dir=/Users/test/Library/Application Support/Vunemi/sign-in-browser";
+      const pending = openOnMac(binary, [profile, "--no-first-run", "https://shop.example/"], {
+        run: () => {},
+        list: () => [
+          `101 ${binary} ${profile}-other --no-first-run`,
+          `102 ${binary} ${profile} backup --no-first-run`,
+          `202 ${binary} ${profile} --no-first-run https://shop.example/`,
+        ],
+        pollMs: 15_000,
+      });
+      const result = expect(pending).resolves.toMatchObject({ pid: 202 });
+      await vi.advanceTimersByTimeAsync(15_000);
+      await result;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says it exited once its process is gone", async () => {
