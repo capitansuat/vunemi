@@ -15,7 +15,7 @@ export const linuxCopy = {
     appImageButton: "Download AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Linux release notes",
-    updateNotes: ["Where a site needs a passkey or Google won't sign you in, you can now sign in with Chrome or Chromium (not the snap package), and the sign-in comes back into Vunemi's browser. On Linux this was tried only with a test site, not yet with Google.", "Vunemi asks before it opens a site you signed in to that way, and its browser now keeps cookies encrypted on disk where GNOME Keyring or KWallet is available."],
+    updateNotes: ["On a site's \"Sign in with Google\", pressing \"Sign in with Chrome\" showed Google's \"400. That's an error.\" Vunemi handed Chrome a step of Google's sign-in that only works in Vunemi's browser. Now Chrome opens the site itself: sign in with Google there and press Done."],
   },
   de: {
     title: "Vunemi für Linux (Vorschau)",
@@ -31,7 +31,7 @@ export const linuxCopy = {
     appImageButton: "Download AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Linux-Versionshinweise",
-    updateNotes: ["Will eine Seite einen Passkey oder lässt Google dich nicht an, kannst du dich jetzt mit Chrome oder Chromium (nicht dem Snap-Paket) anmelden, und die Anmeldung kommt in den Browser von Vunemi. Unter Linux nur mit einer Testseite ausprobiert, noch nicht mit Google.", "Vunemi fragt, bevor es eine so angemeldete Seite öffnet, und sein Browser speichert Cookies jetzt verschlüsselt, wo GNOME Keyring oder KWallet da ist."],
+    updateNotes: ["Bei „Mit Google anmelden“ auf einer Seite zeigte „Mit Chrome anmelden“ Googles „400. That's an error.“: Vunemi gab Chrome einen Schritt der Google-Anmeldung, der nur im Browser von Vunemi gilt. Jetzt öffnet Chrome die Seite selbst: Melde dich dort mit Google an und drück Fertig."],
   },
   es: {
     title: "Vunemi para Linux (versión preliminar)",
@@ -47,7 +47,7 @@ export const linuxCopy = {
     appImageButton: "Descargar AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Notas de la versión para Linux",
-    updateNotes: ["Si un sitio pide una llave de acceso o Google no te deja entrar, ahora puedes iniciar sesión con Chrome o Chromium (no el paquete snap), y la sesión vuelve al navegador de Vunemi. En Linux solo se probó con un sitio de prueba, aún no con Google.", "Vunemi pregunta antes de abrir un sitio en el que iniciaste sesión así, y su navegador cifra ahora las cookies en el disco si hay GNOME Keyring o KWallet."],
+    updateNotes: ["En el «Iniciar sesión con Google» de un sitio, «Iniciar sesión con Chrome» mostraba «400. That's an error.» de Google: Vunemi daba a Chrome un paso del inicio de sesión que solo vale en su navegador. Ahora Chrome abre el propio sitio: inicia sesión con Google allí y pulsa Listo."],
   },
   fr: {
     title: "Vunemi pour Linux (préversion)",
@@ -63,7 +63,7 @@ export const linuxCopy = {
     appImageButton: "Télécharger l’AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Notes de version Linux",
-    updateNotes: ["Si un site demande une clé d'accès ou si Google refuse, vous pouvez maintenant vous connecter avec Chrome ou Chromium (pas le paquet snap), et la connexion revient dans le navigateur de Vunemi. Sous Linux, essayé seulement avec un site de test, pas encore avec Google.", "Vunemi demande avant d'ouvrir un site où vous êtes connecté ainsi, et son navigateur chiffre maintenant ses cookies sur le disque quand GNOME Keyring ou KWallet est présent."],
+    updateNotes: ["Sur le « Se connecter avec Google » d'un site, « Se connecter avec Chrome » affichait « 400. That's an error. » de Google : Vunemi donnait à Chrome une étape de connexion valable seulement dans son navigateur. Chrome ouvre maintenant le site lui-même : connectez-vous avec Google puis Terminé."],
   },
   it: {
     title: "Vunemi per Linux (anteprima)",
@@ -79,7 +79,7 @@ export const linuxCopy = {
     appImageButton: "Scarica l’AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Note di rilascio per Linux",
-    updateNotes: ["Se un sito chiede una passkey o Google non ti fa accedere, ora puoi accedere con Chrome o Chromium (non il pacchetto snap), e l'accesso torna nel browser di Vunemi. Su Linux provato solo con un sito di prova, non ancora con Google.", "Vunemi chiede prima di aprire un sito a cui hai acceduto così, e il suo browser ora cifra i cookie sul disco se c'è GNOME Keyring o KWallet."],
+    updateNotes: ["Nel «Accedi con Google» di un sito, «Accedi con Chrome» mostrava «400. That's an error.» di Google: Vunemi passava a Chrome un passaggio dell'accesso valido solo nel suo browser. Ora Chrome apre il sito stesso: accedi lì con Google e premi Fatto."],
   },
   tr: {
     title: "Linux için Vunemi (önizleme)",
@@ -95,7 +95,7 @@ export const linuxCopy = {
     appImageButton: "AppImage indir",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Linux sürüm notları",
-    updateNotes: ["Bir site passkey isterse ya da Google giriş yaptırmazsa artık Chrome veya Chromium (snap paketi değil) ile giriş yapabilirsin; giriş Vunemi'nin tarayıcısına gelir. Linux'ta bu yalnız bir deneme sitesiyle denendi, henüz Google ile değil.", "Vunemi böyle giriş yaptığın bir siteyi açmadan önce soruyor; GNOME Keyring ya da KWallet varsa tarayıcısı çerezleri artık diskte şifreli tutuyor."],
+    updateNotes: ["Bir sitenin \"Google ile giriş\"inde \"Chrome ile giriş yap\"a basınca Google \"400. That's an error.\" gösteriyordu: Vunemi, Chrome'a Google girişinin yalnız Vunemi'nin tarayıcısında geçerli bir adımını veriyordu. Artık Chrome sitenin kendisini açıyor: orada Google ile giriş yap, Bitti'ye bas."],
   },
   pt: {
     title: "Vunemi para Linux (prévia)",
@@ -111,7 +111,7 @@ export const linuxCopy = {
     appImageButton: "Baixar AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Notas da versão para Linux",
-    updateNotes: ["Se um site pedir uma chave de acesso ou o Google não deixar entrar, agora você pode entrar com o Chrome ou o Chromium (não o pacote snap), e o login volta para o navegador do Vunemi. No Linux, testado só com um site de teste, ainda não com o Google.", "O Vunemi pergunta antes de abrir um site em que você entrou assim, e o navegador dele agora criptografa os cookies no disco quando há GNOME Keyring ou KWallet."],
+    updateNotes: ["No \"Fazer login com o Google\" de um site, \"Entrar com o Chrome\" mostrava \"400. That's an error.\" do Google: o Vunemi entregava ao Chrome uma etapa do login que só vale no navegador dele. Agora o Chrome abre o próprio site: entre com o Google lá e toque em Concluído."],
   },
   ru: {
     title: "Vunemi для Linux (предварительная версия)",
@@ -127,7 +127,7 @@ export const linuxCopy = {
     appImageButton: "Скачать AppImage",
     archNames: {"x64": "x64", "arm64": "ARM (arm64)"},
     notes: "Примечания к выпуску для Linux",
-    updateNotes: ["Если сайт просит ключ доступа или Google не пускает, теперь можно войти через Chrome или Chromium (не snap-пакет), и вход перейдёт в браузер Vunemi. В Linux проверено только на тестовом сайте, с Google ещё нет.", "Vunemi спрашивает, прежде чем открыть сайт, в который вы так вошли, а его браузер теперь шифрует cookie на диске, если есть GNOME Keyring или KWallet."],
+    updateNotes: ["На кнопке «Войти через Google» какого-либо сайта «Войти через Chrome» показывало «400. That's an error.» от Google: Vunemi передавал Chrome шаг входа, который работает только в браузере Vunemi. Теперь Chrome открывает сам сайт: войдите там через Google и нажмите «Готово»."],
   },
   zh: {
     title: "Vunemi Linux 版（预览）",
@@ -143,7 +143,7 @@ export const linuxCopy = {
     appImageButton: "下载 AppImage",
     archNames: {"x64": "x64", "arm64": "ARM（arm64）"},
     notes: "Linux 版发布说明",
-    updateNotes: ["如果网站要求通行密钥或 Google 不让登录，现在可以用 Chrome 或 Chromium（不是 snap 包）登录，登录会回到 Vunemi 的浏览器。在 Linux 上只用测试网站试过，尚未用 Google 试过。", "Vunemi 在打开以这种方式登录的网站之前会先询问；有 GNOME Keyring 或 KWallet 时，它的浏览器会把 Cookie 加密保存在磁盘上。"],
+    updateNotes: ["在网站的“使用 Google 账号登录”中，点“用 Chrome 登录”会出现 Google 的“400. That's an error.”：Vunemi 把只在它自己浏览器里有效的 Google 登录中间步骤交给了 Chrome。现在 Chrome 会直接打开该网站：在那里用 Google 登录，再点“完成”。"],
   },
   ja: {
     title: "Linux 版 Vunemi（プレビュー）",
@@ -159,7 +159,7 @@ export const linuxCopy = {
     appImageButton: "AppImage をダウンロード",
     archNames: {"x64": "x64", "arm64": "ARM（arm64）"},
     notes: "Linux 版リリースノート",
-    updateNotes: ["パスキーが必要なサイトや、Googleがサインインを拒否する場合、ChromeまたはChromium（snapパッケージ以外）でサインインできるようになり、サインインはVunemiのブラウザに戻ります。Linuxではテスト用サイトでのみ試しており、Googleではまだです。", "そうしてサインインしたサイトを開く前にVunemiが確認します。GNOME KeyringかKWalletがあれば、ブラウザのCookieはディスク上で暗号化されます。"],
+    updateNotes: ["サイトの「Googleでログイン」で「Chromeでサインイン」を押すと、Googleの「400. That's an error.」が出ていました。VunemiがChromeに、Vunemiのブラウザでしか通用しないGoogleのサインイン途中の画面を渡していたためです。今後はChromeがそのサイト自体を開くので、そこでGoogleでログインして「完了」を押してください。"],
   },
   ko: {
     title: "Linux용 Vunemi(미리 보기)",
@@ -175,6 +175,6 @@ export const linuxCopy = {
     appImageButton: "AppImage 다운로드",
     archNames: {"x64": "x64", "arm64": "ARM(arm64)"},
     notes: "Linux 릴리스 노트",
-    updateNotes: ["사이트가 패스키를 요구하거나 Google이 로그인을 막으면 이제 Chrome이나 Chromium(snap 패키지 제외)으로 로그인할 수 있고, 로그인은 Vunemi 브라우저로 돌아옵니다. Linux에서는 테스트 사이트로만 시험했고 Google로는 아직입니다.", "Vunemi는 그렇게 로그인한 사이트를 열기 전에 묻고, GNOME Keyring이나 KWallet이 있으면 브라우저가 쿠키를 디스크에 암호화해 저장합니다."],
+    updateNotes: ["사이트의 \"Google로 로그인\"에서 \"Chrome으로 로그인\"을 누르면 Google의 \"400. That's an error.\"가 나왔습니다. Vunemi가 Vunemi 브라우저에서만 통하는 Google 로그인 중간 단계를 Chrome에 넘겼기 때문입니다. 이제 Chrome이 그 사이트 자체를 엽니다. 거기서 Google로 로그인하고 완료를 누르세요."],
   },
 };

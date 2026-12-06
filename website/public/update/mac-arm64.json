@@ -1,95 +1,62 @@
 {
-  "currentRelease": "0.6.6",
+  "currentRelease": "0.6.7",
   "releases": [
     {
-      "version": "0.6.6",
+      "version": "0.6.7",
       "updateTo": {
-        "version": "0.6.6",
-        "name": "Vunemi 0.6.6",
+        "version": "0.6.7",
+        "name": "Vunemi 0.6.7",
         "pub_date": "2026-12-06T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.6/Vunemi-0.6.6-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.7/Vunemi-0.6.7-arm64.zip"
       }
     }
   ],
   "sizeMb": 243,
   "notes": {
     "en": [
-      "Some sites ask for a passkey, and Google won't sign you in inside Vunemi's browser. Now you can sign in with Chrome (or Edge, Brave, Chromium) instead: it opens with Vunemi's own profile, and when you press Done the sign-in comes back into Vunemi's browser.",
-      "Without it, sign in in Vunemi's browser as before, with a password or a code. For Google, \"Try another way\" now offers the password step. 0.6.5 said Google's refusal was fixed; on its own that change wasn't enough.",
-      "Google keeps a sign-in brought over from Chrome for only a few hours. When it ends, a note offers to sign in with Chrome again; if Chrome is still signed in, pressing Done is all it takes.",
-      "Vunemi now asks you before it opens a site you signed in to through Chrome, whatever your settings allow. A page of such a site that it reaches another way, through a link, shows it nothing.",
-      "Vunemi's browser now keeps its cookies encrypted on disk, with a key in your Keychain. Cookies saved before are encrypted once, the first time this version starts."
+      "On a site's \"Sign in with Google\", pressing \"Sign in with Chrome\" showed Google's \"400. That's an error.\" Vunemi handed Chrome a step of Google's sign-in that only works in Vunemi's browser. Now Chrome opens the site itself: sign in with Google there and press Done.",
+      "The note saying your Google sign-in from Chrome has ended no longer appears on another site's \"Sign in with Google\", where Google lists your accounts even while you are signed in."
     ],
     "de": [
-      "Manche Seiten wollen einen Passkey, und Google lässt dich im Browser von Vunemi nicht anmelden. Jetzt kannst du dich stattdessen mit Chrome (oder Edge, Brave, Chromium) anmelden: Es öffnet sich mit Vunemis eigenem Profil, und mit Fertig kommt die Anmeldung zurück.",
-      "Ohne das meldest du dich im Browser von Vunemi wie bisher mit Passwort oder Code an. Bei Google bietet „Andere Option wählen“ jetzt den Passwortschritt an. 0.6.5 sagte, Googles Ablehnung sei behoben; allein reichte diese Änderung nicht.",
-      "Google behält eine aus Chrome übernommene Anmeldung nur ein paar Stunden. Läuft sie ab, bietet ein Hinweis an, dich erneut mit Chrome anzumelden; ist Chrome noch angemeldet, genügt Fertig.",
-      "Vunemi fragt dich jetzt, bevor es eine Seite öffnet, bei der du dich über Chrome angemeldet hast, egal was deine Einstellungen erlauben. Erreicht es eine Seite davon auf anderem Weg, über einen Link, sieht es nichts davon.",
-      "Der Browser von Vunemi speichert seine Cookies jetzt verschlüsselt auf der Festplatte, mit einem Schlüssel im Schlüsselbund. Früher gespeicherte Cookies werden beim ersten Start dieser Version einmal verschlüsselt."
+      "Bei „Mit Google anmelden“ auf einer Seite zeigte „Mit Chrome anmelden“ Googles „400. That's an error.“: Vunemi gab Chrome einen Schritt der Google-Anmeldung, der nur im Browser von Vunemi gilt. Jetzt öffnet Chrome die Seite selbst: Melde dich dort mit Google an und drück Fertig.",
+      "Der Hinweis, deine Google-Anmeldung aus Chrome sei abgelaufen, erscheint nicht mehr bei „Mit Google anmelden“ anderer Seiten; dort listet Google deine Konten auch, wenn du angemeldet bist."
     ],
     "es": [
-      "Algunos sitios piden una llave de acceso, y Google no te deja iniciar sesión en el navegador de Vunemi. Ahora puedes iniciar sesión con Chrome (o Edge, Brave, Chromium): se abre con el perfil propio de Vunemi y, al pulsar Listo, la sesión vuelve a Vunemi.",
-      "Sin esto, inicia sesión en el navegador de Vunemi como antes, con contraseña o código. En Google, «Probar otra manera» ahora ofrece la contraseña. 0.6.5 decía que el rechazo de Google estaba resuelto; ese cambio solo no bastaba.",
-      "Google mantiene una sesión traída de Chrome solo unas horas. Cuando caduca, una nota ofrece iniciar sesión con Chrome de nuevo; si Chrome sigue conectado, basta con pulsar Listo.",
-      "Vunemi ahora te pregunta antes de abrir un sitio en el que iniciaste sesión con Chrome, permitan lo que permitan tus ajustes. Una página de ese sitio a la que llega por otro camino, un enlace, no le muestra nada.",
-      "El navegador de Vunemi guarda ahora sus cookies cifradas en el disco, con una clave en tu llavero. Las cookies guardadas antes se cifran una vez, la primera vez que se abre esta versión."
+      "En el «Iniciar sesión con Google» de un sitio, «Iniciar sesión con Chrome» mostraba «400. That's an error.» de Google: Vunemi daba a Chrome un paso del inicio de sesión que solo vale en su navegador. Ahora Chrome abre el propio sitio: inicia sesión con Google allí y pulsa Listo.",
+      "La nota que decía que tu sesión de Google traída de Chrome había caducado ya no aparece en el «Iniciar sesión con Google» de otro sitio, donde Google lista tus cuentas aunque hayas iniciado sesión."
     ],
     "fr": [
-      "Certains sites demandent une clé d'accès, et Google refuse la connexion dans le navigateur de Vunemi. Vous pouvez maintenant vous connecter avec Chrome (ou Edge, Brave, Chromium) : il s'ouvre avec le profil de Vunemi, et Terminé ramène la connexion dans Vunemi.",
-      "Sans cela, connectez-vous dans le navigateur de Vunemi comme avant, avec un mot de passe ou un code. Chez Google, « Essayer une autre méthode » propose maintenant le mot de passe. 0.6.5 annonçait ce refus corrigé ; ce changement seul ne suffisait pas.",
-      "Google ne garde une connexion venue de Chrome que quelques heures. Quand elle prend fin, une note propose de vous reconnecter avec Chrome ; si Chrome est encore connecté, il suffit d'appuyer sur Terminé.",
-      "Vunemi vous demande maintenant avant d'ouvrir un site où vous vous êtes connecté via Chrome, quels que soient vos réglages. Une page d'un tel site atteinte autrement, par un lien, ne lui montre rien.",
-      "Le navigateur de Vunemi garde maintenant ses cookies chiffrés sur le disque, avec une clé dans votre trousseau. Les cookies enregistrés avant sont chiffrés une fois, au premier lancement de cette version."
+      "Sur le « Se connecter avec Google » d'un site, « Se connecter avec Chrome » affichait « 400. That's an error. » de Google : Vunemi donnait à Chrome une étape de connexion valable seulement dans son navigateur. Chrome ouvre maintenant le site lui-même : connectez-vous avec Google puis Terminé.",
+      "La note indiquant que votre connexion Google venue de Chrome a pris fin n'apparaît plus sur le « Se connecter avec Google » d'un autre site, où Google liste vos comptes même quand vous êtes connecté."
     ],
     "it": [
-      "Alcuni siti chiedono una passkey, e Google non ti fa accedere nel browser di Vunemi. Ora puoi accedere con Chrome (o Edge, Brave, Chromium): si apre con il profilo di Vunemi e, quando premi Fatto, l'accesso torna nel browser di Vunemi.",
-      "Senza questo, accedi nel browser di Vunemi come prima, con password o codice. Su Google, «Prova un altro metodo» ora offre il passaggio della password. 0.6.5 diceva che il rifiuto di Google era risolto; da sola quella modifica non bastava.",
-      "Google mantiene un accesso portato da Chrome solo per poche ore. Quando scade, una nota propone di accedere di nuovo con Chrome; se Chrome è ancora connesso, basta premere Fatto.",
-      "Vunemi ora ti chiede prima di aprire un sito a cui hai acceduto tramite Chrome, qualunque cosa consentano le tue impostazioni. Una pagina di quel sito raggiunta in altro modo, da un link, non gli mostra nulla.",
-      "Il browser di Vunemi ora conserva i cookie cifrati sul disco, con una chiave nel tuo portachiavi. I cookie salvati prima vengono cifrati una volta, al primo avvio di questa versione."
+      "Nel «Accedi con Google» di un sito, «Accedi con Chrome» mostrava «400. That's an error.» di Google: Vunemi passava a Chrome un passaggio dell'accesso valido solo nel suo browser. Ora Chrome apre il sito stesso: accedi lì con Google e premi Fatto.",
+      "La nota che diceva che l'accesso a Google da Chrome era scaduto non compare più nel «Accedi con Google» di un altro sito, dove Google elenca i tuoi account anche quando sei connesso."
     ],
     "tr": [
-      "Bazı siteler giriş için passkey istiyor, Google da Vunemi'nin tarayıcısında giriş yaptırmıyor. Artık bunun yerine Chrome (ya da Edge, Brave, Chromium) ile giriş yapabilirsin: Vunemi'nin kendi profiliyle açılır, Bitti'ye basınca giriş Vunemi'nin tarayıcısına gelir.",
-      "Bu olmadan, Vunemi'nin tarayıcısında eskisi gibi şifre ya da kodla giriş yaparsın. Google'da \"Başka bir yol dene\" artık şifre adımını sunuyor. 0.6.5, Google'ın reddinin düzeldiğini söylüyordu; o değişiklik tek başına yetmedi.",
-      "Google, Chrome'dan gelen bir girişi yalnızca birkaç saat tutuyor. Sona erince bir not yeniden Chrome ile girişi önerir; Chrome hâlâ girişliyse Bitti'ye basman yeter.",
-      "Vunemi artık Chrome üzerinden giriş yaptığın bir siteyi açmadan önce, ayarların ne izin verirse versin, sana soruyor. Böyle bir sitenin başka yoldan, bir bağlantıyla vardığı sayfası ona hiçbir şey göstermez.",
-      "Vunemi'nin tarayıcısı çerezlerini artık diskte şifreli tutuyor, anahtarı anahtar zincirinde. Önceden kaydedilmiş çerezler bu sürüm ilk açıldığında bir kez şifrelenir."
+      "Bir sitenin \"Google ile giriş\"inde \"Chrome ile giriş yap\"a basınca Google \"400. That's an error.\" gösteriyordu: Vunemi, Chrome'a Google girişinin yalnız Vunemi'nin tarayıcısında geçerli bir adımını veriyordu. Artık Chrome sitenin kendisini açıyor: orada Google ile giriş yap, Bitti'ye bas.",
+      "\"Chrome'dan gelen Google girişin sona erdi\" notu artık başka bir sitenin \"Google ile giriş\"inde çıkmıyor; Google orada hesaplarını girişliyken de listeliyor."
     ],
     "pt": [
-      "Alguns sites pedem uma chave de acesso, e o Google não deixa entrar no navegador do Vunemi. Agora você pode entrar com o Chrome (ou Edge, Brave, Chromium): ele abre com o perfil do próprio Vunemi e, ao tocar em Concluído, o login volta para o Vunemi.",
-      "Sem isso, entre no navegador do Vunemi como antes, com senha ou código. No Google, \"Tentar de outra maneira\" agora oferece a etapa da senha. A 0.6.5 dizia que a recusa do Google estava resolvida; só aquela mudança não bastou.",
-      "O Google mantém um login trazido do Chrome só por algumas horas. Quando ele expira, um aviso oferece entrar de novo com o Chrome; se o Chrome ainda estiver conectado, basta tocar em Concluído.",
-      "O Vunemi agora pergunta antes de abrir um site em que você entrou pelo Chrome, seja o que for que suas configurações permitam. Uma página desse site alcançada de outro jeito, por um link, não mostra nada a ele.",
-      "O navegador do Vunemi agora guarda os cookies criptografados no disco, com uma chave nas suas Chaves. Os cookies salvos antes são criptografados uma vez, na primeira vez que esta versão abre."
+      "No \"Fazer login com o Google\" de um site, \"Entrar com o Chrome\" mostrava \"400. That's an error.\" do Google: o Vunemi entregava ao Chrome uma etapa do login que só vale no navegador dele. Agora o Chrome abre o próprio site: entre com o Google lá e toque em Concluído.",
+      "O aviso de que seu login do Google vindo do Chrome expirou não aparece mais no \"Fazer login com o Google\" de outro site, onde o Google lista suas contas mesmo com você conectado."
     ],
     "ru": [
-      "Некоторые сайты просят ключ доступа, а Google не пускает в браузере Vunemi. Теперь можно войти через Chrome (или Edge, Brave, Chromium): он открывается с собственным профилем Vunemi, а после «Готово» вход переходит в браузер Vunemi.",
-      "Без этого входите в браузере Vunemi как раньше, паролем или кодом. В Google «Другой способ» теперь предлагает ввести пароль. В 0.6.5 говорилось, что отказ Google исправлен; одного того изменения не хватило.",
-      "Google хранит вход, перенесённый из Chrome, лишь несколько часов. Когда он заканчивается, подсказка предлагает снова войти через Chrome; если Chrome ещё в аккаунте, достаточно нажать «Готово».",
-      "Теперь Vunemi спрашивает вас, прежде чем открыть сайт, в который вы вошли через Chrome, что бы ни разрешали настройки. Страница такого сайта, открытая другим путём, по ссылке, ничего ему не показывает.",
-      "Браузер Vunemi теперь хранит cookie на диске в зашифрованном виде, с ключом в Связке ключей. Сохранённые раньше cookie шифруются один раз, при первом запуске этой версии."
+      "На кнопке «Войти через Google» какого-либо сайта «Войти через Chrome» показывало «400. That's an error.» от Google: Vunemi передавал Chrome шаг входа, который работает только в браузере Vunemi. Теперь Chrome открывает сам сайт: войдите там через Google и нажмите «Готово».",
+      "Подсказка о том, что вход в Google из Chrome завершился, больше не появляется при «Войти через Google» на другом сайте: там Google показывает аккаунты, даже когда вы вошли."
     ],
     "zh": [
-      "有些网站要求通行密钥，而 Google 不允许在 Vunemi 的浏览器中登录。现在你可以改用 Chrome（或 Edge、Brave、Chromium）登录：它以 Vunemi 自己的配置文件打开，点“完成”后，登录会回到 Vunemi 的浏览器。",
-      "不用它也行：像以前一样在 Vunemi 的浏览器中用密码或验证码登录。在 Google，“试试其他方式”现在会给出密码步骤。0.6.5 曾说 Google 的拒绝已修复；仅靠那项改动还不够。",
-      "从 Chrome 带来的登录，Google 只保留几个小时。到期后，会有提示请你再用 Chrome 登录；如果 Chrome 仍已登录，只需点“完成”。",
-      "现在，Vunemi 在打开你通过 Chrome 登录的网站之前会先问你，无论设置允许什么。它经由其他途径（例如链接）到达的这类网站页面，不会向它显示任何内容。",
-      "Vunemi 的浏览器现在把 Cookie 加密保存在磁盘上，密钥在你的钥匙串中。之前保存的 Cookie 会在此版本首次启动时加密一次。"
+      "在网站的“使用 Google 账号登录”中，点“用 Chrome 登录”会出现 Google 的“400. That's an error.”：Vunemi 把只在它自己浏览器里有效的 Google 登录中间步骤交给了 Chrome。现在 Chrome 会直接打开该网站：在那里用 Google 登录，再点“完成”。",
+      "在其他网站的“使用 Google 账号登录”中，不会再提示你从 Chrome 带来的 Google 登录已失效；在那里即使已登录，Google 也会列出你的账号。"
     ],
     "ja": [
-      "パスキーを求めるサイトがあり、GoogleはVunemiのブラウザでのサインインを拒否します。今後はChrome（またはEdge、Brave、Chromium）でサインインできます。Vunemi専用のプロファイルで開き、「完了」を押すとサインインがVunemiのブラウザに戻ります。",
-      "これを使わなくても、Vunemiのブラウザで従来どおりパスワードやコードでサインインできます。Googleでは「別の方法を試す」でパスワードの手順が出るようになりました。0.6.5ではGoogleの拒否が直ったと書きましたが、その変更だけでは足りませんでした。",
-      "Chromeから持ってきたサインインを、Googleは数時間しか保ちません。切れると、Chromeでもう一度サインインするよう案内が出ます。Chromeがまだサインイン中なら「完了」を押すだけです。",
-      "Chrome経由でサインインしたサイトを開く前に、設定にかかわらずVunemiが確認するようになりました。リンクなど別の経路でたどり着いたそのサイトのページは、Vunemiには何も見せません。",
-      "Vunemiのブラウザは、Cookieをディスク上で暗号化して保存するようになりました。鍵はキーチェーンにあります。以前に保存されたCookieは、このバージョンの初回起動時に一度だけ暗号化されます。"
+      "サイトの「Googleでログイン」で「Chromeでサインイン」を押すと、Googleの「400. That's an error.」が出ていました。VunemiがChromeに、Vunemiのブラウザでしか通用しないGoogleのサインイン途中の画面を渡していたためです。今後はChromeがそのサイト自体を開くので、そこでGoogleでログインして「完了」を押してください。",
+      "Chromeから引き継いだGoogleのサインインが切れたという案内は、他サイトの「Googleでログイン」では表示されなくなりました。そこではサインイン中でもGoogleがアカウント一覧を出すためです。"
     ],
     "ko": [
-      "일부 사이트는 패스키를 요구하고, Google은 Vunemi 브라우저에서 로그인을 허용하지 않습니다. 이제 Chrome(또는 Edge, Brave, Chromium)으로 대신 로그인할 수 있습니다. Vunemi 전용 프로필로 열리고, 완료를 누르면 로그인이 Vunemi 브라우저로 돌아옵니다.",
-      "이 기능 없이도 Vunemi 브라우저에서 전처럼 비밀번호나 코드로 로그인할 수 있습니다. Google에서는 \"다른 방법 시도\"가 이제 비밀번호 단계를 보여 줍니다. 0.6.5는 Google의 거부가 고쳐졌다고 했지만, 그 변경만으로는 부족했습니다.",
-      "Google은 Chrome에서 가져온 로그인을 몇 시간만 유지합니다. 만료되면 Chrome으로 다시 로그인하라는 안내가 나옵니다. Chrome이 아직 로그인되어 있으면 완료만 누르면 됩니다.",
-      "이제 Vunemi는 Chrome으로 로그인한 사이트를 열기 전에, 설정이 무엇을 허용하든 먼저 묻습니다. 링크처럼 다른 경로로 도착한 그 사이트의 페이지는 Vunemi에게 아무것도 보여 주지 않습니다.",
-      "Vunemi 브라우저는 이제 쿠키를 디스크에 암호화해 저장하며, 키는 키체인에 있습니다. 이전에 저장된 쿠키는 이 버전을 처음 실행할 때 한 번 암호화됩니다."
+      "사이트의 \"Google로 로그인\"에서 \"Chrome으로 로그인\"을 누르면 Google의 \"400. That's an error.\"가 나왔습니다. Vunemi가 Vunemi 브라우저에서만 통하는 Google 로그인 중간 단계를 Chrome에 넘겼기 때문입니다. 이제 Chrome이 그 사이트 자체를 엽니다. 거기서 Google로 로그인하고 완료를 누르세요.",
+      "Chrome에서 가져온 Google 로그인이 만료되었다는 안내가 다른 사이트의 \"Google로 로그인\"에서는 더 이상 나오지 않습니다. 그곳에서는 로그인 중에도 Google이 계정 목록을 보여 줍니다."
     ]
   }
 }

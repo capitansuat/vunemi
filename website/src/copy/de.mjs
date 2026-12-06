@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: ein persönlicher Assistent, der auf deinem Mac läuft", description: "Vunemi hilft im Alltag. Die KI läuft auf deinem Mac, ohne Vunemi-Cloud-Konto. Du entscheidest, welche externen Dienste du verbindest." },
-    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.6.6 kann." },
+    features: { title: "Was Vunemi kann", description: "E-Mail, Kalender, Dateien, Web und deine Mac-Apps – mit Freigabekarten, Rückgängig und festen Grenzen. Alles, was Vunemi 0.6.7 kann." },
     screens: { title: "Vunemi-Ansichten", description: "Echte Ansichten der Vunemi-App für den Mac, mit Beispieldaten aufgenommen." },
-    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.6.6 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
+    download: { title: "Vunemi für Mac herunterladen", description: "Lade Vunemi 0.6.7 für Macs mit Apple Silicon und macOS 14 oder neuer. Kostenlos und Open Source." },
   },
   hero: {
     eyebrow: "Persönlicher Assistent für den Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Alles, was Vunemi kann",
-    intro: "Vunemi 0.6.6 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
+    intro: "Vunemi 0.6.7 im Detail: wie du damit arbeitest, womit es sich verbinden kann und wie du die Kontrolle behältst.",
     chatTitle: "Mit Vunemi arbeiten",
     chat: [
       { title: "Erst der Plan", body: "Bei Aufgaben mit mehreren Schritten kann Vunemi zuerst den Plan zeigen. Leg los, bearbeite die Schritte oder brich ab." },
@@ -192,11 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Neu in dieser Version",
     highlights: [
-      "Manche Seiten wollen einen Passkey, und Google lässt dich im Browser von Vunemi nicht anmelden. Jetzt kannst du dich stattdessen mit Chrome (oder Edge, Brave, Chromium) anmelden: Es öffnet sich mit Vunemis eigenem Profil, und mit Fertig kommt die Anmeldung zurück.",
-      "Ohne das meldest du dich im Browser von Vunemi wie bisher mit Passwort oder Code an. Bei Google bietet „Andere Option wählen“ jetzt den Passwortschritt an. 0.6.5 sagte, Googles Ablehnung sei behoben; allein reichte diese Änderung nicht.",
-      "Google behält eine aus Chrome übernommene Anmeldung nur ein paar Stunden. Läuft sie ab, bietet ein Hinweis an, dich erneut mit Chrome anzumelden; ist Chrome noch angemeldet, genügt Fertig.",
-      "Vunemi fragt dich jetzt, bevor es eine Seite öffnet, bei der du dich über Chrome angemeldet hast, egal was deine Einstellungen erlauben. Erreicht es eine Seite davon auf anderem Weg, über einen Link, sieht es nichts davon.",
-      "Der Browser von Vunemi speichert seine Cookies jetzt verschlüsselt auf der Festplatte, mit einem Schlüssel im Schlüsselbund. Früher gespeicherte Cookies werden beim ersten Start dieser Version einmal verschlüsselt.",
+      "Bei „Mit Google anmelden“ auf einer Seite zeigte „Mit Chrome anmelden“ Googles „400. That's an error.“: Vunemi gab Chrome einen Schritt der Google-Anmeldung, der nur im Browser von Vunemi gilt. Jetzt öffnet Chrome die Seite selbst: Melde dich dort mit Google an und drück Fertig.",
+      "Der Hinweis, deine Google-Anmeldung aus Chrome sei abgelaufen, erscheint nicht mehr bei „Mit Google anmelden“ anderer Seiten; dort listet Google deine Konten auch, wenn du angemeldet bist.",
     ],
     title: "Vunemi herunterladen",
     intro: "Kostenlos und Open Source. Für Macs mit Apple Silicon und macOS 14 oder neuer.",

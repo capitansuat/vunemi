@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: Mac'inde çalışan kişisel asistan", description: "Vunemi günlük işlerde yardımcı olur. Yapay zekâ Mac'inde çalışır; Vunemi bulut hesabı gerekmez. Hangi dış hizmetlere bağlanacağını sen seçersin." },
-    features: { title: "Vunemi neler yapar?", description: "E-posta, takvim, dosyalar, web ve Mac uygulamaların; onay kartları, geri alma ve kesin sınırlarla. Vunemi 0.6.6'nın yapabildiği her şey." },
+    features: { title: "Vunemi neler yapar?", description: "E-posta, takvim, dosyalar, web ve Mac uygulamaların; onay kartları, geri alma ve kesin sınırlarla. Vunemi 0.6.7'nin yapabildiği her şey." },
     screens: { title: "Vunemi ekranları", description: "Mac için Vunemi uygulamasından, örnek verilerle çekilmiş gerçek ekranlar." },
-    download: { title: "Vunemi'yi Mac için indir", description: "Vunemi 0.6.6'yı Apple Silicon ve macOS 14 veya sonrası için indir. Ücretsiz ve açık kaynak." },
+    download: { title: "Vunemi'yi Mac için indir", description: "Vunemi 0.6.7'yi Apple Silicon ve macOS 14 veya sonrası için indir. Ücretsiz ve açık kaynak." },
   },
   hero: {
     eyebrow: "Mac için kişisel asistan",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi'nin yapabildiği her şey",
-    intro: "Ayrıntılarıyla Vunemi 0.6.6: onunla nasıl çalışırsın, nelere bağlanabilir ve kontrol nasıl sende kalır.",
+    intro: "Ayrıntılarıyla Vunemi 0.6.7: onunla nasıl çalışırsın, nelere bağlanabilir ve kontrol nasıl sende kalır.",
     chatTitle: "Vunemi ile çalışmak",
     chat: [
       { title: "Önce plan", body: "Birkaç adımlı bir işte Vunemi önce planı gösterebilir. Devam et, adımları düzenle ya da iptal et." },
@@ -194,11 +194,8 @@ export default {
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
     highlights: [
-      "Bazı siteler giriş için passkey istiyor, Google da Vunemi'nin tarayıcısında giriş yaptırmıyor. Artık bunun yerine Chrome (ya da Edge, Brave, Chromium) ile giriş yapabilirsin: Vunemi'nin kendi profiliyle açılır, Bitti'ye basınca giriş Vunemi'nin tarayıcısına gelir.",
-      "Bu olmadan, Vunemi'nin tarayıcısında eskisi gibi şifre ya da kodla giriş yaparsın. Google'da \"Başka bir yol dene\" artık şifre adımını sunuyor. 0.6.5, Google'ın reddinin düzeldiğini söylüyordu; o değişiklik tek başına yetmedi.",
-      "Google, Chrome'dan gelen bir girişi yalnızca birkaç saat tutuyor. Sona erince bir not yeniden Chrome ile girişi önerir; Chrome hâlâ girişliyse Bitti'ye basman yeter.",
-      "Vunemi artık Chrome üzerinden giriş yaptığın bir siteyi açmadan önce, ayarların ne izin verirse versin, sana soruyor. Böyle bir sitenin başka yoldan, bir bağlantıyla vardığı sayfası ona hiçbir şey göstermez.",
-      "Vunemi'nin tarayıcısı çerezlerini artık diskte şifreli tutuyor, anahtarı anahtar zincirinde. Önceden kaydedilmiş çerezler bu sürüm ilk açıldığında bir kez şifrelenir.",
+      "Bir sitenin \"Google ile giriş\"inde \"Chrome ile giriş yap\"a basınca Google \"400. That's an error.\" gösteriyordu: Vunemi, Chrome'a Google girişinin yalnız Vunemi'nin tarayıcısında geçerli bir adımını veriyordu. Artık Chrome sitenin kendisini açıyor: orada Google ile giriş yap, Bitti'ye bas.",
+      "\"Chrome'dan gelen Google girişin sona erdi\" notu artık başka bir sitenin \"Google ile giriş\"inde çıkmıyor; Google orada hesaplarını girişliyken de listeliyor.",
     ],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],

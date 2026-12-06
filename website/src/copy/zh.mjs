@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi：在你的 Mac 上运行的个人助理", description: "Vunemi 帮你处理日常事务。AI 在你的 Mac 上运行，无需 Vunemi 云账号；由你选择要连接的外部服务。" },
-    features: { title: "Vunemi 能做什么", description: "邮件、日历、文件、网页和 Mac 应用，配有确认卡片、撤销功能和明确的限制。Vunemi 0.6.6 的全部功能。" },
+    features: { title: "Vunemi 能做什么", description: "邮件、日历、文件、网页和 Mac 应用，配有确认卡片、撤销功能和明确的限制。Vunemi 0.6.7 的全部功能。" },
     screens: { title: "Vunemi 应用画面", description: "Mac 版 Vunemi 的真实画面，使用示例数据截取。" },
-    download: { title: "下载 Mac 版 Vunemi", description: "下载 Vunemi 0.6.6，适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。免费且开源。" },
+    download: { title: "下载 Mac 版 Vunemi", description: "下载 Vunemi 0.6.7，适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。免费且开源。" },
   },
   hero: {
     eyebrow: "Mac 上的个人助理",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi 的全部功能",
-    intro: "详细了解 Vunemi 0.6.6：如何与它协作、它能连接什么，以及你如何保持掌控。",
+    intro: "详细了解 Vunemi 0.6.7：如何与它协作、它能连接什么，以及你如何保持掌控。",
     chatTitle: "与 Vunemi 协作",
     chat: [
       { title: "先看计划", body: "遇到需要多个步骤的任务，Vunemi 可以先给出计划。你可以开始执行、编辑步骤或取消。" },
@@ -192,11 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "本次更新",
     highlights: [
-      "有些网站要求通行密钥，而 Google 不允许在 Vunemi 的浏览器中登录。现在你可以改用 Chrome（或 Edge、Brave、Chromium）登录：它以 Vunemi 自己的配置文件打开，点“完成”后，登录会回到 Vunemi 的浏览器。",
-      "不用它也行：像以前一样在 Vunemi 的浏览器中用密码或验证码登录。在 Google，“试试其他方式”现在会给出密码步骤。0.6.5 曾说 Google 的拒绝已修复；仅靠那项改动还不够。",
-      "从 Chrome 带来的登录，Google 只保留几个小时。到期后，会有提示请你再用 Chrome 登录；如果 Chrome 仍已登录，只需点“完成”。",
-      "现在，Vunemi 在打开你通过 Chrome 登录的网站之前会先问你，无论设置允许什么。它经由其他途径（例如链接）到达的这类网站页面，不会向它显示任何内容。",
-      "Vunemi 的浏览器现在把 Cookie 加密保存在磁盘上，密钥在你的钥匙串中。之前保存的 Cookie 会在此版本首次启动时加密一次。",
+      "在网站的“使用 Google 账号登录”中，点“用 Chrome 登录”会出现 Google 的“400. That's an error.”：Vunemi 把只在它自己浏览器里有效的 Google 登录中间步骤交给了 Chrome。现在 Chrome 会直接打开该网站：在那里用 Google 登录，再点“完成”。",
+      "在其他网站的“使用 Google 账号登录”中，不会再提示你从 Chrome 带来的 Google 登录已失效；在那里即使已登录，Google 也会列出你的账号。",
     ],
     title: "下载 Vunemi",
     intro: "免费且开源。适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。",

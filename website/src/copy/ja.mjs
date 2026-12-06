@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi：Mac の上で動くパーソナルアシスタント", description: "Vunemi は日々の作業を手伝います。AI は Mac 上で動作し、Vunemi のクラウドアカウントは不要です。外部サービスとの接続は自分で選べます。" },
-    features: { title: "Vunemi にできること", description: "メール、カレンダー、ファイル、Web、Mac のアプリ。承認カード、取り消し、はっきりした制限つき。Vunemi 0.6.6 の全機能です。" },
+    features: { title: "Vunemi にできること", description: "メール、カレンダー、ファイル、Web、Mac のアプリ。承認カード、取り消し、はっきりした制限つき。Vunemi 0.6.7 の全機能です。" },
     screens: { title: "Vunemi の画面", description: "Mac 版 Vunemi の実際の画面です。サンプルデータで撮影しています。" },
-    download: { title: "Mac 版 Vunemi をダウンロード", description: "Vunemi 0.6.6 をダウンロード。Apple シリコン搭載、macOS 14 以降の Mac 向け。無料でオープンソースです。" },
+    download: { title: "Mac 版 Vunemi をダウンロード", description: "Vunemi 0.6.7 をダウンロード。Apple シリコン搭載、macOS 14 以降の Mac 向け。無料でオープンソースです。" },
   },
   hero: {
     eyebrow: "Mac のためのパーソナルアシスタント",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi にできることのすべて",
-    intro: "Vunemi 0.6.6 の詳細です。使い方、接続できるもの、そしてあなたが主導権を保つしくみを紹介します。",
+    intro: "Vunemi 0.6.7 の詳細です。使い方、接続できるもの、そしてあなたが主導権を保つしくみを紹介します。",
     chatTitle: "Vunemi との作業",
     chat: [
       { title: "まず計画", body: "いくつかの手順が必要なタスクでは、Vunemi が先に計画を示せます。そのまま進める、手順を編集する、キャンセルする、から選べます。" },
@@ -192,11 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "このバージョンの新機能",
     highlights: [
-      "パスキーを求めるサイトがあり、GoogleはVunemiのブラウザでのサインインを拒否します。今後はChrome（またはEdge、Brave、Chromium）でサインインできます。Vunemi専用のプロファイルで開き、「完了」を押すとサインインがVunemiのブラウザに戻ります。",
-      "これを使わなくても、Vunemiのブラウザで従来どおりパスワードやコードでサインインできます。Googleでは「別の方法を試す」でパスワードの手順が出るようになりました。0.6.5ではGoogleの拒否が直ったと書きましたが、その変更だけでは足りませんでした。",
-      "Chromeから持ってきたサインインを、Googleは数時間しか保ちません。切れると、Chromeでもう一度サインインするよう案内が出ます。Chromeがまだサインイン中なら「完了」を押すだけです。",
-      "Chrome経由でサインインしたサイトを開く前に、設定にかかわらずVunemiが確認するようになりました。リンクなど別の経路でたどり着いたそのサイトのページは、Vunemiには何も見せません。",
-      "Vunemiのブラウザは、Cookieをディスク上で暗号化して保存するようになりました。鍵はキーチェーンにあります。以前に保存されたCookieは、このバージョンの初回起動時に一度だけ暗号化されます。",
+      "サイトの「Googleでログイン」で「Chromeでサインイン」を押すと、Googleの「400. That's an error.」が出ていました。VunemiがChromeに、Vunemiのブラウザでしか通用しないGoogleのサインイン途中の画面を渡していたためです。今後はChromeがそのサイト自体を開くので、そこでGoogleでログインして「完了」を押してください。",
+      "Chromeから引き継いだGoogleのサインインが切れたという案内は、他サイトの「Googleでログイン」では表示されなくなりました。そこではサインイン中でもGoogleがアカウント一覧を出すためです。",
     ],
     title: "Vunemi をダウンロード",
     intro: "無料でオープンソース。Apple シリコン搭載、macOS 14 以降の Mac 向けです。",

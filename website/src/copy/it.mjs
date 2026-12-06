@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: un assistente personale che funziona sul tuo Mac", description: "Vunemi aiuta nelle attività quotidiane. L’IA funziona sul tuo Mac, senza account cloud Vunemi. Scegli tu quali servizi esterni collegare." },
-    features: { title: "Cosa fa Vunemi", description: "Email, calendario, file, web e le tue app per Mac, con schede di approvazione, annulla e limiti precisi. Tutto ciò che fa Vunemi 0.6.6." },
+    features: { title: "Cosa fa Vunemi", description: "Email, calendario, file, web e le tue app per Mac, con schede di approvazione, annulla e limiti precisi. Tutto ciò che fa Vunemi 0.6.7." },
     screens: { title: "Schermate di Vunemi", description: "Schermate reali dell'app Vunemi per Mac, catturate con dati di esempio." },
-    download: { title: "Scarica Vunemi per Mac", description: "Scarica Vunemi 0.6.6 per Mac con Apple Silicon e macOS 14 o successivo. Gratuito e open source." },
+    download: { title: "Scarica Vunemi per Mac", description: "Scarica Vunemi 0.6.7 per Mac con Apple Silicon e macOS 14 o successivo. Gratuito e open source." },
   },
   hero: {
     eyebrow: "Assistente personale per Mac",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Tutto ciò che Vunemi sa fare",
-    intro: "Vunemi 0.6.6 nel dettaglio: come lavori con lui, a cosa si collega e come mantieni il controllo.",
+    intro: "Vunemi 0.6.7 nel dettaglio: come lavori con lui, a cosa si collega e come mantieni il controllo.",
     chatTitle: "Lavorare con Vunemi",
     chat: [
       { title: "Prima il piano", body: "Per un'attività con più passaggi, Vunemi può mostrarti prima il piano. Vai avanti, modifica i passaggi o annulla." },
@@ -192,11 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Novità di questa versione",
     highlights: [
-      "Alcuni siti chiedono una passkey, e Google non ti fa accedere nel browser di Vunemi. Ora puoi accedere con Chrome (o Edge, Brave, Chromium): si apre con il profilo di Vunemi e, quando premi Fatto, l'accesso torna nel browser di Vunemi.",
-      "Senza questo, accedi nel browser di Vunemi come prima, con password o codice. Su Google, «Prova un altro metodo» ora offre il passaggio della password. 0.6.5 diceva che il rifiuto di Google era risolto; da sola quella modifica non bastava.",
-      "Google mantiene un accesso portato da Chrome solo per poche ore. Quando scade, una nota propone di accedere di nuovo con Chrome; se Chrome è ancora connesso, basta premere Fatto.",
-      "Vunemi ora ti chiede prima di aprire un sito a cui hai acceduto tramite Chrome, qualunque cosa consentano le tue impostazioni. Una pagina di quel sito raggiunta in altro modo, da un link, non gli mostra nulla.",
-      "Il browser di Vunemi ora conserva i cookie cifrati sul disco, con una chiave nel tuo portachiavi. I cookie salvati prima vengono cifrati una volta, al primo avvio di questa versione.",
+      "Nel «Accedi con Google» di un sito, «Accedi con Chrome» mostrava «400. That's an error.» di Google: Vunemi passava a Chrome un passaggio dell'accesso valido solo nel suo browser. Ora Chrome apre il sito stesso: accedi lì con Google e premi Fatto.",
+      "La nota che diceva che l'accesso a Google da Chrome era scaduto non compare più nel «Accedi con Google» di un altro sito, dove Google elenca i tuoi account anche quando sei connesso.",
     ],
     title: "Scarica Vunemi",
     intro: "Gratuito e open source. Per Mac con Apple Silicon e macOS 14 o successivo.",

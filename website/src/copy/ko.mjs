@@ -28,9 +28,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: 내 Mac에서 실행되는 개인 비서", description: "Vunemi는 일상 업무를 돕습니다. AI는 Mac에서 실행되며 Vunemi 클라우드 계정이 필요 없습니다. 연결할 외부 서비스를 직접 선택합니다." },
-    features: { title: "Vunemi가 하는 일", description: "이메일, 캘린더, 파일, 웹, Mac 앱까지. 승인 카드, 실행 취소, 분명한 한계와 함께. Vunemi 0.6.6의 모든 기능입니다." },
+    features: { title: "Vunemi가 하는 일", description: "이메일, 캘린더, 파일, 웹, Mac 앱까지. 승인 카드, 실행 취소, 분명한 한계와 함께. Vunemi 0.6.7의 모든 기능입니다." },
     screens: { title: "Vunemi 화면", description: "Mac용 Vunemi 앱의 실제 화면으로, 샘플 데이터로 촬영했습니다." },
-    download: { title: "Mac용 Vunemi 다운로드", description: "Apple 실리콘, macOS 14 이상 Mac용 Vunemi 0.6.6을 다운로드하세요. 무료 오픈 소스입니다." },
+    download: { title: "Mac용 Vunemi 다운로드", description: "Apple 실리콘, macOS 14 이상 Mac용 Vunemi 0.6.7을 다운로드하세요. 무료 오픈 소스입니다." },
   },
   hero: {
     eyebrow: "Mac을 위한 개인 비서",
@@ -118,7 +118,7 @@ export default {
   },
   featuresPage: {
     title: "Vunemi가 할 수 있는 모든 것",
-    intro: "Vunemi 0.6.6 자세히 보기: 함께 일하는 방법, 연결할 수 있는 것, 그리고 주도권을 지키는 방법.",
+    intro: "Vunemi 0.6.7 자세히 보기: 함께 일하는 방법, 연결할 수 있는 것, 그리고 주도권을 지키는 방법.",
     chatTitle: "Vunemi와 함께 일하기",
     chat: [
       { title: "계획 먼저", body: "여러 단계가 필요한 작업이면 Vunemi가 먼저 계획을 보여 줄 수 있습니다. 진행하거나, 단계를 고치거나, 취소하세요." },
@@ -192,11 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
     highlights: [
-      "일부 사이트는 패스키를 요구하고, Google은 Vunemi 브라우저에서 로그인을 허용하지 않습니다. 이제 Chrome(또는 Edge, Brave, Chromium)으로 대신 로그인할 수 있습니다. Vunemi 전용 프로필로 열리고, 완료를 누르면 로그인이 Vunemi 브라우저로 돌아옵니다.",
-      "이 기능 없이도 Vunemi 브라우저에서 전처럼 비밀번호나 코드로 로그인할 수 있습니다. Google에서는 \"다른 방법 시도\"가 이제 비밀번호 단계를 보여 줍니다. 0.6.5는 Google의 거부가 고쳐졌다고 했지만, 그 변경만으로는 부족했습니다.",
-      "Google은 Chrome에서 가져온 로그인을 몇 시간만 유지합니다. 만료되면 Chrome으로 다시 로그인하라는 안내가 나옵니다. Chrome이 아직 로그인되어 있으면 완료만 누르면 됩니다.",
-      "이제 Vunemi는 Chrome으로 로그인한 사이트를 열기 전에, 설정이 무엇을 허용하든 먼저 묻습니다. 링크처럼 다른 경로로 도착한 그 사이트의 페이지는 Vunemi에게 아무것도 보여 주지 않습니다.",
-      "Vunemi 브라우저는 이제 쿠키를 디스크에 암호화해 저장하며, 키는 키체인에 있습니다. 이전에 저장된 쿠키는 이 버전을 처음 실행할 때 한 번 암호화됩니다.",
+      "사이트의 \"Google로 로그인\"에서 \"Chrome으로 로그인\"을 누르면 Google의 \"400. That's an error.\"가 나왔습니다. Vunemi가 Vunemi 브라우저에서만 통하는 Google 로그인 중간 단계를 Chrome에 넘겼기 때문입니다. 이제 Chrome이 그 사이트 자체를 엽니다. 거기서 Google로 로그인하고 완료를 누르세요.",
+      "Chrome에서 가져온 Google 로그인이 만료되었다는 안내가 다른 사이트의 \"Google로 로그인\"에서는 더 이상 나오지 않습니다. 그곳에서는 로그인 중에도 Google이 계정 목록을 보여 줍니다.",
     ],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",

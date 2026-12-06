@@ -30,9 +30,9 @@ export default {
   },
   meta: {
     home: { title: "Vunemi: a personal assistant that runs on your Mac", description: "Vunemi helps with everyday tasks. Its AI runs on your Mac, without a Vunemi cloud account. You choose which outside services to connect." },
-    features: { title: "What Vunemi does", description: "Mail, calendar, files, the web and your Mac apps, with approval cards, undo and hard limits. Everything Vunemi 0.6.6 can do." },
+    features: { title: "What Vunemi does", description: "Mail, calendar, files, the web and your Mac apps, with approval cards, undo and hard limits. Everything Vunemi 0.6.7 can do." },
     screens: { title: "Vunemi screens", description: "Real screens from the Vunemi app for Mac, captured with sample data." },
-    download: { title: "Download Vunemi for Mac", description: "Download Vunemi 0.6.6 for Apple Silicon Macs with macOS 14 or later. Free and open source." },
+    download: { title: "Download Vunemi for Mac", description: "Download Vunemi 0.6.7 for Apple Silicon Macs with macOS 14 or later. Free and open source." },
   },
   hero: {
     eyebrow: "Personal assistant for Mac",
@@ -120,7 +120,7 @@ export default {
   },
   featuresPage: {
     title: "Everything Vunemi can do",
-    intro: "Vunemi 0.6.6 in detail: how you work with it, what it can connect to, and how you stay in control.",
+    intro: "Vunemi 0.6.7 in detail: how you work with it, what it can connect to, and how you stay in control.",
     chatTitle: "Working with Vunemi",
     chat: [
       { title: "Plan first", body: "For a task with several steps, Vunemi can show the plan first. Go ahead, edit the steps or cancel." },
@@ -196,11 +196,8 @@ export default {
     intro: "Free and open source. For Apple Silicon Macs with macOS 14 or later.",
     highlightsTitle: "What's new",
     highlights: [
-      "Some sites ask for a passkey, and Google won't sign you in inside Vunemi's browser. Now you can sign in with Chrome (or Edge, Brave, Chromium) instead: it opens with Vunemi's own profile, and when you press Done the sign-in comes back into Vunemi's browser.",
-      "Without it, sign in in Vunemi's browser as before, with a password or a code. For Google, \"Try another way\" now offers the password step. 0.6.5 said Google's refusal was fixed; on its own that change wasn't enough.",
-      "Google keeps a sign-in brought over from Chrome for only a few hours. When it ends, a note offers to sign in with Chrome again; if Chrome is still signed in, pressing Done is all it takes.",
-      "Vunemi now asks you before it opens a site you signed in to through Chrome, whatever your settings allow. A page of such a site that it reaches another way, through a link, shows it nothing.",
-      "Vunemi's browser now keeps its cookies encrypted on disk, with a key in your Keychain. Cookies saved before are encrypted once, the first time this version starts.",
+      "On a site's \"Sign in with Google\", pressing \"Sign in with Chrome\" showed Google's \"400. That's an error.\" Vunemi handed Chrome a step of Google's sign-in that only works in Vunemi's browser. Now Chrome opens the site itself: sign in with Google there and press Done.",
+      "The note saying your Google sign-in from Chrome has ended no longer appears on another site's \"Sign in with Google\", where Google lists your accounts even while you are signed in.",
     ],
     requirementsTitle: "You need",
     requirements: ["A Mac with Apple Silicon (M1 or later)", "macOS 14 or later", "Space for a model: the app shows each model's size before downloading"],
