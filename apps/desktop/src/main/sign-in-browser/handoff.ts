@@ -1,19 +1,24 @@
 import type { CookiesSetDetails } from "electron";
-import type { PipeCdp } from "./cdp-pipe.js";
-import { type ChromeCookie, cookiesFor, toElectronCookie, visitedHost } from "./cookies.js";
+import { type ChromeCookie, toElectronCookie } from "./cookies.js";
 import type { SignInBrowser } from "./find.js";
 
 export type HandoffState = { tabId: string; browser: string } | null;
 
-interface BrowserChild {
+/** The plain browser process the user signs in with. */
+export interface BrowserProcess {
   pid?: number;
+  exitCode: number | null;
   once(event: "exit", listener: () => void): unknown;
-  kill(): boolean;
 }
 
 export interface HandoffDeps {
   find: () => SignInBrowser | null;
-  launch: (path: string, args: string[]) => { child: BrowserChild; cdp: Pick<PipeCdp, "send" | "on" | "close"> };
+  /** Starts the browser as the user would: no debugging, no automation flags. */
+  spawnPlain: (path: string, args: string[]) => BrowserProcess;
+  /** Asks the browser to quit as from its own menu (so it saves its cookies) and waits for it. */
+  quit: (child: BrowserProcess) => Promise<void>;
+  /** Reopens the closed profile out of sight and reads its cookies. */
+  readCookies: (path: string, profileDir: string) => Promise<ChromeCookie[]>;
   /** Vunemi's own browser profile, never the user's. */
   profileDir: string;
   setCookie: (cookie: CookiesSetDetails) => Promise<void>;
@@ -25,22 +30,19 @@ export interface HandoffDeps {
 
 interface Open {
   tabId: string;
-  browser: string;
-  child: BrowserChild;
-  cdp: Pick<PipeCdp, "send" | "on" | "close">;
-  hosts: Set<string>;
-  pages: Map<string, string>;
-  exited: boolean;
+  browser: SignInBrowser;
+  child: BrowserProcess;
   finishing: boolean;
 }
 
-/** How long Chrome gets to quit on its own (and save its profile) before it is stopped. */
-const QUIT_GRACE_MS = 5000;
-
 /**
  * Opens a page in a real Chrome-family browser so the user can sign in there (passkeys,
- * Google), then copies the cookies of the sites the sign-in went through into the pane's
- * session. One window at a time; the user ends it with Done, Cancel or by closing it.
+ * Google), then brings that browser profile's cookies into the pane's session.
+ *
+ * The browser runs plain while the user signs in: a browser started for DevTools reports
+ * itself as automated (navigator.webdriver), and Google refuses those. Only once it has
+ * quit is the profile reopened, out of sight, to read its cookies over a private pipe.
+ * One window at a time; the user ends it with Done, Cancel or by quitting the browser.
  */
 export class SignInHandoff {
   private found: SignInBrowser | null | undefined;
@@ -56,7 +58,7 @@ export class SignInHandoff {
   }
 
   get state(): HandoffState {
-    return this.open ? { tabId: this.open.tabId, browser: this.open.browser } : null;
+    return this.open ? { tabId: this.open.tabId, browser: this.open.browser.name } : null;
   }
 
   onChange(listener: () => void): () => void {
@@ -65,9 +67,10 @@ export class SignInHandoff {
   }
 
   async start(tabId: string, url: string): Promise<void> {
+    const profile = `--user-data-dir=${this.deps.profileDir}`;
     if (this.open) {
-      const page = this.open.pages.keys().next().value;
-      if (page) await this.open.cdp.send("Target.activateTarget", { targetId: page }).catch(() => {});
+      // The running browser takes the page as a new tab and comes forward; this process just hands it over.
+      if (!this.open.finishing) this.deps.spawnPlain(this.open.browser.path, [profile, url]);
       return;
     }
     if (!this.found) this.found = this.deps.find();
@@ -75,67 +78,57 @@ export class SignInHandoff {
       this.changed();
       return;
     }
-    const { name, path } = this.found;
-    const { child, cdp } = this.deps.launch(path, [
-      `--user-data-dir=${this.deps.profileDir}`,
-      "--remote-debugging-pipe",
-      "--no-first-run",
-      "--no-default-browser-check",
-      url,
-    ]);
-    const open: Open = { tabId, browser: name, child, cdp, hosts: new Set(), pages: new Map(), exited: false, finishing: false };
-    const host = visitedHost(url);
-    if (host) open.hosts.add(host);
+    const browser = this.found;
+    const child = this.deps.spawnPlain(browser.path, [profile, "--no-first-run", "--no-default-browser-check", url]);
+    const open: Open = { tabId, browser, child, finishing: false };
     this.open = open;
-
-    const seen = ({ targetInfo }: { targetInfo?: { targetId: string; type: string; url: string } }) => {
-      if (!targetInfo || targetInfo.type !== "page") return;
-      open.pages.set(targetInfo.targetId, targetInfo.url);
-      const h = visitedHost(targetInfo.url);
-      if (h) open.hosts.add(h);
-    };
-    cdp.on("Target.targetCreated", seen);
-    cdp.on("Target.targetInfoChanged", seen);
-    cdp.on("Target.targetDestroyed", ({ targetId }: { targetId: string }) => {
-      if (!open.pages.delete(targetId) || open.pages.size > 0) return;
-      // Closing the last window doesn't quit Chrome on a Mac; the pipe still answers.
-      if (this.open === open) void this.done();
-    });
     child.once("exit", () => {
-      open.exited = true;
-      if (this.open !== open || open.finishing) return;
-      this.deps.log("browser closed before cookies could be read");
-      this.end(open);
+      // The user quit the browser: its cookies are saved, so they can still be carried.
+      if (this.open === open && !open.finishing) void this.finish(open, false);
     });
     this.changed();
-    try {
-      await cdp.send("Target.setDiscoverTargets", { discover: true });
-    } catch {
-      // The browser went away at once; the exit handler has ended it.
-    }
   }
 
   async done(): Promise<{ carried: number }> {
     const open = this.open;
     if (!open || open.finishing) return { carried: 0 };
+    return this.finish(open, true);
+  }
+
+  async cancel(): Promise<void> {
+    const open = this.open;
+    if (!open || open.finishing) return;
     open.finishing = true;
+    await this.deps.quit(open.child).catch(() => {});
+    this.end(open);
+  }
+
+  private async finish(open: Open, quit: boolean): Promise<{ carried: number }> {
+    open.finishing = true;
+    if (quit) await this.deps.quit(open.child).catch(() => {});
     let carried = 0;
     try {
-      const { cookies } = await open.cdp.send<{ cookies: ChromeCookie[] }>("Storage.getCookies");
-      const { keep, partitioned } = cookiesFor(cookies, open.hosts);
-      for (const c of keep) {
+      const cookies = await this.deps.readCookies(open.browser.path, this.deps.profileDir);
+      const domains = new Set<string>();
+      let partitioned = 0;
+      for (const c of cookies) {
+        // Electron can't set a partitioned cookie; it stays behind.
+        if (c.partitionKey) {
+          partitioned++;
+          continue;
+        }
         try {
           await this.deps.setCookie(toElectronCookie(c));
           carried++;
+          domains.add(c.domain.replace(/^\./, ""));
         } catch {
           // Electron refused this one (an odd domain or prefix); the rest still go.
         }
       }
-      this.deps.log(`carried ${carried} cookies for ${[...open.hosts].join(", ")}; skipped ${partitioned} partitioned`);
-    } catch {
-      this.deps.log("browser closed before cookies could be read");
+      this.deps.log(`carried ${carried} cookies for ${domains.size} sites; skipped ${partitioned} partitioned`);
+    } catch (err) {
+      this.deps.log(`couldn't read the browser's cookies: ${err instanceof Error ? err.message : String(err)}`);
     }
-    await this.quit(open);
     try {
       this.deps.reload(open.tabId);
     } catch {
@@ -145,25 +138,7 @@ export class SignInHandoff {
     return { carried };
   }
 
-  async cancel(): Promise<void> {
-    const open = this.open;
-    if (!open || open.finishing) return;
-    open.finishing = true;
-    await this.quit(open);
-    this.end(open);
-  }
-
-  private async quit(open: Open): Promise<void> {
-    if (open.exited) return;
-    await open.cdp.send("Browser.close").catch(() => {});
-    const timer = setTimeout(() => {
-      if (!open.exited) open.child.kill();
-    }, QUIT_GRACE_MS);
-    timer.unref?.();
-  }
-
   private end(open: Open): void {
-    open.cdp.close();
     if (this.open === open) {
       this.open = null;
       this.changed();

@@ -39,9 +39,9 @@ import { ActivityLog } from "./activity.js";
 import { AppLock, type AuthResult } from "./app-lock.js";
 import { ArtefactStore, openable } from "./artefacts.js";
 import { carryOverBrowserData, EmbeddedBackend, EmbeddedBrowser, signInStartUrl } from "./embedded-browser.js";
-import { launchBrowser } from "./sign-in-browser/cdp-pipe.js";
 import { findSignInBrowser, whichSync } from "./sign-in-browser/find.js";
 import { SignInHandoff } from "./sign-in-browser/handoff.js";
+import { quitBrowser, readProfileCookies, spawnPlain } from "./sign-in-browser/profile.js";
 import { browserHostObservation } from "./browser-host.js";
 import { Presence } from "./presence.js";
 import { previewable, registerPreviewScheme, SitePreview } from "./site-preview.js";
@@ -225,7 +225,9 @@ if (!existsSync(browserPagePreload)) console.error("[vunemi] browser: the tabs' 
 const signInProfile = join(app.getPath("userData"), "sign-in-browser");
 const signIn = new SignInHandoff({
   find: () => findSignInBrowser(process.platform, { exists: existsSync, which: (cmd) => whichSync(cmd), home: homedir(), env: process.env }),
-  launch: launchBrowser,
+  spawnPlain,
+  quit: (child) => quitBrowser(child),
+  readCookies: readProfileCookies,
   profileDir: signInProfile,
   setCookie: (c) => embedded.setCookie(c),
   // Reloading Google's refusal page would only refuse again: go where the sign-in was going.

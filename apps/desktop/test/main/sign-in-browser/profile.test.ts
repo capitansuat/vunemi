@@ -1,0 +1,42 @@
+import { spawn } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { quitBrowser, readProfileCookies } from "../../../src/main/sign-in-browser/profile.js";
+
+const fixture = fileURLToPath(new URL("../fixtures/fake-cdp-browser.mjs", import.meta.url));
+
+/** A "browser" that records its arguments and speaks DevTools on fds 3 and 4. */
+function fakeBrowser(): { path: string; argsFile: string } {
+  const dir = mkdtempSync(join(tmpdir(), "fake-browser-"));
+  const argsFile = join(dir, "args.txt");
+  const path = join(dir, "browser");
+  writeFileSync(path, `#!/bin/sh\nprintf '%s\\n' "$@" > '${argsFile}'\nexec '${process.execPath}' '${fixture}'\n`);
+  chmodSync(path, 0o755);
+  return { path, argsFile };
+}
+
+describe.skipIf(process.platform === "win32")("the sign-in profile, after the browser quit", () => {
+  it("is reopened out of sight over the pipe, its cookies read, and closed again", async () => {
+    const { path, argsFile } = fakeBrowser();
+    const cookies = await readProfileCookies(path, "/p");
+    expect(cookies.map((c) => c.domain)).toEqual([".shop.example"]);
+    const args = readFileSync(argsFile, "utf8").trim().split("\n");
+    expect(args).toEqual(["--user-data-dir=/p", "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check", "--no-startup-window"]);
+  });
+
+  it("asks the browser to quit and waits for it", async () => {
+    const child = spawn(process.execPath, ["-e", "process.on('SIGTERM', () => setTimeout(() => process.exit(0), 50)); setInterval(() => {}, 1000)"]);
+    await new Promise((r) => setTimeout(r, 200));
+    await quitBrowser(child, "darwin");
+    expect(child.exitCode).toBe(0);
+  });
+
+  it("is done at once when the browser already quit", async () => {
+    const child = spawn(process.execPath, ["-e", "0"]);
+    await new Promise((r) => child.once("exit", r));
+    await expect(quitBrowser(child, "darwin")).resolves.toBeUndefined();
+  });
+});
