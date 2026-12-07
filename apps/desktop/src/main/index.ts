@@ -1132,7 +1132,7 @@ const engine: EngineService = new EngineService({
   binary: llamaServer,
   totalMemory: totalmem(),
   manager: models,
-  isBusy: () => session.running || session.queued.length > 0,
+  isBusy: () => session.running || session.queued.length > 0 || meetings.summarising,
   testModel: async (spec, endpoint) => (await checkAgentModel(spec, settings.modelSettings, () => endpoint)).toolCalled,
   onChange: (view) => send(CH.engineChanged, view),
 });
@@ -1392,6 +1392,8 @@ handle(CH.engineSearch, (_e, text: string) => engine.search(String(text)));
 handle(CH.enginePopular, () => engine.popular());
 handle(CH.engineInspect, (_e, repo: string) => engine.inspect(String(repo)));
 handle(CH.engineDownload, (_e, req: unknown) => engine.download(downloadRequest(req)));
+handle(CH.engineTune, (_e, id: string) => engine.tune(String(id)));
+handle(CH.engineTuneCancel, () => engine.cancelTuning());
 handle(CH.engineCancel, () => engine.cancel());
 handle(CH.engineRemove, (_e, id: string) => engine.remove(String(id)));
 handle(CH.engineAddLocal, async () => {

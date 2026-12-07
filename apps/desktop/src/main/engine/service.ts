@@ -1,3 +1,6 @@
+import { cpus } from "node:os";
+import { candidates, choose, confirmWinner, fingerprint, measure, TuningProfiles, type TuningProfile } from "./tuning.js";
+import type { RuntimeSettings, TuningScore, TuningView } from "../../shared/ipc.js";
 import { constants, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { copyFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -5,7 +8,7 @@ import { t } from "@vunemi/i18n";
 import type { CatalogView, DownloadRequest, DownloadView, EngineView, InspectView, PopularView, SearchHitView } from "../../shared/ipc.js";
 import { CATALOG, contextFor, displayName, memoryBudget, modelId, recommend, smaller, type CatalogEntry, type ModelSource, type ProjectorSource } from "./catalog.js";
 import { download, DownloadError, freeBytesOf, partPath } from "./download.js";
-import { Engine, type Endpoint } from "./engine.js";
+import { Engine, type Endpoint, type LaunchSpec } from "./engine.js";
 import { isGguf, modelShape, type ModelShape } from "./gguf.js";
 import { ModelStore, projectorFile, type InstalledModel, type PendingDownload, type ToolTest } from "./models.js";
 import { HF, inspectRepo, pickProjector, popularModels, searchModels, type HubOptions, type RepoFile } from "./search.js";
@@ -30,6 +33,8 @@ export interface EngineServiceOptions {
   allowUrl?: (url: URL) => boolean;
   freeBytes?: (dir: string) => Promise<number>;
   idleMs?: number;
+  /** Test seam for the native completion benchmark. */
+  benchmark?: typeof measure;
   /** Fits the context to the memory there is (models/manager.ts); without it the wanted length is used. */
   manager?: { fit(req: FitRequest): Promise<{ context: number; tight: boolean }> };
 }
@@ -81,13 +86,18 @@ export class EngineService {
   private launched: { wanted: number; tight: boolean; told: boolean } | null = null;
   /** Loads and tests in flight; while any runs the model is busy and not unloaded. */
   private holds = 0;
+  private readonly profiles: TuningProfiles;
+  private tuning: { ctrl: AbortController; done: Promise<void> } | null = null;
+  private tuningView: TuningView | undefined;
+
 
   constructor(private readonly opts: EngineServiceOptions) {
     mkdirSync(opts.dir, { recursive: true });
     this.store = new ModelStore(opts.dir);
+    this.profiles = new TuningProfiles(join(opts.dir, "performance.json"));
     this.engine = new Engine({
       binary: opts.binary,
-      isBusy: opts.isBusy,
+      isBusy: () => opts.isBusy() || this.busy(),
       pidFile: join(opts.dir, "engine.pid"),
       onChange: () => this.changed(),
       ...(opts.idleMs !== undefined && { idleMs: opts.idleMs }),
@@ -100,6 +110,7 @@ export class EngineService {
     for (let next = smaller(rec.file); next; next = smaller(next.file)) choices.push(next);
     const pending = this.store.pending();
     return {
+      ...(this.tuningView && { tuning: { ...this.tuningView } }),
       available: this.opts.binary !== null,
       totalMemory: this.opts.totalMemory,
       engine: this.engine.snapshot,
@@ -115,6 +126,7 @@ export class EngineService {
           ...(this.shapeOf(this.store.pathOf(m)).kvBytesPerToken !== null && { kvBytesPerToken: this.shapeOf(this.store.pathOf(m)).kvBytesPerToken! }),
           ...(vision === "add" && visionSize !== undefined && { visionSize }),
           ...(m.toolTest && { toolTest: m.toolTest }),
+          ...this.performanceView(m),
         };
       }),
       download: this.active?.view ?? (pending ? {
@@ -177,10 +189,12 @@ export class EngineService {
 
   /** Resolves to the new model's spec, or null when the user cancelled. */
   async download(req: DownloadRequest): Promise<string | null> {
+    this.assertNotTuning();
     if (!this.opts.binary) throw new Error(t("engine.error.absent"));
     if (this.active) throw new Error(t("engine.error.busy"));
     if ("vision" in req) return this.addVision(req.vision);
     const source = await this.resolve(req);
+    this.assertNotTuning();
     const id = modelId(source.file);
     this.store.setPending(source);
     const ctrl = new AbortController();
@@ -226,6 +240,7 @@ export class EngineService {
    * deleting the model here never touches the original.
    */
   async addLocal(path: string): Promise<string> {
+    this.assertNotTuning();
     if (!this.opts.binary) throw new Error(t("engine.error.absent"));
     if (this.active) throw new Error(t("engine.error.busy"));
     const file = basename(path);
@@ -303,6 +318,7 @@ export class EngineService {
    * with the new length; when it is loaded and nothing runs, it reloads now.
    */
   async setContext(id: string, context: number): Promise<void> {
+    this.assertNotTuning();
     const m = this.store.get(id);
     if (!m) throw new Error(t("engine.error.missing"));
     if (!Number.isInteger(context) || context < MIN_CONTEXT || context > this.allowedContext(m)) throw new Error(t("engine.error.context"));
@@ -319,6 +335,7 @@ export class EngineService {
     const m = this.store.get(id);
     if (!m) throw new Error(t("engine.error.missing"));
     const projector = m.projector ?? catalogProjector(m) ?? (await this.projectorAt(m));
+    this.assertNotTuning();
     if (!projector) {
       this.store.update(id, { noProjector: true });
       this.changed();
@@ -391,7 +408,9 @@ export class EngineService {
   }
 
   async remove(id: string): Promise<void> {
+    this.assertNotTuning();
     if (this.engine.snapshot.model === id) await this.engine.stop();
+    this.assertNotTuning();
     this.store.remove(id);
     this.changed();
   }
@@ -403,6 +422,7 @@ export class EngineService {
    */
   async prepare(spec: string, opts: { announce?: boolean } = {}): Promise<PreparedModel | null> {
     if (!spec.startsWith(PREFIX)) return null;
+    while (this.tuning) await this.tuning.done;
     return this.hold(() => this.load(spec, opts.announce === true));
   }
 
@@ -425,7 +445,7 @@ export class EngineService {
         const fit = await this.opts.manager.fit({ wanted, need: (context) => need(weights, kv, context), replacing: "chat" });
         if (fit.context > loaded.context) {
           this.launched = { wanted, tight: fit.tight, told: fit.context >= wanted && !fit.tight };
-          await this.engine.ensure({ ...loaded, context: fit.context });
+          await this.engine.ensure({ ...loaded, context: fit.context, tuning: this.profile(m, fit.context)?.best.settings });
           return { context: fit.context, wanted, tight: fit.tight, announce: this.tell(announce) };
         }
       }
@@ -436,7 +456,7 @@ export class EngineService {
       ? await this.opts.manager.fit({ wanted, need: (context) => need(weights, kv, context), ...(loaded && { replacing: "chat" as const }) })
       : { context: wanted, tight: false };
     this.launched = { wanted, tight: fit.tight, told: fit.context >= wanted && !fit.tight };
-    await this.engine.ensure({ id, path, context: fit.context, ...(projector && { projector }) });
+    await this.engine.ensure({ id, path, context: fit.context, tuning: this.profile(m, fit.context)?.best.settings, ...(projector && { projector }) });
     return { context: fit.context, wanted, tight: fit.tight, announce: this.tell(announce) };
   }
 
@@ -453,11 +473,12 @@ export class EngineService {
    * manager does not unload it then; a run's own busyness is the session's.
    */
   busy(): boolean {
-    return this.holds > 0 || this.engine.snapshot.state === "starting";
+    return this.tuning !== null || this.holds > 0 || this.engine.snapshot.state === "starting";
   }
 
   /** Counts as busy while `work` runs, so the model is not unloaded under it. */
   async hold<T>(work: () => Promise<T>): Promise<T> {
+    this.assertNotTuning();
     this.holds++;
     try {
       return await work();
@@ -480,11 +501,12 @@ export class EngineService {
 
   /** Stops the chat model's server; the next task loads it again. */
   async unload(): Promise<void> {
+    this.assertNotTuning();
     await this.engine.stop();
   }
 
   endpoint(spec: string): Endpoint | null {
-    return spec.startsWith(PREFIX) ? this.engine.endpoint(spec.slice(PREFIX.length)) : null;
+    return !this.tuning && spec.startsWith(PREFIX) ? this.engine.endpoint(spec.slice(PREFIX.length)) : null;
   }
 
   /** Load in the background, e.g. when the user picks the model; failures show in the view. */
@@ -503,7 +525,129 @@ export class EngineService {
 
   async dispose(): Promise<void> {
     this.cancel();
+    this.cancelTuning();
+    await this.tuning?.done;
     await this.engine.stop();
+  }
+
+  private assertNotTuning(): void {
+    if (this.tuning) throw new Error(t("tuning.busy"));
+  }
+
+  private key(m: InstalledModel, context: number): string {
+    const files = (m.parts?.length ? m.parts.map((p) => join(this.opts.dir, p.file)) : [this.store.pathOf(m)]);
+    const projector = this.store.projectorPathOf(m);
+    if (projector) files.push(projector);
+    return fingerprint(files, this.opts.binary!, context, this.contextOf(m));
+  }
+
+  private profile(m: InstalledModel, context: number): TuningProfile | null {
+    try { return this.opts.binary ? this.profiles.get(m.id, this.key(m, context)) : null; }
+    catch { return null; }
+  }
+
+  private performanceView(m: InstalledModel) {
+    const saved = this.profiles.saved(m.id);
+    const p = saved?.wanted === this.contextOf(m) ? this.profile(m, saved.context) : null;
+    return p ? { performance: { context: p.context, baseline: p.baseline, best: p.best, at: p.at } } : {};
+  }
+
+  /** Acquires synchronously before any awaits; model preparation waits for restoration. */
+  tune(id: string): Promise<void> {
+    if (!this.opts.binary) return Promise.reject(new Error(t("engine.error.absent")));
+    if (this.tuning || this.opts.isBusy() || this.busy() || this.active) return Promise.reject(new Error(t("tuning.busy")));
+    const m = this.store.get(id);
+    if (!m) return Promise.reject(new Error(t("engine.error.missing")));
+    const ctrl = new AbortController();
+    const all = candidates(this.opts.totalMemory, cpus().length);
+    this.tuningView = { id, state: "running", completed: 0, total: all.length };
+    const done = Promise.resolve().then(() => this.runTuning(m, all, ctrl.signal)).finally(() => {
+      this.tuning = null;
+      this.changed();
+    });
+    this.tuning = { ctrl, done };
+    this.changed();
+    return done;
+  }
+
+  cancelTuning(): void { this.tuning?.ctrl.abort(); }
+
+  private async runTuning(m: InstalledModel, all: RuntimeSettings[], signal: AbortSignal): Promise<void> {
+    const previous = this.engine.loaded();
+    const launched = this.launched;
+    const view = this.tuningView!;
+    try {
+      signal.throwIfAborted();
+      const wanted = this.contextOf(m);
+      const fit = this.opts.manager
+        ? await this.opts.manager.fit({ wanted, need: (context) => need(this.weightsOf(m), this.shapeOf(this.store.pathOf(m)).kvBytesPerToken, context), ...(previous && { replacing: "chat" as const }) })
+        : { context: wanted, tight: false };
+      if (fit.tight) throw new Error(t("tuning.memory"));
+      signal.throwIfAborted();
+      const key = this.key(m, fit.context);
+      const projector = this.store.projectorPathOf(m);
+      const spec: LaunchSpec = { id: m.id, path: this.store.pathOf(m), context: fit.context, ...(projector && { projector }) };
+      const scores: TuningScore[] = [];
+      // Compare the settings already used on this device first, when there is a profile.
+      const settings = [this.profile(m, fit.context)?.best.settings ?? {}, ...all.slice(1)];
+      for (let i = 0; i < settings.length; i++) {
+        signal.throwIfAborted();
+        try {
+          const endpoint = await this.engine.ensure({ ...spec, tuning: settings[i] }, signal);
+          const score = await (this.opts.benchmark ?? measure)(endpoint, signal);
+          scores.push({ settings: settings[i]!, ...score });
+          view.baseline = scores[0];
+          view.best = choose(scores);
+        } catch (err) {
+          if (signal.aborted || i === 0) throw err;
+          // A candidate that fails to load or measure is never eligible to win.
+        }
+        view.completed = i + 1;
+        this.changed();
+      }
+      signal.throwIfAborted();
+      let baseline = scores[0]!;
+      let best = choose(scores);
+      if (best !== baseline) {
+        view.total += 4;
+        this.changed();
+        const confirmed = await confirmWinner(baseline, best, async (settings) => {
+          signal.throwIfAborted();
+          const endpoint = await this.engine.ensure({ ...spec, tuning: settings }, signal);
+          return (this.opts.benchmark ?? measure)(endpoint, signal);
+        }, () => { view.completed++; this.changed(); });
+        baseline = confirmed.baseline;
+        best = confirmed.best;
+        view.baseline = baseline;
+        view.best = best;
+      }
+      view.state = "restoring";
+      this.changed();
+      await this.engine.ensure({ ...spec, tuning: best.settings }, signal);
+      if (previous && previous.id !== m.id) {
+        await this.engine.ensure(previous, signal);
+        this.launched = launched;
+      } else {
+        this.launched = { wanted, tight: fit.tight, told: fit.context >= wanted };
+      }
+      signal.throwIfAborted();
+      if (this.key(m, fit.context) !== key) throw new Error(t("tuning.changed"));
+      this.profiles.save(m.id, { context: fit.context, wanted, fingerprint: key, baseline, best, at: Date.now() });
+      view.state = "done";
+    } catch (err) {
+      view.state = "restoring";
+      this.changed();
+      try {
+        if (previous) await this.engine.ensure(previous);
+        else await this.engine.stop();
+        this.launched = launched;
+        view.state = signal.aborted ? "cancelled" : "failed";
+        if (!signal.aborted) view.error = err instanceof Error ? err.message : String(err);
+      } catch (restoreError) {
+        view.state = "failed";
+        view.error = t("tuning.restoreFailed", { error: restoreError instanceof Error ? restoreError.message : String(restoreError) });
+      }
+    }
   }
 
   private async resolve(req: Exclude<DownloadRequest, { vision: string }>): Promise<PendingDownload> {

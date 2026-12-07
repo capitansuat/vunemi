@@ -1,6 +1,21 @@
 import type { Catalogue, SystemTexts } from "../types.js";
 
 export const messages: Catalogue = {
+  tuning: {
+    "run": "优化性能",
+    "hint": "测量此电脑上的设置并保存最快的设置。需要几分钟；使用本地模型的新任务将等待完成。",
+    "running": "正在测量：{done}/{total}",
+    "restoring": "正在恢复模型…",
+    "done": "设置已保存。",
+    "cancelled": "已取消；保留原设置。",
+    "failed": "测量失败：{error}",
+    "cancel": "取消",
+    "busy": "请等待任务和模型操作完成后再优化。",
+    "memory": "可用内存不足，无法测量。",
+    "changed": "模型或引擎已更改。请重新测量。",
+    "restoreFailed": "无法恢复模型：{error}",
+    "result": "生成：{before} → {after} token/秒 · 提示词：{promptBefore} → {promptAfter} token/秒"
+},
   quotedSource: {"action": "询问所选内容", "title": "引用文本", "remove": "移除引用", "source": "查看原始回答", "unsupported": "请在一条已完成的回答内选择文本。", "tooLong": "最多选择2,000个字符。", "placeholder": "输入关于这段引用的问题…", "show": "显示引用", "hide": "隐藏引用"},
   taskAttention: {
     "title": "需要处理",

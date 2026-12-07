@@ -1,3 +1,4 @@
+import { ModelPerformance } from "./ModelPerformance.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Download, Eye, Heart, Loader2, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import type { InspectView, PopularView, SearchHitView } from "../../../shared/ipc.js";
@@ -284,6 +285,7 @@ function Installed() {
   const refreshProviders = useStore((s) => s.refreshProviders);
   const locale = getLocale();
   const [testing, setTesting] = useState<string | null>(null);
+  const tuning = engine.tuning?.state === "running" || engine.tuning?.state === "restoring";
   const [error, setError] = useState<string | null>(null);
   async function remove(id: string, name: string, size: number) {
     if (!window.confirm(t("engine.installed.confirmRemove", { name, size: formatGB(size, locale) }))) return;
@@ -330,7 +332,7 @@ function Installed() {
               {m.vision === "add" && (
                 <button
                   type="button"
-                  disabled={engine.download !== null}
+                  disabled={engine.download !== null || tuning}
                   onClick={() => void addVision(m.id)}
                   className="inline-flex items-center gap-1 rounded-full border border-line px-1.5 py-px text-ember hover:bg-surface-2 disabled:opacity-50"
                 >
@@ -341,6 +343,7 @@ function Installed() {
             <label className="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-muted">
               {t("engine.installed.context")}
               <select
+                disabled={tuning}
                 value={m.context}
                 onChange={(e) => void setContext(m.id, Number(e.target.value))}
                 className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[11.5px] text-fg"
@@ -352,12 +355,13 @@ function Installed() {
               </select>
               <ContextMemory need={contextMemory(m.weights, m.kvBytesPerToken, m.context)} total={engine.totalMemory} locale={locale} />
             </label>
+            <ModelPerformance model={m} tuning={engine.tuning} disabled={testing !== null || engine.download !== null} />
             {(m.toolTest === "failed" || m.toolTest === "unloadable") && (
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-danger">
                 {t(m.toolTest === "unloadable" ? "engine.installed.unloadable" : "engine.installed.toolFailed")}
                 <button
                   type="button"
-                  disabled={testing !== null}
+                  disabled={testing !== null || tuning}
                   onClick={() => void testAgain(m.id)}
                   className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-muted hover:bg-surface-2 disabled:opacity-60"
                 >
@@ -366,7 +370,7 @@ function Installed() {
               </div>
             )}
           </div>
-          <button type="button" onClick={() => void remove(m.id, m.name, m.size)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] text-muted hover:bg-surface-2">
+          <button type="button" disabled={tuning} onClick={() => void remove(m.id, m.name, m.size)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] text-muted hover:bg-surface-2">
             <Trash2 size={12} /> {t("engine.installed.remove")}
           </button>
         </div>

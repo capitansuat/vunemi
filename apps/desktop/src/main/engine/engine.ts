@@ -1,3 +1,5 @@
+import { validSettings } from "./tuning.js";
+import type { RuntimeSettings } from "../../shared/ipc.js";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
@@ -37,6 +39,7 @@ export interface LaunchSpec {
   projector?: string;
   /** Serves embeddings instead of chat, one sequence at a time, pooled this way. */
   pooling?: "mean" | "last";
+  tuning?: RuntimeSettings;
 }
 
 export interface EngineOptions {
@@ -65,6 +68,7 @@ const STOPPED = "The engine stopped while loading the model.";
  * Keep the original 512 on smaller Macs, where a larger compute graph competes
  * with the model and KV cache for unified memory. Embeddings have their own batch. */
 export function serverArgs(spec: LaunchSpec, port: number, apiKey: string, memoryBytes = totalmem()): string[] {
+  if (spec.tuning && !validSettings(spec.tuning)) throw new Error("Invalid runtime settings.");
   if (spec.pooling) {
     // The whole context goes to one sequence, and a sequence must fit one batch.
     const n = String(spec.context);
@@ -76,13 +80,15 @@ export function serverArgs(spec: LaunchSpec, port: number, apiKey: string, memor
   return [
     "-m", spec.path, "--host", "127.0.0.1", "--port", String(port), "--api-key", apiKey,
     "--jinja", "-c", String(spec.context), "-fa", "on", "-ngl", "999", "--no-webui",
-    "-ub", memoryBytes >= 32 * 1024 ** 3 ? "2048" : "512",
+    "-ub", String(spec.tuning?.microBatch ?? (memoryBytes >= 32 * 1024 ** 3 ? 2048 : 512)),
+    ...(spec.tuning?.microBatch ? ["-b", String(Math.max(512, spec.tuning.microBatch))] : []),
+    ...(spec.tuning?.threads ? ["-t", String(spec.tuning.threads)] : []),
     ...(spec.projector ? ["--mmproj", spec.projector] : []),
   ];
 }
 
 function sameLaunch(a: LaunchSpec, b: LaunchSpec): boolean {
-  return a.id === b.id && a.path === b.path && a.context === b.context && a.projector === b.projector && a.pooling === b.pooling;
+  return a.id === b.id && a.path === b.path && a.context === b.context && a.projector === b.projector && a.pooling === b.pooling && a.tuning?.threads === b.tuning?.threads && a.tuning?.microBatch === b.tuning?.microBatch;
 }
 
 export class Engine {
@@ -124,7 +130,8 @@ export class Engine {
     return this.current?.spec ?? null;
   }
 
-  ensure(spec: LaunchSpec): Promise<Endpoint> {
+  ensure(spec: LaunchSpec, signal?: AbortSignal): Promise<Endpoint> {
+    signal?.throwIfAborted();
     if (!this.opts.binary) return Promise.reject(new Error("This Vunemi has no built-in engine."));
     this.touch();
     // The same model with another context length is a new launch.
@@ -136,7 +143,7 @@ export class Engine {
     if (this.queued && sameLaunch(this.queued.spec, spec)) return this.queued.promise;
     const promise = this.stop().then(() => {
       this.restarts = 0;
-      return this.launch(spec);
+      return this.launch(spec, signal);
     });
     const queued = { spec, promise };
     this.queued = queued;
@@ -178,10 +185,10 @@ export class Engine {
     if (this.state.state !== "absent" && this.state.state !== "idle") this.set({ state: "idle", model: null });
   }
 
-  private launch(spec: LaunchSpec): Promise<Endpoint> {
+  private launch(spec: LaunchSpec, signal?: AbortSignal): Promise<Endpoint> {
     const generation = ++this.generation;
     this.set({ state: "starting", model: spec.id });
-    const started = this.start(spec, generation).then(
+    const started = this.start(spec, generation, signal).then(
       (endpoint) => {
         if (generation !== this.generation) throw new Error(STOPPED);
         this.set({ state: "ready", model: spec.id });
@@ -208,10 +215,11 @@ export class Engine {
     return started;
   }
 
-  private async start(spec: LaunchSpec, generation: number): Promise<Endpoint> {
+  private async start(spec: LaunchSpec, generation: number, signal?: AbortSignal): Promise<Endpoint> {
     const port = await freePort();
     // Stopped while a port was found: nothing is spawned.
     if (generation !== this.generation) throw new Error(STOPPED);
+    signal?.throwIfAborted();
     const apiKey = randomBytes(24).toString("hex");
     const endpoint = { baseUrl: `http://127.0.0.1:${port}/v1`, apiKey };
     const child = spawn(this.opts.binary!, serverArgs(spec, port, apiKey), {
@@ -232,6 +240,7 @@ export class Engine {
 
     const deadline = Date.now() + (this.opts.readyTimeoutMs ?? READY_MS);
     while (Date.now() < deadline) {
+      signal?.throwIfAborted();
       if (exited) {
         const cause = causeOf(tail);
         throw new Error(lastLine(tail) || STOPPED, cause ? { cause } : undefined);

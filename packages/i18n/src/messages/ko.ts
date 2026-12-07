@@ -1,6 +1,21 @@
 import type { Catalogue, SystemTexts } from "../types.js";
 
 export const messages: Catalogue = {
+  tuning: {
+    "run": "성능 조정",
+    "hint": "이 컴퓨터에서 설정을 측정하고 가장 빠른 설정을 저장합니다. 몇 분이 걸리며 로컬 모델을 사용하는 새 작업은 완료될 때까지 기다립니다.",
+    "running": "측정 중: {done}/{total}",
+    "restoring": "모델 복원 중…",
+    "done": "설정이 저장되었습니다.",
+    "cancelled": "취소되었습니다. 이전 설정을 유지합니다.",
+    "failed": "측정 실패: {error}",
+    "cancel": "취소",
+    "busy": "진행 중인 작업과 모델 작업이 끝날 때까지 기다려 주세요.",
+    "memory": "측정에 필요한 여유 메모리가 부족합니다.",
+    "changed": "모델 또는 엔진이 변경되었습니다. 다시 측정해 주세요.",
+    "restoreFailed": "모델을 복원할 수 없습니다: {error}",
+    "result": "생성: {before} → {after} 토큰/초 · 읽기: {promptBefore} → {promptAfter} 토큰/초"
+},
   quotedSource: {"action": "선택한 내용 질문", "title": "인용문", "remove": "인용 삭제", "source": "원본 답변 보기", "unsupported": "완료된 답변 하나 안에서 텍스트를 선택하세요.", "tooLong": "최대 2,000자를 선택하세요.", "placeholder": "이 인용문에 대해 질문하세요…", "show": "인용문 보기", "hide": "인용문 숨기기"},
   taskAttention: {
     "title": "확인 필요",

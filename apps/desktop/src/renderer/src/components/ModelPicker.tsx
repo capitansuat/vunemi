@@ -12,6 +12,7 @@ export function ModelPicker() {
   const noneReachable = providers !== null && providers.every((p) => !p.reachable);
   const selectedAvailable = !!model && providers?.some((p) => p.reachable && p.models.includes(model));
   // The built-in engine's context length can be changed here as well as in Settings.
+  const tuning = engine?.tuning?.state === "running" || engine?.tuning?.state === "restoring";
   const installed = engine?.installed.find((m) => `vunemi:${m.id}` === model);
 
   return (
@@ -82,7 +83,7 @@ export function ModelPicker() {
           <Menu.Separator className="my-1 h-px bg-line" />
           {installed && (
             <Menu.Sub>
-              <Menu.SubTrigger className="flex cursor-default items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] text-muted outline-none data-[highlighted]:bg-surface-2 data-[state=open]:bg-surface-2">
+              <Menu.SubTrigger disabled={tuning} className="flex cursor-default items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] text-muted outline-none data-[highlighted]:bg-surface-2 data-[state=open]:bg-surface-2">
                 <span className="flex-1">{t("engine.installed.context")}</span>
                 <span className="font-mono text-[11.5px] text-faint">{`${Math.round(installed.context / 1024)}K`}</span>
                 <ChevronRight size={12} className="text-faint" />

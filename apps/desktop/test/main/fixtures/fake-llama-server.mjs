@@ -36,6 +36,21 @@ createServer((req, res) => {
     return;
   }
   if (req.url === "/args") return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(args));
+  if (req.url === "/completion" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; });
+    req.on("end", () => {
+      const input = JSON.parse(body);
+      if (input.cache_prompt !== false || input.ignore_eos !== true) return res.writeHead(400).end();
+      const tuned = args.includes("-t");
+      // Synthetic test timings, not hardware measurements.
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ timings: {
+        predicted_n: input.n_predict, prompt_n: 512,
+        predicted_per_second: tuned ? 40 : 20, prompt_per_second: tuned ? 300 : 200,
+      } }));
+    });
+    return;
+  }
   if (req.url === "/v1/embeddings" && req.method === "POST") {
     let body = "";
     req.on("data", (d) => { body += d; });

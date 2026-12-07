@@ -6,6 +6,21 @@ import type { SystemTexts } from "../types.js";
  * `count`.
  */
 export const messages = {
+  tuning: {
+    "run": "Performansı ayarla",
+    "hint": "Bu cihazda farklı ayarları ölçüp en hızlısını kaydeder. Birkaç dakika sürer; yerel modeli kullanan yeni görevler bitmesini bekler.",
+    "running": "Ölçülüyor: {done}/{total}",
+    "restoring": "Model geri yükleniyor…",
+    "done": "Ayarlar kaydedildi.",
+    "cancelled": "İptal edildi; önceki ayarlar korundu.",
+    "failed": "Ölçüm tamamlanamadı: {error}",
+    "cancel": "İptal et",
+    "busy": "Performans ayarı için devam eden görevlerin ve model işlemlerinin bitmesini bekle.",
+    "memory": "Ölçüm için yeterli boş bellek yok.",
+    "changed": "Model veya motor değişti. Ölçümü yeniden başlat.",
+    "restoreFailed": "Model geri yüklenemedi: {error}",
+    "result": "Üretim: {before} → {after} token/sn · Metin okuma: {promptBefore} → {promptAfter} token/sn"
+},
   quotedSource: {"action": "Alıntıyla sor", "title": "Alıntılanan metin", "remove": "Alıntıyı kaldır", "source": "Kaynak yanıtı göster", "unsupported": "Tamamlanmış tek bir yanıt içinden metin seç.", "tooLong": "En fazla 2.000 karakter seç.", "placeholder": "Bu alıntı hakkında bir soru yaz…", "show": "Alıntıyı göster", "hide": "Alıntıyı gizle"},
   taskAttention: {
     "title": "Dikkat gerekenler",

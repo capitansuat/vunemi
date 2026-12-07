@@ -1,6 +1,21 @@
 import type { Catalogue, SystemTexts } from "../types.js";
 
 export const messages: Catalogue = {
+  tuning: {
+    "run": "Ottimizza prestazioni",
+    "hint": "Misura le impostazioni su questo computer e salva le più veloci. Richiede alcuni minuti; le nuove attività con il modello locale attendono.",
+    "running": "Misurazione: {done}/{total}",
+    "restoring": "Ripristino del modello…",
+    "done": "Impostazioni salvate.",
+    "cancelled": "Annullato; impostazioni precedenti mantenute.",
+    "failed": "Misurazione non riuscita: {error}",
+    "cancel": "Annulla",
+    "busy": "Attendi la fine delle attività e delle operazioni del modello.",
+    "memory": "Memoria libera insufficiente per la misurazione.",
+    "changed": "Il modello o il motore è cambiato. Riavvia la misurazione.",
+    "restoreFailed": "Impossibile ripristinare il modello: {error}",
+    "result": "Generazione: {before} → {after} token/s · Lettura: {promptBefore} → {promptAfter} token/s"
+},
   quotedSource: {"action": "Chiedi sulla selezione", "title": "Testo citato", "remove": "Rimuovi citazione", "source": "Vedi risposta originale", "unsupported": "Seleziona testo in una sola risposta completata.", "tooLong": "Seleziona al massimo 2.000 caratteri.", "placeholder": "Scrivi una domanda su questa citazione…", "show": "Mostra citazione", "hide": "Nascondi citazione"},
   taskAttention: {
     "title": "Richiedono attenzione",

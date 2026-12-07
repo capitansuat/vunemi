@@ -534,6 +534,18 @@ export interface QueuedMessage {
 
 // -- the built-in engine -----------------------------------------------------
 
+export interface RuntimeSettings { threads?: number; microBatch?: number }
+export interface TuningScore { settings: RuntimeSettings; generation: number; prompt: number }
+export interface TuningView {
+  id: string;
+  state: "running" | "restoring" | "done" | "cancelled" | "failed";
+  completed: number;
+  total: number;
+  baseline?: TuningScore;
+  best?: TuningScore;
+  error?: string;
+}
+
 export type EngineStateName = "absent" | "idle" | "starting" | "ready" | "failed";
 export interface CatalogView { id: string; name: string; size: number; license: string }
 export interface InstalledView {
@@ -555,6 +567,7 @@ export interface InstalledView {
   visionSize?: number;
   /** "unloadable": the engine couldn't load the model to test it. */
   toolTest?: "ok" | "failed" | "unloadable";
+  performance?: { context: number; baseline: TuningScore; best: TuningScore; at: number };
 }
 export interface DownloadView {
   id: string;
@@ -577,6 +590,7 @@ export interface EngineView {
   choices: CatalogView[];
   installed: InstalledView[];
   download: DownloadView | null;
+  tuning?: TuningView;
 }
 /** A popular model on Hugging Face that fits this Mac and can use tools. */
 export interface PopularView { id: string; repo: string; maker: string; name: string; likes: number; license: string; size: number }
@@ -1131,6 +1145,8 @@ export interface VunemiApi {
   /** Loads a `vunemi:` model in the background; other specs are ignored. */
   engineWarm(spec: string): Promise<void>;
   engineSetContext(id: string, context: number): Promise<void>;
+  engineTune(id: string): Promise<void>;
+  engineTuneCancel(): Promise<void>;
 }
 
 export const CH = {
@@ -1373,5 +1389,7 @@ export const CH = {
   engineAddLocal: "engine:add-local",
   engineWarm: "engine:warm",
   engineSetContext: "engine:set-context",
+  engineTune: "engine:tune",
+  engineTuneCancel: "engine:tune-cancel",
   enginePopular: "engine:popular",
 } as const;

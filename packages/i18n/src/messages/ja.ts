@@ -1,6 +1,21 @@
 import type { Catalogue, SystemTexts } from "../types.js";
 
 export const messages: Catalogue = {
+  tuning: {
+    "run": "パフォーマンスを調整",
+    "hint": "このコンピューターで設定を測定し、最速の設定を保存します。数分かかります。ローカルモデルを使う新しいタスクは完了を待ちます。",
+    "running": "測定中：{done}/{total}",
+    "restoring": "モデルを復元中…",
+    "done": "設定を保存しました。",
+    "cancelled": "キャンセルしました。以前の設定を保持しました。",
+    "failed": "測定に失敗しました：{error}",
+    "cancel": "キャンセル",
+    "busy": "実行中のタスクとモデル操作が完了するまでお待ちください。",
+    "memory": "測定に必要な空きメモリが不足しています。",
+    "changed": "モデルまたはエンジンが変更されました。再測定してください。",
+    "restoreFailed": "モデルを復元できませんでした：{error}",
+    "result": "生成：{before} → {after} トークン/秒 · 読み込み：{promptBefore} → {promptAfter} トークン/秒"
+},
   quotedSource: {"action": "選択範囲について質問", "title": "引用文", "remove": "引用を削除", "source": "元の回答を表示", "unsupported": "完了した1つの回答内でテキストを選択してください。", "tooLong": "2,000文字以内を選択してください。", "placeholder": "この引用について質問を入力…", "show": "引用を表示", "hide": "引用を非表示"},
   taskAttention: {
     "title": "確認が必要",
