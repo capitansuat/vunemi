@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Neu in dieser Version",
     highlights: [
-      "Behebt die fehlende Done-Schaltfläche nach Sign in with Chrome unter macOS, wenn der Vunemi-Profilpfad Leerzeichen enthält, etwa in Application Support.",
-      "Nach der Anmeldung Done drücken, um die Sitzung zurückzuholen und die integrierte Seite neu zu laden. Bestehende iCloud/Chrome-Passkeys bleiben nicht unterstützt; native Passkeys bleiben im öffentlichen selbstsignierten Release inaktiv, physisches Touch ID ungeprüft.",
+      "Leistungsoptimierung für heruntergeladene lokale Modelle: misst CPU-Threads und Batch-Einstellungen und speichert ein Profil je Modell und Gerät.",
+      "Schnellere Einstellungen werden vor dem Speichern erneut gemessen. Laufende Aufgaben bleiben geschützt; Abbruch oder Fehler stellt vorherige Einstellungen wieder her. Der Gewinn hängt von Modell und Hardware ab.",
     ],
     title: "Vunemi herunterladen",
     intro: "Kostenlos und Open Source. Für Macs mit Apple Silicon und macOS 14 oder neuer.",

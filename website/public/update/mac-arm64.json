@@ -1,62 +1,62 @@
 {
-  "currentRelease": "0.6.9",
+  "currentRelease": "0.6.10",
   "releases": [
     {
-      "version": "0.6.9",
+      "version": "0.6.10",
       "updateTo": {
-        "version": "0.6.9",
-        "name": "Vunemi 0.6.9",
-        "pub_date": "2026-12-06T00:00:00Z",
+        "version": "0.6.10",
+        "name": "Vunemi 0.6.10",
+        "pub_date": "2026-12-07T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.9/Vunemi-0.6.9-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.10/Vunemi-0.6.10-arm64.zip"
       }
     }
   ],
   "sizeMb": 243,
   "notes": {
     "en": [
-      "Fixes the missing Done button after Sign in with Chrome on macOS when the Vunemi profile path contains spaces, such as Application Support.",
-      "After sign-in, press Done to bring the session back and reload the built-in page. Existing iCloud/Chrome passkeys remain unsupported; native passkeys remain inactive in the public self-signed release, and physical Touch ID remains unverified."
+      "Adds Tune performance for downloaded local models: measures CPU-thread and batch settings and saves a profile for each model and device.",
+      "Rechecks faster candidates before saving. Active tasks are protected; cancel or failure restores previous settings. Speed gains depend on your model and hardware."
     ],
     "de": [
-      "Behebt die fehlende Done-Schaltfläche nach Sign in with Chrome unter macOS, wenn der Vunemi-Profilpfad Leerzeichen enthält, etwa in Application Support.",
-      "Nach der Anmeldung Done drücken, um die Sitzung zurückzuholen und die integrierte Seite neu zu laden. Bestehende iCloud/Chrome-Passkeys bleiben nicht unterstützt; native Passkeys bleiben im öffentlichen selbstsignierten Release inaktiv, physisches Touch ID ungeprüft."
+      "Leistungsoptimierung für heruntergeladene lokale Modelle: misst CPU-Threads und Batch-Einstellungen und speichert ein Profil je Modell und Gerät.",
+      "Schnellere Einstellungen werden vor dem Speichern erneut gemessen. Laufende Aufgaben bleiben geschützt; Abbruch oder Fehler stellt vorherige Einstellungen wieder her. Der Gewinn hängt von Modell und Hardware ab."
     ],
     "es": [
-      "Corrige la ausencia del botón Done tras Sign in with Chrome en macOS cuando la ruta del perfil de Vunemi contiene espacios, como Application Support.",
-      "Tras iniciar sesión, pulsa Done para recuperar la sesión y recargar la página integrada. Las passkeys existentes de iCloud/Chrome siguen sin admitirse; las nativas siguen inactivas en la versión pública autofirmada y Touch ID físico sigue sin verificarse."
+      "Optimización de modelos locales descargados: mide los ajustes de hilos de CPU y lotes, y guarda un perfil por modelo y equipo.",
+      "Los ajustes más rápidos se vuelven a medir antes de guardarlos. Se protegen las tareas activas; cancelar o un error restaura los ajustes anteriores. La mejora depende del modelo y del hardware."
     ],
     "fr": [
-      "Corrige l’absence du bouton Done après Sign in with Chrome sur macOS lorsque le chemin du profil Vunemi contient des espaces, comme Application Support.",
-      "Après connexion, appuyez sur Done pour récupérer la session et recharger la page intégrée. Les passkeys iCloud/Chrome existantes restent incompatibles ; les passkeys natives restent inactives dans la version publique autosignée, et Touch ID physique reste non vérifié."
+      "Optimisation des performances des modèles locaux téléchargés : mesure les réglages des threads CPU et des lots, puis enregistre un profil par modèle et appareil.",
+      "Les réglages plus rapides sont revérifiés avant enregistrement. Les tâches actives sont protégées ; annulation ou erreur restaure les anciens réglages. Le gain dépend du modèle et du matériel."
     ],
     "it": [
-      "Corregge l’assenza del pulsante Done dopo Sign in with Chrome su macOS quando il percorso del profilo Vunemi contiene spazi, come Application Support.",
-      "Dopo l’accesso premi Done per recuperare la sessione e ricaricare la pagina integrata. Le passkey iCloud/Chrome esistenti restano non supportate; quelle native restano inattive nella versione pubblica autofirmata e Touch ID fisico resta non verificato."
+      "Ottimizzazione dei modelli locali scaricati: misura le impostazioni dei thread CPU e dei batch e salva un profilo per modello e dispositivo.",
+      "Le impostazioni più veloci vengono ricontrollate prima del salvataggio. Le attività in corso sono protette; annullamento o errore ripristina le impostazioni precedenti. Il guadagno dipende dal modello e dall’hardware."
     ],
     "tr": [
-      "macOS'te Vunemi profil yolu Application Support gibi boşluk içerdiğinde Sign in with Chrome sonrasında Done düğmesinin görünmemesi düzeltildi.",
-      "Girişten sonra oturumu geri getirmek ve yerleşik sayfayı yeniden yüklemek için Done'a bas. Mevcut iCloud/Chrome geçiş anahtarları desteklenmez; yerel geçiş anahtarları herkese açık, kendinden imzalı sürümde etkin değildir; fiziksel Touch ID doğrulanmamıştır."
+      "İndirilen yerel modellere Performansı ayarla seçeneği eklendi: işlemci ve batch ayarlarını ölçüp her model ve cihaz için profil kaydeder.",
+      "Hızlı görünen ayarlar kaydedilmeden önce yeniden ölçülür. Etkin görevler korunur; iptal veya hatada önceki ayara dönülür. Kazanç modele ve donanıma bağlıdır."
     ],
     "pt": [
-      "Corrige a ausência do botão Done após Sign in with Chrome no macOS quando o caminho do perfil do Vunemi contém espaços, como Application Support.",
-      "Após entrar, pressione Done para recuperar a sessão e recarregar a página integrada. Passkeys existentes do iCloud/Chrome continuam sem suporte; as nativas continuam inativas na versão pública autoassinada, e o Touch ID físico continua não verificado."
+      "Otimização dos modelos locais baixados: mede configurações de threads da CPU e lotes e salva um perfil por modelo e dispositivo.",
+      "As configurações mais rápidas são medidas novamente antes de salvar. Tarefas ativas ficam protegidas; cancelar ou um erro restaura os ajustes anteriores. O ganho depende do modelo e do hardware."
     ],
     "ru": [
-      "Исправлено отсутствие кнопки Done после Sign in with Chrome в macOS, если путь профиля Vunemi содержит пробелы, например Application Support.",
-      "После входа нажмите Done, чтобы вернуть сеанс и перезагрузить встроенную страницу. Существующие ключи iCloud/Chrome по-прежнему не поддерживаются; нативные ключи неактивны в публичной самоподписанной версии, физический Touch ID не проверен."
+      "Настройка производительности загруженных локальных моделей: измеряет параметры потоков CPU и пакетов, сохраняет профиль для каждой модели и устройства.",
+      "Более быстрые настройки проверяются повторно перед сохранением. Текущие задачи защищены; отмена или ошибка возвращает прежние настройки. Прирост зависит от модели и оборудования."
     ],
     "zh": [
-      "修复 macOS 上 Vunemi 配置文件路径包含空格（如 Application Support）时，使用 Sign in with Chrome 登录后缺少 Done 按钮的问题。",
-      "登录后点击 Done，将会话带回 Vunemi 并重新加载内置页面。现有 iCloud/Chrome 通行密钥仍不受支持；原生通行密钥在公开的自签名版本中仍未启用，实体 Touch ID 仍未经验证。"
+      "为已下载的本地模型新增性能优化：测量 CPU 线程和批处理设置，并为每个模型和设备保存配置。",
+      "保存前会重新验证更快的设置。保护正在运行的任务；取消或出错时恢复原设置。速度提升取决于模型和硬件。"
     ],
     "ja": [
-      "macOS で Vunemi のプロファイルパスに Application Support などの空白が含まれる場合、Sign in with Chrome の後に Done ボタンが表示されない問題を修正。",
-      "ログイン後に Done を押すと、セッションを Vunemi に戻し、内蔵ページを再読み込みします。既存の iCloud/Chrome パスキーは引き続き非対応です。ネイティブパスキーは公開の自己署名版では無効のままで、実機の Touch ID は未検証です。"
+      "ダウンロード済みローカルモデルの性能調整を追加。CPU スレッドとバッチ設定を測定し、モデルとデバイスごとに設定を保存します。",
+      "高速な設定は保存前に再測定します。実行中のタスクを保護し、キャンセルやエラー時は以前の設定に戻します。速度向上はモデルとハードウェアによって異なります。"
     ],
     "ko": [
-      "macOS에서 Vunemi 프로필 경로에 Application Support처럼 공백이 있을 때 Sign in with Chrome 이후 Done 버튼이 표시되지 않는 문제를 수정했습니다.",
-      "로그인 후 Done을 눌러 세션을 Vunemi로 가져오고 내장 페이지를 새로고침하세요. 기존 iCloud/Chrome 패스키는 계속 지원되지 않으며, 네이티브 패스키는 공개 자체 서명 버전에서 비활성 상태이고 실제 Touch ID는 검증되지 않았습니다."
+      "다운로드한 로컬 모델의 성능 조정을 추가했습니다. CPU 스레드와 배치 설정을 측정하고 모델과 기기별 프로필을 저장합니다.",
+      "더 빠른 설정은 저장 전에 다시 측정합니다. 진행 중인 작업을 보호하며 취소 또는 오류 시 이전 설정으로 복원합니다. 속도 향상은 모델과 하드웨어에 따라 달라집니다."
     ]
   }
 }

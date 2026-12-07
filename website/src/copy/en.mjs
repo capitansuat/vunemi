@@ -196,8 +196,8 @@ export default {
     intro: "Free and open source. For Apple Silicon Macs with macOS 14 or later.",
     highlightsTitle: "What's new",
     highlights: [
-      "Fixes the missing Done button after Sign in with Chrome on macOS when the Vunemi profile path contains spaces, such as Application Support.",
-      "After sign-in, press Done to bring the session back and reload the built-in page. Existing iCloud/Chrome passkeys remain unsupported; native passkeys remain inactive in the public self-signed release, and physical Touch ID remains unverified.",
+      "Adds Tune performance for downloaded local models: measures CPU-thread and batch settings and saves a profile for each model and device.",
+      "Rechecks faster candidates before saving. Active tasks are protected; cancel or failure restores previous settings. Speed gains depend on your model and hardware.",
     ],
     requirementsTitle: "You need",
     requirements: ["A Mac with Apple Silicon (M1 or later)", "macOS 14 or later", "Space for a model: the app shows each model's size before downloading"],

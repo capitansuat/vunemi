@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "Novidades desta versão",
     highlights: [
-      "Corrige a ausência do botão Done após Sign in with Chrome no macOS quando o caminho do perfil do Vunemi contém espaços, como Application Support.",
-      "Após entrar, pressione Done para recuperar a sessão e recarregar a página integrada. Passkeys existentes do iCloud/Chrome continuam sem suporte; as nativas continuam inativas na versão pública autoassinada, e o Touch ID físico continua não verificado.",
+      "Otimização dos modelos locais baixados: mede configurações de threads da CPU e lotes e salva um perfil por modelo e dispositivo.",
+      "As configurações mais rápidas são medidas novamente antes de salvar. Tarefas ativas ficam protegidas; cancelar ou um erro restaura os ajustes anteriores. O ganho depende do modelo e do hardware.",
     ],
     title: "Baixe o Vunemi",
     intro: "Gratuito e de código aberto. Para Macs com Apple Silicon e macOS 14 ou posterior.",

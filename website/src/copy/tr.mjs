@@ -194,8 +194,8 @@ export default {
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
     highlights: [
-      "macOS'te Vunemi profil yolu Application Support gibi boşluk içerdiğinde Sign in with Chrome sonrasında Done düğmesinin görünmemesi düzeltildi.",
-      "Girişten sonra oturumu geri getirmek ve yerleşik sayfayı yeniden yüklemek için Done'a bas. Mevcut iCloud/Chrome geçiş anahtarları desteklenmez; yerel geçiş anahtarları herkese açık, kendinden imzalı sürümde etkin değildir; fiziksel Touch ID doğrulanmamıştır.",
+      "İndirilen yerel modellere Performansı ayarla seçeneği eklendi: işlemci ve batch ayarlarını ölçüp her model ve cihaz için profil kaydeder.",
+      "Hızlı görünen ayarlar kaydedilmeden önce yeniden ölçülür. Etkin görevler korunur; iptal veya hatada önceki ayara dönülür. Kazanç modele ve donanıma bağlıdır.",
     ],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],

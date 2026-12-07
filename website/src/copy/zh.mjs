@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "本次更新",
     highlights: [
-      "修复 macOS 上 Vunemi 配置文件路径包含空格（如 Application Support）时，使用 Sign in with Chrome 登录后缺少 Done 按钮的问题。",
-      "登录后点击 Done，将会话带回 Vunemi 并重新加载内置页面。现有 iCloud/Chrome 通行密钥仍不受支持；原生通行密钥在公开的自签名版本中仍未启用，实体 Touch ID 仍未经验证。",
+      "为已下载的本地模型新增性能优化：测量 CPU 线程和批处理设置，并为每个模型和设备保存配置。",
+      "保存前会重新验证更快的设置。保护正在运行的任务；取消或出错时恢复原设置。速度提升取决于模型和硬件。",
     ],
     title: "下载 Vunemi",
     intro: "免费且开源。适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。",

@@ -192,8 +192,8 @@ export default {
   downloadPage: {
     highlightsTitle: "このバージョンの新機能",
     highlights: [
-      "macOS で Vunemi のプロファイルパスに Application Support などの空白が含まれる場合、Sign in with Chrome の後に Done ボタンが表示されない問題を修正。",
-      "ログイン後に Done を押すと、セッションを Vunemi に戻し、内蔵ページを再読み込みします。既存の iCloud/Chrome パスキーは引き続き非対応です。ネイティブパスキーは公開の自己署名版では無効のままで、実機の Touch ID は未検証です。",
+      "ダウンロード済みローカルモデルの性能調整を追加。CPU スレッドとバッチ設定を測定し、モデルとデバイスごとに設定を保存します。",
+      "高速な設定は保存前に再測定します。実行中のタスクを保護し、キャンセルやエラー時は以前の設定に戻します。速度向上はモデルとハードウェアによって異なります。",
     ],
     title: "Vunemi をダウンロード",
     intro: "無料でオープンソース。Apple シリコン搭載、macOS 14 以降の Mac 向けです。",

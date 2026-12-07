@@ -1,15 +1,15 @@
 // The release the site offers. Update every field together for a new version,
 // after checking the asset on GitHub (name, size, SHA-256, signature).
 export const release = {
-  version: "0.6.9",
-  date: "2026-12-06",
-  asset: "Vunemi-0.6.9-arm64.dmg",
+  version: "0.6.10",
+  date: "2026-12-07",
+  asset: "Vunemi-0.6.10-arm64.dmg",
   sizeMb: 232,
-  sha256: "c81a94279a8cc3ccd9034fa0b0b65b562476d0cd370bd923eb446a45c2795c5a",
+  sha256: "773a045511ec0d46c9359881890d5d0a031941a19ccb0065326050560204340b",
   // The zip an installed Vunemi updates itself from (0.1.8 on). Absent: no update feed.
-  zip: "Vunemi-0.6.9-arm64.zip",
+  zip: "Vunemi-0.6.10-arm64.zip",
   zipSizeMb: 243,
-  zipSha256: "b3d5a89ccbc637096940e67e3e5e45ec477fe508077f8369e70db36bd46685d4",
+  zipSha256: "6bdd029e6d910e235ef58d2c25ad73123b9930188da1d4c76a371a2bf1bdac3d",
   get zipUrl() { return `https://github.com/capitansuat/vunemi/releases/download/v${this.version}/${this.zip}`; },
   get url() { return `https://github.com/capitansuat/vunemi/releases/download/v${this.version}/${this.asset}`; },
   get notes() { return `https://github.com/capitansuat/vunemi/releases/tag/v${this.version}`; },
