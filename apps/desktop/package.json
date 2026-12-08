@@ -1,6 +1,6 @@
 {
   "name": "@vunemi/desktop",
-  "version": "0.6.10",
+  "version": "0.6.11",
   "private": true,
   "license": "GPL-3.0-only",
   "homepage": "https://vunemi.com",
@@ -62,7 +62,9 @@
       {
         "from": "resources",
         "to": ".",
-        "filter": ["tray*.png"]
+        "filter": [
+          "tray*.png"
+        ]
       }
     ],
     "mac": {
@@ -100,6 +102,7 @@
       "entitlementsInherit": "build/entitlements.mac.plist",
       "identity": null,
       "extendInfo": {
+        "NSBluetoothAlwaysUsageDescription": "Vunemi uses Bluetooth to verify that your nearby phone is present when you use a phone passkey to sign in.",
         "NSCalendarsFullAccessUsageDescription": "Vunemi reads your calendar and adds events when you ask it to. Your calendar stays on this Mac.",
         "NSRemindersFullAccessUsageDescription": "Vunemi reads your reminders and adds new ones when you ask it to. Your reminders stay on this Mac.",
         "NSCalendarsUsageDescription": "Vunemi reads your calendar and adds events when you ask it to.",
@@ -135,11 +138,17 @@
       "target": [
         {
           "target": "AppImage",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64",
+            "arm64"
+          ]
         },
         {
           "target": "deb",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64",
+            "arm64"
+          ]
         }
       ]
     },
@@ -150,7 +159,10 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64",
+            "arm64"
+          ]
         }
       ]
     },
@@ -176,7 +188,10 @@
         "libgbm1",
         "libasound2 | libasound2t64"
       ],
-      "recommends": ["gnome-keyring | kwalletmanager", "poppler-utils"]
+      "recommends": [
+        "gnome-keyring | kwalletmanager",
+        "poppler-utils"
+      ]
     },
     "electronFuses": {
       "runAsNode": false,

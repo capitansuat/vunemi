@@ -32,7 +32,7 @@ import { GUARD_NOTE, refusalParts, suspectInstructions, unmarked } from "./guard
 import { mentionParts, mentionSource, type RunMention } from "./mentions.js";
 import { maskSecrets } from "./secrets.js";
 import type { ChatMessage, ChatModel, ChatResult, ImageData, ToolCall, ToolSpec } from "./provider.js";
-import { staleHead, type ActionClass, type StaleHead, type ToolDef, type ToolRegistry } from "./tools.js";
+import { staleHead, type ActionClass, type StaleHead, type ToolDef, type ToolMetadataContext, type ToolRegistry } from "./tools.js";
 import { t } from "@vunemi/i18n";
 import { requestedTravelTools } from "./travel-intent.js";
 import { promptLedger, type LedgerPart } from "./ledger.js";
@@ -422,6 +422,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   if(quotedSource&&opts.resumeTask)throw Error('Quoted questions cannot resume a prior task.');
   const now = opts.now ?? Date.now;
   const runId = opts.runId ?? `run_${now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const metadataContext: ToolMetadataContext = Object.freeze({ runId });
   const permissionOwner={sessionId:opts.taskPermissions?.sessionId??"",taskId:opts.resumeTask?.id??runId,runId};
   opts.taskPermissions?.store.bind(permissionOwner);
   const permissionEpochFor=(tool:ToolDef):TaskPermissionEpoch=>{const epoch=opts.taskPermissions!.epoch();return {...epoch,registration:epoch.registration*1_000_000+tools.revisionOf(tools.sourceOf(tool.name)??"core")};};
@@ -1652,9 +1653,9 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     const singlePressBlocked = backgroundMutation(call.name, toolGoal) && singleBackgroundPress(toolGoal)
       && trackedTasks.find(task => task.activeRunId === runId)?.operations.some(op => backgroundMutation(op.tool, toolGoal) && ['completed','unknown'].includes(op.status));
     const previewable = !singlePressBlocked && !backgroundFallback(call.name, toolGoal) && tool?.preview !== undefined && parsed.ok;
-    const rawPreview = previewable && !tool!.previewAfterCheck ? await safePreview(tool!, parsed.value) : undefined;
+    const rawPreview = previewable && !tool!.previewAfterCheck ? await safePreview(tool!, parsed.value, metadataContext) : undefined;
     let preview = rawPreview === undefined ? undefined : await redact(rawPreview);
-    const actionClass = tool && parsed.ok ? classOf(tool, parsed.value) : (tool?.actionClass ?? "read");
+    const actionClass = tool && parsed.ok ? classOf(tool, parsed.value, metadataContext) : (tool?.actionClass ?? "read");
 
     const outcomeRequestHash=parsed.ok&&["calendar_create","calendar_update","mail_draft"].includes(call.name)?await mutationRequestFingerprint(call.name,parsed.value as Record<string,unknown>):undefined;
     const repeatedOutcome=outcomeRequestHash&&trackedTasks.find(t=>t.activeRunId===runId)?.operations.some(o=>o.outcomeRequestHash===outcomeRequestHash&&["completed","unknown","running"].includes(o.status));
@@ -1769,7 +1770,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     // Without it there is nothing true to show: refused, never a card without one.
     let approvedPreview: string | undefined;
     if (previewable && tool.previewAfterCheck) {
-      const late = await safePreview(tool, parsed.value);
+      const late = await safePreview(tool, parsed.value, metadataContext);
       if (late === undefined || late.trim() === "") return fail(call, "The card for this action couldn't be made. Nothing was done; no card was shown.", false);
       approvedPreview = late;
       preview = await redact(late);
@@ -2105,7 +2106,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       return null;
     }
     // A warning and a resumed run are always the user's call, whatever they pressed before.
-    const cover = strict || verdict.alert === true || opts.unattended === true ? undefined : await approveAllCover(tool, args);
+    const cover = strict || verdict.alert === true || opts.unattended === true ? undefined : await approveAllCover(tool, args, metadataContext);
     if (signal.aborted) throw signal.reason ?? new Error("Stopped.");
     if (cover && approvedAll.has(cover.key)) {
       approved(false, undefined, () => approvedAll.has(cover.key));
@@ -2275,18 +2276,18 @@ function fromPolicy(mode: Autonomy, tool: ToolDef, actionClass: ActionClass, gra
   return { kind: "ask", reason: `${tool.name} is a ${actionClass} action.` };
 }
 
-function classOf(tool: ToolDef, args: unknown): ActionClass {
+function classOf(tool: ToolDef, args: unknown, context?: ToolMetadataContext): ActionClass {
   if (!tool.classify) return tool.actionClass;
   try {
-    return tool.classify(args as Record<string, unknown>);
+    return tool.classify(args as Record<string, unknown>, context);
   } catch {
     return tool.actionClass;
   }
 }
 
-async function safePreview(tool: ToolDef, args: unknown): Promise<string | undefined> {
+async function safePreview(tool: ToolDef, args: unknown, context?: ToolMetadataContext): Promise<string | undefined> {
   try {
-    return await tool.preview!(args as Record<string, unknown>);
+    return await tool.preview!(args as Record<string, unknown>, context);
   } catch {
     return undefined; // a preview is a nicety; never let it break the call
   }

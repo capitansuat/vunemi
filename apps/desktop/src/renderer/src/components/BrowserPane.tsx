@@ -1,5 +1,10 @@
+import { BrowserAddressBar } from "./BrowserAddressBar.js";
+import { BrowserEnhancements } from "./BrowserEnhancements.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Bot, Globe, Hand, Play, Plus, RotateCw, ShieldAlert, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bot, Globe, Hand, Maximize2, Minimize2, Play, Plus, RotateCw, ShieldAlert, X } from "lucide-react";
+import { trackStageBounds } from "../lib/browser-layout.js";
+import { NativeLayoutBoundary } from "./NativeLayoutBoundary.js";
+import { nativeLayout } from "../lib/native-layout.js";
 import { awaitingChoice } from "../lib/fold.js";
 import { callDetail, toolLabel } from "../lib/labels.js";
 import type { EmbeddedTab } from "../../../shared/ipc.js";
@@ -12,8 +17,8 @@ import { t } from "@vunemi/i18n";
  * main process lays over the `stage` element; this component draws the
  * chrome around it and reports where the stage is.
  */
-export function BrowserPane() {
-  const { embedded, setPaneOpen } = useStore();
+export function BrowserPane({ expanded = false, onToggleExpand }: { expanded?: boolean; onToggleExpand?: () => void } = {}) {
+  const { embedded, setPaneOpen, running, locale } = useStore();
   const active = embedded.tabs.find((t) => t.id === embedded.activeId) ?? null;
   const stage = useRef<HTMLDivElement>(null);
   const { browser, waiting } = embedded.signIn;
@@ -38,45 +43,45 @@ export function BrowserPane() {
   useLayoutEffect(() => {
     const el = stage.current;
     if (!el || !active) {
-      window.vunemi.embeddedBounds(null);
+      nativeLayout.clear();
       return;
     }
-    const report = () => {
-      const r = el.getBoundingClientRect();
-      window.vunemi.embeddedBounds({ x: r.left, y: r.top, width: r.width, height: r.height });
-    };
-    report();
-    const ro = new ResizeObserver(report);
-    ro.observe(el);
-    window.addEventListener("resize", report);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", report);
-    };
+    const stop = trackStageBounds(el, () => nativeLayout.sample());
+    const off = window.vunemi.onEmbeddedLayoutInvalidated(() => nativeLayout.refresh("os-resize"));
+    return () => { stop(); off(); nativeLayout.clear(); };
   }, [active?.id]);
 
-  useEffect(() => () => window.vunemi.embeddedBounds(null), []);
-
   return (
-    <aside className="flex w-[46%] min-w-[420px] max-w-[820px] shrink-0 flex-col border-l border-line bg-surface">
-      <div className="drag flex h-[52px] shrink-0 items-end gap-1 px-2 pt-2">
+    <aside id="vunemi-browser" aria-label={t("pane.workspace")} className="browser-pane flex min-h-0 min-w-0 flex-col overflow-hidden bg-surface">
+      <NativeLayoutBoundary cause="pane" layoutKey={JSON.stringify([
+        active?.id, active?.blocked?.host, active?.blocked?.trustable,
+        !!(active && waiting?.tabId === active.id && browser), browser,
+        active?.passkey, active?.signInRefused, active?.signInEnded,
+        !!(active && after?.tabId === active.id), running, locale,
+        embedded.nativePasskeys, embedded.nativePhonePasskeys, active?.failure?.kind,
+      ])}>
+      <div className="drag flex min-h-12 shrink-0 items-end gap-1 px-2 pt-2">
         <div className="scroll-thin flex min-w-0 flex-1 items-end gap-1 overflow-x-auto">
           {embedded.tabs.map((t) => (
             <TabChip key={t.id} tab={t} active={t.id === embedded.activeId} />
           ))}
-          <button
-            type="button"
-            aria-label={t("pane.newTab")}
-            title={t("pane.newTab")}
-            onClick={() =>
-              void window.vunemi.embeddedOpen("about:blank").then(() => document.getElementById("vunemi-address")?.focus())
-            }
-            className="no-drag mb-1 grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg"
-          >
-            <Plus size={14} />
-          </button>
         </div>
-        <AutoOpenToggle />
+        <button
+          type="button"
+          aria-label={t("pane.newTab")}
+          title={t("pane.newTab")}
+          onClick={() =>
+            void window.vunemi.embeddedOpen("about:blank").then(() => document.getElementById("vunemi-address")?.focus())
+          }
+          className="no-drag mb-1 grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg"
+        >
+          <Plus size={14} />
+        </button>
+        <button type="button" onClick={onToggleExpand} aria-label={t(expanded ? "pane.restore" : "pane.expand")}
+          title={t(expanded ? "pane.restore" : "pane.expand")} aria-pressed={expanded}
+          className="no-drag mb-1 grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg">
+          {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+        </button>
         <button
           type="button"
           aria-label={t("pane.closeLabel")}
@@ -89,8 +94,15 @@ export function BrowserPane() {
       </div>
 
       <Toolbar tab={active} signInBrowser={waiting ? null : browser} />
-      <AgentBar />
+      <BrowserEnhancements tab={active} />
+      <div className="flex shrink-0 flex-wrap items-center border-b border-line"><div className="min-w-0 flex-1"><AgentBar /></div><AutoOpenToggle /></div>
       {active?.blocked && <BlockedBar blocked={active.blocked} />}
+      {active?.failure && <div className="no-drag flex shrink-0 items-center gap-2 border-b border-line bg-surface-2 px-3 py-2 text-xs" role="alert">
+        <ShieldAlert size={14} className="shrink-0 text-ember" />
+        <span className="min-w-0 flex-1">{t(active.failure.kind === "crashed" ? "browser.pageCrashed" : "browser.loadFailed")}</span>
+        <button type="button" className="rounded-md border border-line px-2 py-1 hover:bg-surface-3" onClick={() => void window.vunemi.browserAction({ kind: "retry", tabId: active.id }).catch(() => {})}>{t("browser.retry")}</button>
+      </div>}
+
       {active && waiting?.tabId === active.id && browser ? (
         <SignInWaitingBar browser={browser} onCancel={() => (cancelled.current = true)} />
       ) : (
@@ -102,21 +114,24 @@ export function BrowserPane() {
         </>
       )}
 
-      <div ref={stage} className="relative min-h-0 flex-1 bg-bg">
+      <div ref={stage} data-native-stage={active ? "active" : undefined} aria-busy={active?.loading || undefined} className="relative min-h-0 flex-1 bg-bg">
         {!active && (
           <div className="absolute inset-0 grid place-items-center px-8 text-center">
             <div>
               <div className="mx-auto grid size-10 place-items-center rounded-xl bg-surface-2">
                 <Globe size={18} className="text-muted" />
               </div>
-              <p className="mt-3 text-[13px] text-muted">{t("pane.emptyTitle")}</p>
+              <p className="mt-4 text-[15px] font-medium text-fg">{t("pane.emptyTitle")}</p>
               <p className="mt-1 text-[12px] text-faint">
                 {t("pane.emptyBody")}
               </p>
+              <button type="button" className="mt-5 inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface px-4 py-2 text-[12px] text-fg hover:bg-surface-2"
+                onClick={() => document.getElementById("vunemi-address")?.focus()}><Plus size={13} />{t("pane.startBrowsing")}</button>
             </div>
           </div>
         )}
       </div>
+      </NativeLayoutBoundary>
     </aside>
   );
 }
@@ -148,7 +163,7 @@ function BlockedBar({ blocked }: { blocked: NonNullable<EmbeddedTab["blocked"]> 
 function AutoOpenToggle() {
   const { browserAutoOpen, setBrowserAutoOpen } = useStore();
   return (
-    <label className="no-drag mb-1.5 flex shrink-0 items-center gap-1.5 px-1 text-[11.5px] text-muted" title={t("pane.autoOpenHint")}>
+    <label className="no-drag flex shrink-0 items-center gap-1.5 px-3 py-2 text-[11.5px] text-muted" title={t("pane.autoOpenHint")}>
       <input type="checkbox" checked={browserAutoOpen} onChange={(e) => setBrowserAutoOpen(e.target.checked)} className="accent-ember" />
       {t("pane.autoOpen")}
     </label>
@@ -237,24 +252,28 @@ function AgentBar() {
 function TabChip({ tab, active }: { tab: EmbeddedTab; active: boolean }) {
   return (
     <div
-      className={`no-drag group flex h-8 w-[168px] min-w-[96px] shrink items-center gap-1.5 rounded-t-lg pl-2.5 pr-1 text-[12px] ${
-        active ? "bg-bg text-fg" : "text-muted hover:bg-surface-2"
+      className={`no-drag group flex h-8 w-[168px] min-w-[96px] shrink items-center gap-1.5 rounded-t-xl border border-transparent pl-2.5 pr-1 text-[12px] ${
+        active ? "bg-bg text-fg shadow-sm !border-line" : "text-muted hover:bg-surface-2"
       }`}
     >
       <button
         type="button"
         onClick={() => void window.vunemi.embeddedActivate(tab.id)}
         className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-        title={tab.title}
+        aria-current={active ? "page" : undefined}
+        title={`${tab.title} · ${t(tab.ownership === "research" ? "browser.researchTab" : "browser.userTab")}`}
       >
         {tab.loading ? (
-          <span className="size-3 shrink-0 animate-spin rounded-full border-[1.5px] border-line-strong border-t-ember" />
-        ) : tab.agent ? (
+          <span className="size-3 shrink-0 animate-spin rounded-full border-[1.5px] border-line-strong border-t-ember motion-reduce:animate-none" />
+        ) : tab.ownership === "research" ? (
           <Bot size={12} className="shrink-0 text-ember" />
+        ) : tab.favicon && tab.favicon.length <= 65536 && /^data:image\/png;base64,[a-z0-9+/=]+$/i.test(tab.favicon) ? (
+          <img src={tab.favicon} alt="" aria-hidden="true" className="size-3 shrink-0 object-contain" />
         ) : (
           <Globe size={12} className="shrink-0 text-faint" />
         )}
-        <span className="truncate">{tab.title}</span>
+        <span className="min-w-0 flex-1 truncate">{tab.title}</span>
+        <span className="shrink-0 rounded bg-surface-2 px-1 text-[9px] text-faint">{t(tab.ownership === "research" ? "browser.researchTab" : "browser.userTab")}</span>
       </button>
       <button
         type="button"
@@ -269,93 +288,15 @@ function TabChip({ tab, active }: { tab: EmbeddedTab; active: boolean }) {
 }
 
 function Toolbar({ tab, signInBrowser }: { tab: EmbeddedTab | null; signInBrowser: string | null }) {
-  const [draft, setDraft] = useState("");
-  const [editing, setEditing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!editing) setDraft(tab?.url && tab.url !== "about:blank" ? tab.url : "");
-  }, [tab?.url, tab?.id, editing]);
-
-  const go = async () => {
-    const url = draft.trim();
-    if (!url) return;
-    try {
-      if (tab) await window.vunemi.embeddedNavigate(tab.id, url);
-      else await window.vunemi.embeddedOpen(url);
-      setError(null);
-      setEditing(false);
-      (document.activeElement as HTMLElement | null)?.blur();
-    } catch {
-      setError(t("pane.webOnly"));
-    }
-  };
-
   const nav = (action: "back" | "forward" | "reload" | "stop") => tab && void window.vunemi.embeddedHistory(tab.id, action);
   const iconBtn = "grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-35 disabled:hover:bg-transparent";
-
-  return (
-    <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line bg-bg px-2">
-      <button type="button" aria-label={t("pane.back")} disabled={!tab?.canGoBack} onClick={() => nav("back")} className={iconBtn}>
-        <ArrowLeft size={15} />
-      </button>
-      <button type="button" aria-label={t("pane.forward")} disabled={!tab?.canGoForward} onClick={() => nav("forward")} className={iconBtn}>
-        <ArrowRight size={15} />
-      </button>
-      <button
-        type="button"
-        aria-label={tab?.loading ? t("composer.stop") : t("pane.reload")}
-        disabled={!tab}
-        onClick={() => nav(tab?.loading ? "stop" : "reload")}
-        className={iconBtn}
-      >
-        {tab?.loading ? <X size={15} /> : <RotateCw size={14} />}
-      </button>
-
-      <form
-        className="min-w-0 flex-1"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void go();
-        }}
-      >
-        <input
-          id="vunemi-address"
-          value={draft}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            setError(null);
-          }}
-          onFocus={(e) => {
-            setEditing(true);
-            e.currentTarget.select();
-          }}
-          onBlur={() => setEditing(false)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") e.currentTarget.blur();
-          }}
-          placeholder={t("pane.addressPlaceholder")}
-          spellCheck={false}
-          autoComplete="off"
-          aria-label={t("pane.address")}
-          aria-invalid={error !== null}
-          title={error ?? undefined}
-          className={`h-7 w-full rounded-md border bg-surface px-2.5 text-[12.5px] text-fg placeholder:text-faint focus:border-ember focus:outline-none ${
-            error ? "border-danger" : "border-line"
-          }`}
-        />
-      </form>
-
+  return <div className="browser-toolbar flex min-h-12 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-bg px-2 py-1.5">
+    <NativeLayoutBoundary cause="toolbar" layoutKey={JSON.stringify([signInBrowser, tab?.signInRefused, /^https?:/i.test(tab?.url ?? "")])}>
+      <button type="button" aria-label={t("pane.back")} disabled={!tab?.canGoBack} onClick={() => nav("back")} className={iconBtn}><ArrowLeft size={15} /></button>
+      <button type="button" aria-label={t("pane.forward")} disabled={!tab?.canGoForward} onClick={() => nav("forward")} className={iconBtn}><ArrowRight size={15} /></button>
+      <button type="button" aria-label={tab?.loading ? t("composer.stop") : t("pane.reload")} disabled={!tab} onClick={() => nav(tab?.loading ? "stop" : "reload")} className={iconBtn}>{tab?.loading ? <X size={15} /> : <RotateCw size={14} />}</button>
+      <BrowserAddressBar tab={tab} />
       <SignInButton tab={tab} browser={signInBrowser} />
-
-      {tab?.agent && (
-        <span
-          className="flex shrink-0 items-center gap-1 rounded-full bg-ember-soft px-2 py-0.5 text-[11px] font-medium text-ember"
-          title={t("pane.agentTabHint")}
-        >
-          <Bot size={11} /> {t("pane.agent")}
-        </span>
-      )}
-    </div>
-  );
+    </NativeLayoutBoundary>
+  </div>;
 }

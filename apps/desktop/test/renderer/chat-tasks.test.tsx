@@ -62,3 +62,14 @@ it("does not present a working animation while the task is blocked on approval",
   expect(html).toContain("Onay bekliyor");
   expect(html).not.toContain('aria-label="Çalışıyor"');
 });
+
+it('browser source attribution in a completed turn is bounded plaintext, never a navigation link',()=>{
+ const title='<b>Page</b>'+ 'x'.repeat(400),url='https://example.com/'+ 'y'.repeat(2500);
+ const quote={version:1 as const,kind:'browser' as const,selectionId:'selection',sessionId:'s_one',title,url,text:'<script>selected</script>'};
+ const list=foldEvent([],{type:'run.started',runId:'browser-quote',goal:'Explain it',model:'local',at:1,quotedSource:quote});
+ const run=foldEvent(list,{type:'run.finished',runId:'browser-quote',status:'done',detail:'',at:2})[0]!;
+ const html=renderToStaticMarkup(<Turn run={run}/>),source=html.match(/<div data-browser-quote-source=""[^>]*>([\s\S]*?)<\/div>/)?.[1];
+ expect(source).toBeDefined();expect(source).toContain('&lt;b&gt;Page&lt;/b&gt;');expect(source).not.toContain('x'.repeat(301));
+ expect(source).toContain(url.slice(0,2048));expect(source).not.toContain(url.slice(0,2049));expect(source).not.toContain('<a');
+ expect(html).toContain('&lt;script&gt;selected&lt;/script&gt;');
+});

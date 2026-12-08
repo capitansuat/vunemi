@@ -303,6 +303,13 @@ const api: VunemiApi = {
   vaultUnlock: () => ipcRenderer.invoke(CH.vaultUnlock),
   vaultSet: (name, value, note) => ipcRenderer.invoke(CH.vaultSet, name, value, note),
   vaultDelete: (name) => ipcRenderer.invoke(CH.vaultDelete, name),
+  onBrowserShortcut: listener => { const fn = (_e: IpcRendererEvent, value: Parameters<typeof listener>[0]) => listener(value); ipcRenderer.on(CH.browserShortcut, fn); return () => ipcRenderer.removeListener(CH.browserShortcut, fn); },
+  browserLibrary: query => ipcRenderer.invoke(CH.browserLibrary, query),
+  browserAction: action => ipcRenderer.invoke(CH.browserAction, action),
+  onBrowserLibrary: listener => { const fn = (_e: IpcRendererEvent, view: Parameters<typeof listener>[0]) => listener(view); ipcRenderer.on(CH.browserLibraryChanged, fn); return () => ipcRenderer.removeListener(CH.browserLibraryChanged, fn); },
+  getBrowserDownloads: () => ipcRenderer.invoke(CH.browserDownloads),
+  onBrowserDownloads: listener => { const fn = (_e: IpcRendererEvent, value: Parameters<typeof listener>[0]) => listener(value); ipcRenderer.on(CH.browserDownloadsChanged, fn); return () => ipcRenderer.removeListener(CH.browserDownloadsChanged, fn); },
+  onBrowserSelection: listener => { const fn = (_e: IpcRendererEvent, value: Parameters<typeof listener>[0]) => listener(value); ipcRenderer.on(CH.browserSelection, fn); return () => ipcRenderer.removeListener(CH.browserSelection, fn); },
   getEmbedded: () => ipcRenderer.invoke(CH.embeddedGet),
   embeddedOpen: (url) => ipcRenderer.invoke(CH.embeddedOpen, url),
   travelOpen: (url) => ipcRenderer.invoke(CH.travelOpen, url),
@@ -316,6 +323,14 @@ const api: VunemiApi = {
   embeddedSignInDone: () => ipcRenderer.invoke(CH.embeddedSignInDone),
   embeddedSignInCancel: () => ipcRenderer.invoke(CH.embeddedSignInCancel),
   embeddedBounds: (bounds) => ipcRenderer.send(CH.embeddedBounds, bounds),
+  embeddedLayoutBegin: (cause) => ipcRenderer.sendSync(CH.embeddedLayoutBegin, cause),
+  embeddedLayoutDrag: (active) => { ipcRenderer.sendSync(CH.embeddedLayoutDrag, active); },
+  embeddedLayoutCommit: (epoch, bounds) => ipcRenderer.sendSync(CH.embeddedLayoutCommit, epoch, bounds),
+  onEmbeddedLayoutInvalidated: (fn) => {
+    const listener = () => fn();
+    ipcRenderer.on(CH.embeddedLayoutInvalidated, listener);
+    return () => ipcRenderer.removeListener(CH.embeddedLayoutInvalidated, listener);
+  },
   onEmbeddedState: (listener) => {
     const handler = (_e: IpcRendererEvent, state: EmbeddedState) => listener(state);
     ipcRenderer.on(CH.embeddedState, handler);

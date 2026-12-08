@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "electron": {
+    "url": "https://github.com/electron/electron",
+    "tag": "v44.7.0",
+    "tagObject": "794670e0659c5818dd56b6211be64e5f409ca91a",
+    "commit": "61f55c4ce540416b3e43f75f6c0f125d22e5e908",
+    "sourceVariant": {
+      "upstreamCommit": "61f55c4ce540416b3e43f75f6c0f125d22e5e908",
+      "commit": "dc9f7a92072a2defd357cead5e72c6d69f56a449",
+      "patches": [
+        {
+          "name": "0001-native-macos-hybrid-webauthn.patch",
+          "sha256": "b935dc2cd06f9379d9eb213990c30d73550e91bd243ed1bd604342f0f31517b0"
+        }
+      ]
+    }
+  },
+  "chromium": {
+    "version": "152.0.7977.130",
+    "baseCommit": "2c592105bbcd9490a9894df48d0fe59b2c512651",
+    "sourceVariant": {
+      "commit": "deef6f27211e6a363d978d19d713bc40ae557f48",
+      "parent": "2c592105bbcd9490a9894df48d0fe59b2c512651",
+      "deleted": [
+        "third_party/blink/web_tests/images/resources/missing-plte-before-trns.png",
+        "third_party/blink/web_tests/images/png-missing-plte-before-trns-crash.html",
+        "third_party/blink/web_tests/images/png-missing-plte-before-trns-crash-expected.txt"
+      ],
+      "fileList": {
+        "path": "third_party/blink/renderer/platform/blink_platform_unittests_bundle_data.filelist",
+        "removedLine": "../../web_tests/images/resources/missing-plte-before-trns.png"
+      },
+      "reason": "Omit AVG-quarantined crash fixture; regression coverage excluded; runtime decoder unchanged",
+      "commitMetadata": {
+        "authorName": "Vunemi Runtime Build",
+        "authorEmail": "runtime-build@vunemi.invalid",
+        "date": "2026-12-07T00:00:00Z",
+        "message": "Vunemi: omit quarantined PNG regression fixture\n\nExclude this single test and its bundle-data entry from the local runtime source variant. AVG protection remains enabled. No decoder implementation changes.\n"
+      },
+      "fileListBeforeBlob": "4dc3770b212cf1dfc93ddd9fcfdac854f3cd84f1",
+      "fileListAfterBlob": "223006de129e5f4374b1b09926013377d2b26005",
+      "dependencyGitlinks": [
+        {
+          "path": "third_party/ots/src",
+          "beforeCommit": "46bea9879127d0ff1c6601b078e2ce98e83fcd33",
+          "afterCommit": "67e8e0445d6f85fdf12a3b786fe3608cbc3bee0f"
+        },
+        {
+          "path": "third_party/pdfium",
+          "beforeCommit": "8f3e90282ef137adf7d380079c3178b24407104a",
+          "afterCommit": "f4854c8924dc34bc090ad46df1f8f16a7e39cb33"
+        },
+        {
+          "path": "v8",
+          "beforeCommit": "fedd021b538607860f9c56e5c193ad8dcd4f2bb1",
+          "afterCommit": "c82289f00d96c225fedf2a4ecdb26d362161d4c3"
+        }
+      ]
+    }
+  },
+  "tooling": {
+    "depotToolsUrl": "https://chromium.googlesource.com/chromium/tools/depot_tools.git",
+    "depotToolsCommit": "ffab89f3900277245e0ab25be4471d2d7b3401c6",
+    "nodeVersion": "v24.21.0",
+    "macSdk": {
+      "version": "26.5",
+      "buildVersion": "25F70",
+      "path": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+    }
+  },
+  "target": {
+    "os": "mac",
+    "cpu": "arm64",
+    "ninjaTarget": "electron",
+    "jobs": 8,
+    "output": "src/out/LocalArm64",
+    "executable": "src/out/LocalArm64/Electron.app/Contents/MacOS/Electron",
+    "framework": "src/out/LocalArm64/Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework"
+  },
+  "gn": {
+    "import": "//electron/build/args/testing.gn",
+    "args": {
+      "target_os": "mac",
+      "target_cpu": "arm64",
+      "use_remoteexec": false,
+      "use_reclient": false,
+      "use_siso": false,
+      "mac_sdk_path": "//out/LocalArm64/sdk/vunemi-selected/MacOSX26.5.sdk"
+    }
+  },
+  "patches": [
+    {
+      "id": "omit-quarantined-png-regression",
+      "commit": "deef6f27211e6a363d978d19d713bc40ae557f48"
+    }
+  ],
+  "verification": "Pinned local source variants omit AVG-quarantined PNG, OTS font and PDFium regression fixtures and their associated tests. Runtime implementations unchanged; specified regression coverage excluded. Not unmodified upstream sources; build/SDK acceptance pending.",
+  "componentVariants": [
+    {
+      "id": "omit-quarantined-ots-font-fixtures",
+      "repoPath": "src/third_party/ots/src",
+      "upstreamCommit": "46bea9879127d0ff1c6601b078e2ce98e83fcd33",
+      "commit": "67e8e0445d6f85fdf12a3b786fe3608cbc3bee0f",
+      "deleted": [
+        "tests/fonts/bad/7c8eefff708b374fffbce135ba28a4565766e560.otf",
+        "tests/fonts/bad/8edb1c6072ff63478456cc93601b77b0eb3432e7.otf",
+        "tests/fonts/bad/bd5ee794425c2809f262b4bc6e3c0b33008fca73.otf"
+      ],
+      "textEdits": [
+        {
+          "path": "tests/meson.build",
+          "beforeBlob": "30b53b318c09b92c59323f17a629c6aba8c71f06",
+          "afterBlob": "51fe821acf09a3f77ccedd75bdde998fe6497ace",
+          "removedText": "  'fonts/bad/7c8eefff708b374fffbce135ba28a4565766e560.otf',\n"
+        },
+        {
+          "path": "tests/meson.build",
+          "beforeBlob": "30b53b318c09b92c59323f17a629c6aba8c71f06",
+          "afterBlob": "51fe821acf09a3f77ccedd75bdde998fe6497ace",
+          "removedText": "  'fonts/bad/8edb1c6072ff63478456cc93601b77b0eb3432e7.otf',\n"
+        },
+        {
+          "path": "tests/meson.build",
+          "beforeBlob": "30b53b318c09b92c59323f17a629c6aba8c71f06",
+          "afterBlob": "51fe821acf09a3f77ccedd75bdde998fe6497ace",
+          "removedText": "  'fonts/bad/bd5ee794425c2809f262b4bc6e3c0b33008fca73.otf',\n"
+        }
+      ],
+      "commitMetadata": {
+        "authorName": "Vunemi Runtime Build",
+        "authorEmail": "runtime-build@vunemi.invalid",
+        "date": "2026-12-07T00:00:00Z",
+        "message": "Vunemi: omit-quarantined-ots-font-fixtures\n\nExclude AVG-quarantined font regression samples and their test-list entries; runtime sanitizer unchanged. AVG protection remains enabled.\n"
+      },
+      "reason": "Exclude AVG-quarantined font regression samples and their test-list entries; runtime sanitizer unchanged"
+    },
+    {
+      "id": "omit-quarantined-pdfium-fixture",
+      "repoPath": "src/third_party/pdfium",
+      "upstreamCommit": "8f3e90282ef137adf7d380079c3178b24407104a",
+      "commit": "f4854c8924dc34bc090ad46df1f8f16a7e39cb33",
+      "deleted": [
+        "testing/resources/get_page_aaction.pdf"
+      ],
+      "textEdits": [
+        {
+          "path": "fpdfsdk/fpdf_doc_embeddertest.cpp",
+          "beforeBlob": "12799e3ea094c8c97202233e61a83d31a0d69888",
+          "afterBlob": "5c34e7c1bb6a2cf20671defbaf6d5a2d7583f373",
+          "removedText": "TEST_F(FPDFDocEmbedderTest, GetPageAAction) {\n  ASSERT_TRUE(OpenDocument(\"get_page_aaction.pdf\"));\n  ScopedPage page = LoadScopedPage(0);\n  EXPECT_TRUE(page);\n\n  EXPECT_FALSE(FPDF_GetPageAAction(nullptr, FPDFPAGE_AACTION_OPEN));\n  EXPECT_FALSE(FPDF_GetPageAAction(page.get(), FPDFPAGE_AACTION_CLOSE));\n  EXPECT_FALSE(FPDF_GetPageAAction(page.get(), -1));\n  EXPECT_FALSE(FPDF_GetPageAAction(page.get(), 999));\n\n  FPDF_ACTION action = FPDF_GetPageAAction(page.get(), FPDFPAGE_AACTION_OPEN);\n  EXPECT_EQ(static_cast<unsigned long>(PDFACTION_EMBEDDEDGOTO),\n            FPDFAction_GetType(action));\n\n  const char kExpectedResult[] = \"\\\\\\\\127.0.0.1\\\\c$\\\\Program Files\\\\test.exe\";\n  const unsigned long kExpectedLength = sizeof(kExpectedResult);\n  char buf[1024];\n\n  unsigned long bufsize = FPDFAction_GetFilePath(action, nullptr, 0);\n  EXPECT_EQ(kExpectedLength, bufsize);\n  EXPECT_EQ(kExpectedLength, FPDFAction_GetFilePath(action, buf, bufsize));\n  EXPECT_STREQ(kExpectedResult, buf);\n\n  ScopedPage page1 = LoadScopedPage(1);\n\n  EXPECT_TRUE(page1.get());\n  EXPECT_FALSE(FPDF_GetPageAAction(page1.get(), -1));\n}\n\n"
+        }
+      ],
+      "commitMetadata": {
+        "authorName": "Vunemi Runtime Build",
+        "authorEmail": "runtime-build@vunemi.invalid",
+        "date": "2026-12-07T00:00:00Z",
+        "message": "Vunemi: omit-quarantined-pdfium-fixture\n\nExclude AVG-quarantined PDF fixture and its embedder regression; runtime PDF engine unchanged. AVG protection remains enabled.\n"
+      },
+      "reason": "Exclude AVG-quarantined PDF fixture and its embedder regression; runtime PDF engine unchanged"
+    },
+    {
+      "id": "omit-quarantined-v8-regression-fixture",
+      "repoPath": "src/v8",
+      "upstreamCommit": "fedd021b538607860f9c56e5c193ad8dcd4f2bb1",
+      "commit": "c82289f00d96c225fedf2a4ecdb26d362161d4c3",
+      "deleted": [
+        "test/mjsunit/regress/regress-crbug-808192.js"
+      ],
+      "textEdits": [
+        {
+          "path": "test/mjsunit/mjsunit.status",
+          "beforeBlob": "b5e69bf4c97ab874ab03b8542955444bb529bb8f",
+          "afterBlob": "eba74ca76bb6c801f2996492accedaabebecf9cf",
+          "removedText": "  'regress/regress-crbug-808192': [PASS, SLOW, NO_VARIANTS, ['arch not in (ia32, x64)', SKIP], ['tsan', SKIP]],\n"
+        },
+        {
+          "path": "test/mjsunit/mjsunit.status",
+          "beforeBlob": "b5e69bf4c97ab874ab03b8542955444bb529bb8f",
+          "afterBlob": "eba74ca76bb6c801f2996492accedaabebecf9cf",
+          "removedText": "  'regress/regress-crbug-808192': [SKIP],\n",
+          "occurrences": 2
+        }
+      ],
+      "commitMetadata": {
+        "authorName": "Vunemi Runtime Build",
+        "authorEmail": "runtime-build@vunemi.invalid",
+        "date": "2026-12-07T00:00:00Z",
+        "message": "Vunemi: omit-quarantined-v8-regression-fixture\n\nExclude AVG-quarantined V8 regression fixture and status entries; runtime JavaScript engine unchanged. AVG protection remains enabled.\n"
+      },
+      "reason": "Exclude AVG-quarantined V8 regression fixture and status entries; runtime JavaScript engine unchanged"
+    }
+  ]
+}

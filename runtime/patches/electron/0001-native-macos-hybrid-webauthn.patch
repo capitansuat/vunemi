@@ -1,0 +1,1078 @@
+diff --git a/BUILD.gn b/BUILD.gn
+--- a/BUILD.gn
++++ b/BUILD.gn
+@@ -692,6 +692,8 @@
+     use_libcxx_modules = false
+ 
+     deps += [
++      "//components/qr_code_generator:qr_code_generator",
++      "//crypto",
+       "//components/os_crypt/async/browser:keychain_key_provider",
+       "//components/os_crypt/common:keychain_password_mac",
+       "//components/remote_cocoa/app_shim",
+@@ -2150,3 +2152,24 @@
+     deps = mksnapshot_deps
+   }
+ }
++
++# Focused native transport/presentation/lifetime tests; no live credential or BLE.
++if (is_mac) {
++  test("native_hybrid_unittests") {
++    sources = [
++      "shell/browser/webauthn/native_hybrid_controller.cc",
++      "shell/browser/webauthn/native_hybrid_controller.h",
++      "shell/browser/webauthn/native_hybrid_controller_unittest.cc",
++    ]
++    include_dirs = [ "." ]
++    deps = [
++      "//base",
++      "//base/test:run_all_unittests",
++      "//base/test:test_support",
++      "//components/qr_code_generator:qr_code_generator",
++      "//content/public/browser",
++      "//device/fido",
++      "//testing/gtest",
++    ]
++  }
++}
+diff --git a/filenames.gni b/filenames.gni
+--- a/filenames.gni
++++ b/filenames.gni
+@@ -129,6 +129,10 @@
+   ]
+ 
+   lib_sources_mac = [
++    "shell/browser/webauthn/native_hybrid_controller.cc",
++    "shell/browser/webauthn/native_hybrid_controller.h",
++    "shell/browser/webauthn/native_hybrid_sheet.h",
++    "shell/browser/webauthn/native_hybrid_sheet_mac.mm",
+     "shell/app/electron_main_delegate_mac.h",
+     "shell/app/electron_main_delegate_mac.mm",
+     "shell/browser/animation_util.h",
+diff --git a/shell/browser/webauthn/electron_authenticator_request_client_delegate.cc b/shell/browser/webauthn/electron_authenticator_request_client_delegate.cc
+--- a/shell/browser/webauthn/electron_authenticator_request_client_delegate.cc
++++ b/shell/browser/webauthn/electron_authenticator_request_client_delegate.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "shell/browser/webauthn/electron_authenticator_request_client_delegate.h"
+ 
++#include <algorithm>
++#include <array>
+ #include <iterator>
+ #include <memory>
+ #include <string>
+@@ -29,6 +31,19 @@
+ #include "shell/common/gin_helper/event_emitter_caller.h"
+ #include "third_party/blink/public/mojom/devtools/console_message.mojom.h"
+ 
++#if BUILDFLAG(IS_MAC)
++#include "base/process/process_info.h"
++#include "components/qr_code_generator/qr_code_generator.h"
++#include "content/public/browser/navigation_handle.h"
++#include "content/public/browser/storage_partition.h"
++#include "crypto/random.h"
++#include "device/fido/cable/v2_handshake.h"
++#include "device/fido/fido_discovery_factory.h"
++#include "shell/browser/webauthn/native_hybrid_controller.h"
++#include "shell/browser/webauthn/native_hybrid_sheet.h"
++#include "url/origin.h"
++#endif
++
+ #if DCHECK_IS_ON()
+ #include "base/memory/scoped_refptr.h"
+ #include "device/fido/fido_device_discovery.h"
+@@ -117,10 +132,16 @@
+ ElectronAuthenticatorRequestClientDelegate::
+     ElectronAuthenticatorRequestClientDelegate(
+         content::RenderFrameHost* render_frame_host)
+-    : render_frame_host_id_(render_frame_host->GetGlobalId()) {}
++    : content::WebContentsObserver(
++          content::WebContents::FromRenderFrameHost(render_frame_host)),
++      render_frame_host_id_(render_frame_host->GetGlobalId()) {}
+ 
+ ElectronAuthenticatorRequestClientDelegate::
+-    ~ElectronAuthenticatorRequestClientDelegate() = default;
++    ~ElectronAuthenticatorRequestClientDelegate() {
++#if BUILDFLAG(IS_MAC)
++  CloseHybrid();
++#endif
++}
+ 
+ void ElectronAuthenticatorRequestClientDelegate::SetRelyingPartyId(
+     const std::string& rp_id) {
+@@ -135,6 +156,11 @@
+ void ElectronAuthenticatorRequestClientDelegate::StopObserving(
+     device::FidoRequestHandlerBase* request_handler) {
+   request_handler_observation_.Reset();
++#if BUILDFLAG(IS_MAC)
++  CloseHybrid();
++  bluetooth_power_.Reset();
++  bluetooth_permission_.Reset();
++#endif
+ }
+ 
+ void ElectronAuthenticatorRequestClientDelegate::RegisterActionCallbacks(
+@@ -150,6 +176,10 @@
+         void(device::FidoRequestHandlerBase::BlePermissionCallback)>
+         request_ble_permission_callback) {
+   cancel_callback_ = std::move(cancel_callback);
++#if BUILDFLAG(IS_MAC)
++  bluetooth_power_ = std::move(bluetooth_adapter_power_on_callback);
++  bluetooth_permission_ = std::move(request_ble_permission_callback);
++#endif
+ }
+ 
+ void ElectronAuthenticatorRequestClientDelegate::SelectAccount(
+@@ -157,6 +187,46 @@
+     base::OnceCallback<void(device::AuthenticatorGetAssertionResponse)>
+         callback) {
+   DCHECK(!responses.empty());
++#if BUILDFLAG(IS_MAC)
++  // Keep phone credential metadata native too; USB retains the existing API.
++  if (std::ranges::any_of(responses, [](const auto& response) {
++        return response.transport_used == device::FidoTransportProtocol::kHybrid;
++      })) {
++    auto* frame = content::RenderFrameHost::FromID(render_frame_host_id_);
++    auto* contents = frame ? content::WebContents::FromRenderFrameHost(frame) : nullptr;
++    if (!contents) { CancelRequest(); return; }
++    if (!hybrid_sheet_) hybrid_sheet_ = CreateNativeHybridSheet(
++        contents->GetTopLevelNativeWindow(), relying_party_id_, request_origin_,
++        qr_code_generator::GeneratedCode(),
++        base::BindRepeating(&ElectronAuthenticatorRequestClientDelegate::CancelRequest,
++                            weak_factory_.GetWeakPtr()), base::RepeatingClosure());
++    if (!hybrid_sheet_) { CancelRequest(); return; }
++    std::vector<std::string> names;
++    for (const auto& response : responses) {
++      names.push_back(response.user_entity
++          ? response.user_entity->name.value_or("Phone account")
++          : "Phone account");
++    }
++    const size_t count = responses.size();
++    native_account_selection_ = std::make_unique<NativeHybridAccountSelection>(
++        count, base::BindOnce(
++            [](base::WeakPtr<ElectronAuthenticatorRequestClientDelegate> self,
++               std::vector<device::AuthenticatorGetAssertionResponse> responses,
++               base::OnceCallback<void(device::AuthenticatorGetAssertionResponse)> complete,
++               size_t index) {
++              if (!self) return;
++              auto response = std::move(responses[index]);
++              self->CloseHybrid();
++              std::move(complete).Run(std::move(response));
++            }, weak_factory_.GetWeakPtr(), std::move(responses), std::move(callback)),
++        base::BindOnce(&ElectronAuthenticatorRequestClientDelegate::CancelRequest,
++                       weak_factory_.GetWeakPtr()));
++    hybrid_sheet_->SelectAccount(std::move(names),
++                                 native_account_selection_->GetSelectionCallback());
++    return;
++  }
++  CloseHybrid();
++#endif
+ 
+   content::RenderFrameHost* rfh =
+       content::RenderFrameHost::FromID(render_frame_host_id_);
+@@ -247,6 +317,11 @@
+ }
+ 
+ void ElectronAuthenticatorRequestClientDelegate::CancelRequest() {
++#if BUILDFLAG(IS_MAC)
++  CloseHybrid();
++#endif
++  pending_responses_.clear();
++  select_account_callback_.Reset();
+   if (cancel_callback_) {
+     std::move(cancel_callback_).Run();
+   }
+@@ -302,6 +377,142 @@
+                      weak_factory_.GetWeakPtr()));
+ }
+ 
++#if BUILDFLAG(IS_MAC)
++void ElectronAuthenticatorRequestClientDelegate::SetUIPresentation(
++    UIPresentation presentation) {
++  ui_presentation_ = presentation;
++}
++
++void ElectronAuthenticatorRequestClientDelegate::ConfigureDiscoveries(
++    const url::Origin& origin, const std::string& rp_id,
++    RequestSource request_source, device::FidoRequestType request_type,
++    std::optional<device::ResidentKeyRequirement> resident_key_requirement,
++    device::UserVerificationRequirement user_verification_requirement,
++    bool cmtg_key_requested, std::optional<std::string_view> user_name,
++    bool is_enclave_authenticator_available,
++    device::FidoDiscoveryFactory* discovery_factory) {
++  CloseHybrid();
++  if (!NativeHybridController::SupportsRequest(
++          ui_presentation_, request_source, IsVirtualEnvironmentEnabled()) ||
++      !discovery_factory || discovery_factory->IsTestOverride()) return;
++  auto* frame = content::RenderFrameHost::FromID(render_frame_host_id_);
++  if (!frame || !frame->IsActive()) return;
++  request_origin_ = origin.Serialize();
++  // No saved phones, Chrome Profile, GPM, Apple provider, or RP overrides.
++  // Match FidoDiscoveryFactory's responsible-process gate before Bluetooth.
++  if (!base::DoesResponsibleProcessHaveBluetoothMetadata()) {
++    hybrid_qr_ = std::make_unique<qr_code_generator::GeneratedCode>();
++    return;
++  }
++  std::array<uint8_t, device::cablev2::kQRKeySize> key;
++  crypto::RandBytes(key);
++  const std::string qr = device::cablev2::qr::Encode(key, request_type);
++  auto generated = qr_code_generator::GenerateCode(base::as_byte_span(qr));
++  if (!generated.has_value()) {
++    hybrid_qr_ = std::make_unique<qr_code_generator::GeneratedCode>();
++    return;
++  }
++  hybrid_qr_ = std::make_unique<qr_code_generator::GeneratedCode>(
++      std::move(generated).value());
++  // StoragePartition belongs to the BrowserContext, which outlives this
++  // request and its discoveries. Resolve the live network service each time,
++  // including after a network-service restart. Never use a default partition.
++  discovery_factory->set_network_context_factory(base::BindRepeating(
++      &content::StoragePartition::GetNetworkContext,
++      base::Unretained(frame->GetStoragePartition())));
++  discovery_factory->set_cable_event_callback(base::BindRepeating(
++      [](base::WeakPtr<ElectronAuthenticatorRequestClientDelegate> self,
++         device::cablev2::Event event) {
++        if (self && self->hybrid_controller_)
++          self->hybrid_controller_->OnCableEvent(event);
++      }, weak_factory_.GetWeakPtr()));
++  // The pinned Chromium encoder marks WebAuthn QR codes supports_linking=false.
++  discovery_factory->set_cable_data(request_type, key);
++  hybrid_configured_ = true;
++}
++
++void ElectronAuthenticatorRequestClientDelegate::OnTransportAvailabilityEnumerated(
++    device::FidoRequestHandlerBase::TransportAvailabilityInfo data) {
++  if (!hybrid_qr_ || ui_presentation_ != UIPresentation::kModal) return;
++  auto* frame = content::RenderFrameHost::FromID(render_frame_host_id_);
++  auto* contents = frame ? content::WebContents::FromRenderFrameHost(frame) : nullptr;
++  if (!contents || !frame->IsActive() || !cancel_callback_) return;
++  hybrid_controller_ = std::make_unique<NativeHybridController>(
++      base::BindOnce(&ElectronAuthenticatorRequestClientDelegate::CancelRequest,
++                     weak_factory_.GetWeakPtr()), bluetooth_power_,
++      bluetooth_permission_, base::BindRepeating(
++          &ElectronAuthenticatorRequestClientDelegate::UpdateHybridSheet,
++          weak_factory_.GetWeakPtr()));
++  hybrid_sheet_ = CreateNativeHybridSheet(
++      contents->GetTopLevelNativeWindow(), relying_party_id_, request_origin_,
++      std::move(*hybrid_qr_), hybrid_controller_->GetCancelCallback(),
++      hybrid_controller_->GetBluetoothCallback());
++  hybrid_qr_.reset();
++  if (!hybrid_sheet_) {
++    hybrid_controller_.reset();
++    // Another request/native sheet owns this window, or no window exists.
++    // Do not queue a stale origin prompt or cancel within FIDO enumeration.
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(
++            &ElectronAuthenticatorRequestClientDelegate::CancelRequest,
++            weak_factory_.GetWeakPtr()));
++    return;
++  }
++  hybrid_controller_->SetTransportAvailability(
++      hybrid_configured_ && data.available_transports.contains(
++          device::FidoTransportProtocol::kHybrid), data.ble_status,
++      data.can_power_on_ble_adapter);
++}
++
++void ElectronAuthenticatorRequestClientDelegate::BluetoothAdapterStatusChanged(
++    device::FidoRequestHandlerBase::BleStatus status) {
++  if (hybrid_controller_) hybrid_controller_->BluetoothStatusChanged(status);
++}
++void ElectronAuthenticatorRequestClientDelegate::UpdateHybridSheet() {
++  if (hybrid_sheet_ && hybrid_controller_ && !native_account_selection_)
++    hybrid_sheet_->SetState(hybrid_controller_->state());
++}
++bool ElectronAuthenticatorRequestClientDelegate::DoesBlockRequestOnFailure(
++    InterestingFailureReason reason) {
++  // Content must finish failure immediately once the picker is pending.
++  // This state is independent of hybrid_controller_/transport observation.
++  if (native_account_selection_) {
++    const bool block = native_account_selection_->DoesBlockRequestOnFailure();
++    CloseHybrid();  // Revokes sheet/controller state even after StopObserving.
++    return block;  // false: content resolves its original failure exactly once.
++  }
++  if (!hybrid_controller_ || !hybrid_sheet_) return false;
++  hybrid_controller_->Fail();
++  return true;  // Explicit cancel dismisses the error and resolves the request.
++}
++void ElectronAuthenticatorRequestClientDelegate::CloseHybrid() {
++  hybrid_sheet_.reset();
++  hybrid_controller_.reset();  // Invalidates sheet and permission callbacks.
++  hybrid_qr_.reset();
++  hybrid_configured_ = false;
++  native_account_selection_.reset();
++}
++void ElectronAuthenticatorRequestClientDelegate::DidStartNavigation(
++    content::NavigationHandle* navigation) {
++  if (navigation->IsSameDocument()) return;
++  // Cancel on navigation of the requesting frame or any embedding ancestor.
++  for (auto* frame = content::RenderFrameHost::FromID(render_frame_host_id_);
++       frame; frame = frame->GetParent()) {
++    if (frame->GetFrameTreeNodeId() == navigation->GetFrameTreeNodeId()) {
++      CancelRequest();
++      return;
++    }
++  }
++}
++void ElectronAuthenticatorRequestClientDelegate::RenderFrameDeleted(
++    content::RenderFrameHost* frame) {
++  if (frame->GetGlobalId() == render_frame_host_id_) CancelRequest();
++}
++void ElectronAuthenticatorRequestClientDelegate::WebContentsDestroyed() {
++  CancelRequest();
++}
++#endif  // BUILDFLAG(IS_MAC)
++
+ std::vector<std::unique_ptr<device::FidoDiscoveryBase>>
+ ElectronAuthenticatorRequestClientDelegate::CreatePlatformDiscoveries() {
+   std::vector<std::unique_ptr<device::FidoDiscoveryBase>> discoveries;
+diff --git a/shell/browser/webauthn/electron_authenticator_request_client_delegate.h b/shell/browser/webauthn/electron_authenticator_request_client_delegate.h
+--- a/shell/browser/webauthn/electron_authenticator_request_client_delegate.h
++++ b/shell/browser/webauthn/electron_authenticator_request_client_delegate.h
+@@ -10,6 +10,8 @@
+ #include <vector>
+ 
+ #include "base/dcheck_is_on.h"
++#include "build/build_config.h"
++#include "content/public/browser/web_contents_observer.h"
+ #include "base/memory/weak_ptr.h"
+ #include "base/scoped_observation.h"
+ #include "content/public/browser/authenticator_request_client_delegate.h"
+@@ -20,14 +22,25 @@
+ class RenderFrameHost;
+ }
+ 
++namespace qr_code_generator {
++struct GeneratedCode;
++}
++
+ namespace gin {
+ class Arguments;
+ }
+ 
+ namespace electron {
+ 
++#if BUILDFLAG(IS_MAC)
++class NativeHybridController;
++class NativeHybridAccountSelection;
++class NativeHybridSheet;
++#endif
++
+ class ElectronAuthenticatorRequestClientDelegate
+-    : public content::AuthenticatorRequestClientDelegate {
++    : public content::AuthenticatorRequestClientDelegate,
++      public content::WebContentsObserver {
+  public:
+   explicit ElectronAuthenticatorRequestClientDelegate(
+       content::RenderFrameHost* render_frame_host);
+@@ -49,6 +62,25 @@
+ 
+   // content::AuthenticatorRequestClientDelegate:
+   void SetRelyingPartyId(const std::string& rp_id) override;
++#if BUILDFLAG(IS_MAC)
++  void SetUIPresentation(UIPresentation presentation) override;
++  void ConfigureDiscoveries(
++      const url::Origin& origin, const std::string& rp_id,
++      RequestSource request_source, device::FidoRequestType request_type,
++      std::optional<device::ResidentKeyRequirement> resident_key_requirement,
++      device::UserVerificationRequirement user_verification_requirement,
++      bool cmtg_key_requested, std::optional<std::string_view> user_name,
++      bool is_enclave_authenticator_available,
++      device::FidoDiscoveryFactory* discovery_factory) override;
++  void OnTransportAvailabilityEnumerated(
++      device::FidoRequestHandlerBase::TransportAvailabilityInfo data) override;
++  void BluetoothAdapterStatusChanged(
++      device::FidoRequestHandlerBase::BleStatus status) override;
++  bool DoesBlockRequestOnFailure(InterestingFailureReason reason) override;
++  void DidStartNavigation(content::NavigationHandle* navigation) override;
++  void RenderFrameDeleted(content::RenderFrameHost* frame) override;
++  void WebContentsDestroyed() override;
++#endif
+   void StartObserving(device::FidoRequestHandlerBase* request_handler) override;
+   void StopObserving(device::FidoRequestHandlerBase* request_handler) override;
+   void RegisterActionCallbacks(
+@@ -78,6 +110,20 @@
+   void CancelPendingAccountSelection();
+   void CancelRequest();
+ 
++#if BUILDFLAG(IS_MAC)
++  void CloseHybrid();
++  void UpdateHybridSheet();
++  UIPresentation ui_presentation_ = UIPresentation::kModal;
++  std::string request_origin_;
++  bool hybrid_configured_ = false;
++  std::unique_ptr<NativeHybridAccountSelection> native_account_selection_;
++  std::unique_ptr<qr_code_generator::GeneratedCode> hybrid_qr_;
++  base::RepeatingClosure bluetooth_power_;
++  base::RepeatingCallback<void(device::FidoRequestHandlerBase::BlePermissionCallback)>
++      bluetooth_permission_;
++  std::unique_ptr<NativeHybridController> hybrid_controller_;
++  std::unique_ptr<NativeHybridSheet> hybrid_sheet_;
++#endif
+   const content::GlobalRenderFrameHostId render_frame_host_id_;
+   std::string relying_party_id_;
+   base::OnceClosure cancel_callback_;
+diff --git a/shell/browser/webauthn/native_hybrid_controller.cc b/shell/browser/webauthn/native_hybrid_controller.cc
+new file mode 100644
+--- /dev/null
++++ b/shell/browser/webauthn/native_hybrid_controller.cc
+@@ -0,0 +1,142 @@
++// Copyright (c) 2026 Vunemi contributors.
++// Use of this source code is governed by the MIT license.
++#include "shell/browser/webauthn/native_hybrid_controller.h"
++
++#include <utility>
++#include "base/functional/bind.h"
++
++namespace electron {
++NativeHybridAccountSelection::NativeHybridAccountSelection(
++    size_t count, base::OnceCallback<void(size_t)> complete,
++    base::OnceClosure cancel)
++    : count_(count), complete_(std::move(complete)), cancel_(std::move(cancel)) {}
++NativeHybridAccountSelection::~NativeHybridAccountSelection() = default;
++base::RepeatingCallback<void(size_t)>
++NativeHybridAccountSelection::GetSelectionCallback() {
++  return base::BindRepeating(&NativeHybridAccountSelection::Select,
++                             weak_factory_.GetWeakPtr());
++}
++bool NativeHybridAccountSelection::DoesBlockRequestOnFailure() {
++  // Revoke even actions already posted by Cocoa before releasing responses.
++  weak_factory_.InvalidateWeakPtrs();
++  complete_.Reset();
++  cancel_.Reset();
++  count_ = 0;
++  return false;  // Content owns the original failure, never a second cancel.
++}
++void NativeHybridAccountSelection::Select(size_t index) {
++  if (!complete_) return;
++  weak_factory_.InvalidateWeakPtrs();
++  if (index >= count_) {
++    complete_.Reset();
++    if (cancel_) std::move(cancel_).Run();
++    return;
++  }
++  cancel_.Reset();
++  // The completion can delete this. No member accesses after Run().
++  std::move(complete_).Run(index);
++}
++
++bool NativeHybridController::SupportsRequest(
++    content::AuthenticatorRequestClientDelegate::UIPresentation presentation,
++    content::AuthenticatorRequestClientDelegate::RequestSource source,
++    bool virtual_environment) {
++  using Delegate = content::AuthenticatorRequestClientDelegate;
++  return presentation == Delegate::UIPresentation::kModal &&
++         source == Delegate::RequestSource::kWebAuthentication &&
++         !virtual_environment;
++}
++NativeHybridController::NativeHybridController(
++    base::OnceClosure cancel, base::RepeatingClosure power,
++    PermissionCallback permission, base::RepeatingClosure update)
++    : cancel_(std::move(cancel)), power_(std::move(power)),
++      permission_(std::move(permission)), update_(std::move(update)) {}
++NativeHybridController::~NativeHybridController() = default;
++
++bool NativeHybridController::terminal() const {
++  return state_ == State::kClosed || state_ == State::kError;
++}
++void NativeHybridController::SetState(State state) {
++  state_ = state;
++  if (update_) update_.Run();
++}
++void NativeHybridController::SetTransportAvailability(
++    bool hybrid, BleStatus status, bool can_power) {
++  if (terminal()) return;
++  available_ = hybrid;
++  ble_status_ = status;
++  can_power_ = can_power;
++  Refresh();
++}
++void NativeHybridController::BluetoothStatusChanged(BleStatus status) {
++  if (terminal()) return;
++  if (ble_status_ == status) return;
++  ble_status_ = status;
++  if (status == BleStatus::kOn) power_pending_ = false;
++  Refresh();
++}
++void NativeHybridController::PermissionResult(BleStatus status) {
++  if (terminal()) return;
++  permission_pending_ = false;
++  ble_status_ = status;
++  Refresh();
++}
++void NativeHybridController::Refresh() {
++  if (!available_) { SetState(State::kUnavailable); return; }
++  switch (ble_status_) {
++    case BleStatus::kPendingPermissionRequest:
++      SetState(permission_pending_ ? State::kWaitingPermission : State::kPermission); return;
++    case BleStatus::kPermissionDenied:
++      SetState(State::kDenied); return;
++    case BleStatus::kOff:
++      SetState(power_pending_ ? State::kWaitingPower :
++          (can_power_ && power_ ? State::kPower : State::kPowerUnavailable));
++      return;
++    case BleStatus::kOn:
++      SetState(State::kReady); return;
++  }
++}
++void NativeHybridController::BluetoothAction() {
++  // Only native button actions reach here. No discovery event requests access.
++  if (state_ == State::kPermission && permission_) {
++    permission_pending_ = true;
++    SetState(State::kWaitingPermission);
++    permission_.Run(base::BindOnce(&NativeHybridController::PermissionResult,
++                                   weak_factory_.GetWeakPtr()));
++  } else if (state_ == State::kPower && power_) {
++    power_pending_ = true;
++    SetState(State::kWaitingPower);
++    power_.Run();  // Wait for the actual adapter observer, never assume success.
++  }
++}
++void NativeHybridController::OnCableEvent(device::cablev2::Event event) {
++  if (terminal() || !available_ || ble_status_ != BleStatus::kOn) return;
++  switch (event) {
++    case device::cablev2::Event::kPhoneConnected:
++      SetState(State::kPhoneConnected); return;
++    case device::cablev2::Event::kBLEAdvertReceived:
++    case device::cablev2::Event::kReady:
++      SetState(State::kConnected); return;
++  }
++}
++void NativeHybridController::Fail() {
++  if (!terminal()) SetState(State::kError);
++}
++void NativeHybridController::Cancel() {
++  if (state_ == State::kClosed) return;
++  weak_factory_.InvalidateWeakPtrs();
++  power_.Reset();
++  permission_.Reset();
++  SetState(State::kClosed);
++  // This callback can delete this. Do not access members afterwards.
++  if (cancel_) std::move(cancel_).Run();
++}
++base::RepeatingClosure NativeHybridController::GetCancelCallback() {
++  return base::BindRepeating(&NativeHybridController::Cancel,
++                             weak_factory_.GetWeakPtr());
++}
++base::RepeatingClosure NativeHybridController::GetBluetoothCallback() {
++  return base::BindRepeating(&NativeHybridController::BluetoothAction,
++                             weak_factory_.GetWeakPtr());
++}
++}  // namespace electron
+diff --git a/shell/browser/webauthn/native_hybrid_controller.h b/shell/browser/webauthn/native_hybrid_controller.h
+new file mode 100644
+--- /dev/null
++++ b/shell/browser/webauthn/native_hybrid_controller.h
+@@ -0,0 +1,80 @@
++// Copyright (c) 2026 Vunemi contributors.
++// Use of this source code is governed by the MIT license.
++#ifndef ELECTRON_SHELL_BROWSER_WEBAUTHN_NATIVE_HYBRID_CONTROLLER_H_
++#define ELECTRON_SHELL_BROWSER_WEBAUTHN_NATIVE_HYBRID_CONTROLLER_H_
++
++#include "base/functional/callback.h"
++#include "base/memory/weak_ptr.h"
++#include "content/public/browser/authenticator_request_client_delegate.h"
++#include "device/fido/cable/v2_constants.h"
++#include "device/fido/fido_request_handler_base.h"
++
++namespace electron {
++
++// Owns the native picker's completion (including its captured responses).
++// Independent of transport observation, which can stop before failure arrives.
++class NativeHybridAccountSelection {
++ public:
++  NativeHybridAccountSelection(size_t count,
++      base::OnceCallback<void(size_t)> complete, base::OnceClosure cancel);
++  ~NativeHybridAccountSelection();
++  base::RepeatingCallback<void(size_t)> GetSelectionCallback();
++  bool DoesBlockRequestOnFailure();
++
++ private:
++  void Select(size_t index);
++  size_t count_;
++  base::OnceCallback<void(size_t)> complete_;
++  base::OnceClosure cancel_;
++  base::WeakPtrFactory<NativeHybridAccountSelection> weak_factory_{this};
++};
++
++// Request-local transport state. Never owns credential data or invokes JS.
++class NativeHybridController {
++ public:
++  using BleStatus = device::FidoRequestHandlerBase::BleStatus;
++  using PermissionCallback = base::RepeatingCallback<void(
++      device::FidoRequestHandlerBase::BlePermissionCallback)>;
++  enum class State {
++    kUnavailable, kPermission, kWaitingPermission, kDenied, kPower,
++    kWaitingPower, kPowerUnavailable, kReady, kPhoneConnected, kConnected,
++    kError, kClosed,
++  };
++  static bool SupportsRequest(
++      content::AuthenticatorRequestClientDelegate::UIPresentation presentation,
++      content::AuthenticatorRequestClientDelegate::RequestSource source,
++      bool virtual_environment);
++  NativeHybridController(base::OnceClosure cancel,
++                         base::RepeatingClosure power,
++                         PermissionCallback permission,
++                         base::RepeatingClosure update);
++  ~NativeHybridController();
++  void SetTransportAvailability(bool hybrid, BleStatus status, bool can_power);
++  void BluetoothStatusChanged(BleStatus status);
++  void BluetoothAction();
++  void OnCableEvent(device::cablev2::Event event);
++  void Fail();
++  void Cancel();
++  State state() const { return state_; }
++  base::RepeatingClosure GetCancelCallback();
++  base::RepeatingClosure GetBluetoothCallback();
++
++ private:
++  void Refresh();
++  void PermissionResult(BleStatus status);
++  void SetState(State state);
++  bool terminal() const;
++  bool available_ = false;
++  bool permission_pending_ = false;
++  bool power_pending_ = false;
++  bool can_power_ = false;
++  BleStatus ble_status_ = BleStatus::kOff;
++  State state_ = State::kUnavailable;
++  base::OnceClosure cancel_;
++  base::RepeatingClosure power_;
++  PermissionCallback permission_;
++  base::RepeatingClosure update_;
++  base::WeakPtrFactory<NativeHybridController> weak_factory_{this};
++};
++}  // namespace electron
++#endif  // ELECTRON_SHELL_BROWSER_WEBAUTHN_NATIVE_HYBRID_CONTROLLER_H_
+diff --git a/shell/browser/webauthn/native_hybrid_controller_unittest.cc b/shell/browser/webauthn/native_hybrid_controller_unittest.cc
+new file mode 100644
+--- /dev/null
++++ b/shell/browser/webauthn/native_hybrid_controller_unittest.cc
+@@ -0,0 +1,199 @@
++// Copyright (c) 2026 Vunemi contributors.
++// Use of this source code is governed by the MIT license.
++#include "shell/browser/webauthn/native_hybrid_controller.h"
++
++#include <memory>
++#include <utility>
++
++#include "base/functional/bind.h"
++#include "base/functional/callback_helpers.h"
++#include "base/test/task_environment.h"
++#include "base/task/sequenced_task_runner.h"
++#include "base/location.h"
++#include "testing/gtest/include/gtest/gtest.h"
++#include "components/qr_code_generator/qr_code_generator.h"
++#include "device/fido/cable/v2_handshake.h"
++#include "base/containers/span.h"
++#include <array>
++
++namespace electron {
++namespace {
++using Ble = device::FidoRequestHandlerBase::BleStatus;
++using State = NativeHybridController::State;
++
++TEST(NativeHybridAccountSelectionTest, FailureRevokesAlreadyQueuedSelection) {
++  // Model content's one-shot terminal completion separately from the picker.
++  // The production picker owns the completion and a synthetic response-lifetime
++  // sentinel; the failure handler owns neither. No controller/sheet is required.
++  for (bool timeout : {false, true}) {
++    base::test::TaskEnvironment tasks;
++    int successes = 0, failures = 0, cancels = 0;
++    auto response = std::make_shared<int>(42);
++    std::weak_ptr<int> retained_response = response;
++    NativeHybridAccountSelection picker(
++        1, base::BindOnce([](int* successes, std::shared_ptr<int> response, size_t) {
++          ++*successes;
++        }, &successes, std::move(response)),
++        base::BindOnce([](int* cancels) { ++*cancels; }, &cancels));
++    auto posted_selection = picker.GetSelectionCallback();
++    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE, base::BindOnce(posted_selection, 0u));
++    // Both timeout and other failure take the same production invalidation
++    // path before content resolves its own terminal error. Do not invoke cancel.
++    const bool block = picker.DoesBlockRequestOnFailure();
++    base::OnceClosure content_failure = base::BindOnce(
++        [](int* failures, bool) { ++*failures; }, &failures, timeout);
++    if (!block) std::move(content_failure).Run();
++    EXPECT_TRUE(retained_response.expired());
++    tasks.RunUntilIdle();
++    posted_selection.Run(0);
++    EXPECT_FALSE(picker.DoesBlockRequestOnFailure());
++    EXPECT_EQ(0, successes);
++    EXPECT_EQ(1, failures);
++    EXPECT_EQ(0, cancels);
++  }
++}
++
++TEST(NativeHybridAccountSelectionTest, SuccessfulChoiceCompletesOnlyOnce) {
++  int successes = 0;
++  NativeHybridAccountSelection picker(1, base::BindOnce(
++      [](int* n, size_t index) { EXPECT_EQ(0u, index); ++*n; }, &successes),
++      base::DoNothing());
++  auto selected = picker.GetSelectionCallback();
++  selected.Run(0);
++  selected.Run(0);
++  EXPECT_EQ(1, successes);
++}
++
++TEST(NativeHybridControllerTest, OnlyModalWebAuthnMayOfferQR) {
++  using Delegate = content::AuthenticatorRequestClientDelegate;
++  using UI = Delegate::UIPresentation;
++  using Source = Delegate::RequestSource;
++  for (UI mode : {UI::kModal, UI::kModalImmediate, UI::kAutofill, UI::kAmbient,
++                  UI::kPasskeyUpgrade, UI::kDisabled}) {
++    EXPECT_EQ(mode == UI::kModal, NativeHybridController::SupportsRequest(
++        mode, Source::kWebAuthentication, false));
++    EXPECT_FALSE(NativeHybridController::SupportsRequest(
++        mode, Source::kWebAuthentication, true));
++    EXPECT_FALSE(NativeHybridController::SupportsRequest(
++        mode, Source::kSecurePaymentConfirmation, false));
++    EXPECT_FALSE(NativeHybridController::SupportsRequest(
++        mode, Source::kInternal, false));
++  }
++}
++
++TEST(NativeHybridControllerTest, ChromiumQRForBothRequestTypesDisablesLinking) {
++  std::array<uint8_t, device::cablev2::kQRKeySize> key = {};
++  for (auto request : {device::FidoRequestType::kGetAssertion,
++                       device::FidoRequestType::kMakeCredential}) {
++    const auto encoded = device::cablev2::qr::Encode(key, request);
++    const auto parsed = device::cablev2::qr::Parse(encoded);
++    ASSERT_TRUE(parsed.has_value());
++    EXPECT_EQ(parsed->supports_linking, false);
++    EXPECT_EQ(std::get<device::FidoRequestType>(parsed->request_type), request);
++    auto code = qr_code_generator::GenerateCode(base::as_byte_span(encoded));
++    ASSERT_TRUE(code.has_value());
++    EXPECT_GT(code->qr_size, 0);
++    EXPECT_EQ(code->data.size(), static_cast<size_t>(code->qr_size * code->qr_size));
++  }
++}
++
++TEST(NativeHybridControllerTest, PermissionRequiresClickAndDenialDoesNotRetry) {
++  int requests = 0;
++  device::FidoRequestHandlerBase::BlePermissionCallback reply;
++  NativeHybridController controller(
++      base::DoNothing(), base::DoNothing(),
++      base::BindRepeating(
++          [](int* count, decltype(reply)* out, decltype(reply) callback) {
++            ++*count;
++            *out = std::move(callback);
++          }, &requests, &reply), base::DoNothing());
++  controller.SetTransportAvailability(true, Ble::kPendingPermissionRequest, true);
++  EXPECT_EQ(0, requests);
++  EXPECT_EQ(State::kPermission, controller.state());
++  controller.BluetoothAction();
++  controller.BluetoothAction();
++  EXPECT_EQ(1, requests);
++  EXPECT_EQ(State::kWaitingPermission, controller.state());
++  std::move(reply).Run(Ble::kPermissionDenied);
++  EXPECT_EQ(State::kDenied, controller.state());
++  controller.BluetoothAction();
++  EXPECT_EQ(1, requests);
++}
++
++TEST(NativeHybridControllerTest, PowerRequiresClickAndActualAdapterConfirmation) {
++  int powers = 0;
++  NativeHybridController controller(
++      base::DoNothing(), base::BindRepeating([](int* n) { ++*n; }, &powers),
++      base::DoNothing(), base::DoNothing());
++  controller.SetTransportAvailability(true, Ble::kOff, true);
++  EXPECT_EQ(0, powers);
++  EXPECT_EQ(State::kPower, controller.state());
++  controller.BluetoothAction();
++  controller.BluetoothAction();
++  EXPECT_EQ(1, powers);
++  EXPECT_EQ(State::kWaitingPower, controller.state());
++  controller.BluetoothStatusChanged(Ble::kOn);
++  EXPECT_EQ(State::kReady, controller.state());
++}
++
++TEST(NativeHybridControllerTest, MissingHardwareAndUnpowerableAdapterAreExplicit) {
++  NativeHybridController controller(base::DoNothing(), base::DoNothing(),
++                                    base::DoNothing(), base::DoNothing());
++  controller.SetTransportAvailability(false, Ble::kOn, true);
++  EXPECT_EQ(State::kUnavailable, controller.state());
++  controller.SetTransportAvailability(true, Ble::kOff, false);
++  EXPECT_EQ(State::kPowerUnavailable, controller.state());
++}
++
++TEST(NativeHybridControllerTest, CancelIsOnceAndLatePermissionCannotReviveRequest) {
++  int cancels = 0;
++  device::FidoRequestHandlerBase::BlePermissionCallback reply;
++  NativeHybridController controller(
++      base::BindOnce([](int* n) { ++*n; }, &cancels), base::DoNothing(),
++      base::BindRepeating([](decltype(reply)* out, decltype(reply) cb) {
++        *out = std::move(cb);
++      }, &reply), base::DoNothing());
++  controller.SetTransportAvailability(true, Ble::kPendingPermissionRequest, true);
++  controller.BluetoothAction();
++  controller.Cancel();
++  controller.Cancel();
++  std::move(reply).Run(Ble::kOn);
++  controller.BluetoothStatusChanged(Ble::kOn);
++  EXPECT_EQ(1, cancels);
++  EXPECT_EQ(State::kClosed, controller.state());
++}
++
++TEST(NativeHybridControllerTest, DestructionInvalidatesPermissionAndSheetActions) {
++  device::FidoRequestHandlerBase::BlePermissionCallback reply;
++  auto controller = std::make_unique<NativeHybridController>(
++      base::DoNothing(), base::DoNothing(),
++      base::BindRepeating([](decltype(reply)* out, decltype(reply) cb) {
++        *out = std::move(cb);
++      }, &reply), base::DoNothing());
++  controller->SetTransportAvailability(true, Ble::kPendingPermissionRequest, true);
++  controller->BluetoothAction();
++  auto cancel = controller->GetCancelCallback();
++  auto action = controller->GetBluetoothCallback();
++  controller.reset();
++  std::move(reply).Run(Ble::kOn);
++  cancel.Run();
++  action.Run();
++}
++
++TEST(NativeHybridControllerTest, ErrorIsTerminalUntilCancel) {
++  NativeHybridController controller(base::DoNothing(), base::DoNothing(),
++                                    base::DoNothing(), base::DoNothing());
++  controller.SetTransportAvailability(true, Ble::kOn, true);
++  controller.OnCableEvent(device::cablev2::Event::kPhoneConnected);
++  EXPECT_EQ(State::kPhoneConnected, controller.state());
++  controller.OnCableEvent(device::cablev2::Event::kReady);
++  EXPECT_EQ(State::kConnected, controller.state());
++  controller.Fail();
++  controller.OnCableEvent(device::cablev2::Event::kReady);
++  controller.BluetoothStatusChanged(Ble::kOn);
++  EXPECT_EQ(State::kError, controller.state());
++}
++
++}  // namespace
++}  // namespace electron
+diff --git a/shell/browser/webauthn/native_hybrid_sheet.h b/shell/browser/webauthn/native_hybrid_sheet.h
+new file mode 100644
+--- /dev/null
++++ b/shell/browser/webauthn/native_hybrid_sheet.h
+@@ -0,0 +1,28 @@
++// Copyright (c) 2026 Vunemi contributors.
++// Use of this source code is governed by the MIT license.
++#ifndef ELECTRON_SHELL_BROWSER_WEBAUTHN_NATIVE_HYBRID_SHEET_H_
++#define ELECTRON_SHELL_BROWSER_WEBAUTHN_NATIVE_HYBRID_SHEET_H_
++
++#include <memory>
++#include <string>
++#include <vector>
++#include "base/functional/callback.h"
++#include "components/qr_code_generator/qr_code_generator.h"
++#include "shell/browser/webauthn/native_hybrid_controller.h"
++#include "ui/gfx/native_ui_types.h"
++
++namespace electron {
++class NativeHybridSheet {
++ public:
++  virtual ~NativeHybridSheet() = default;
++  virtual void SetState(NativeHybridController::State state) = 0;
++  virtual void SelectAccount(std::vector<std::string> names,
++                             base::RepeatingCallback<void(size_t)> selected) = 0;
++};
++// Returns null rather than queueing behind/replacing another native sheet.
++std::unique_ptr<NativeHybridSheet> CreateNativeHybridSheet(
++    gfx::NativeWindow parent, const std::string& rp, const std::string& origin,
++    qr_code_generator::GeneratedCode code, base::RepeatingClosure cancel,
++    base::RepeatingClosure bluetooth);
++}  // namespace electron
++#endif  // ELECTRON_SHELL_BROWSER_WEBAUTHN_NATIVE_HYBRID_SHEET_H_
+diff --git a/shell/browser/webauthn/native_hybrid_sheet_mac.mm b/shell/browser/webauthn/native_hybrid_sheet_mac.mm
+new file mode 100644
+--- /dev/null
++++ b/shell/browser/webauthn/native_hybrid_sheet_mac.mm
+@@ -0,0 +1,191 @@
++// Copyright (c) 2026 Vunemi contributors.
++// Use of this source code is governed by the MIT license.
++#include "shell/browser/webauthn/native_hybrid_sheet.h"
++
++#import <Cocoa/Cocoa.h>
++
++#include <cmath>
++#include <utility>
++#include "base/strings/sys_string_conversions.h"
++#include "base/task/bind_post_task.h"
++
++// This view is never serialized, exposed to V8, put on the pasteboard or logged.
++@interface VunemiHybridQRView : NSView {
++ @public
++  qr_code_generator::GeneratedCode code_;
++}
++@end
++@implementation VunemiHybridQRView
++- (void)drawRect:(NSRect)dirtyRect {
++  [NSColor.whiteColor setFill];
++  NSRectFill(self.bounds);
++  if (code_.qr_size <= 0) return;
++  const CGFloat scale = std::floor(NSWidth(self.bounds) / (code_.qr_size + 8));
++  const CGFloat offset = std::floor((NSWidth(self.bounds) - scale * code_.qr_size) / 2);
++  [NSColor.blackColor setFill];
++  for (int y = 0; y < code_.qr_size; ++y) {
++    for (int x = 0; x < code_.qr_size; ++x) {
++      if (code_.data[y * code_.qr_size + x] & 1) {
++        NSRectFill(NSMakeRect(offset + x * scale,
++                             offset + (code_.qr_size - 1 - y) * scale,
++                             scale, scale));
++      }
++    }
++  }
++}
++@end
++
++@interface VunemiHybridSheetTarget : NSObject <NSWindowDelegate> {
++ @public
++  base::RepeatingClosure cancel_;
++  base::RepeatingClosure bluetooth_;
++  base::RepeatingCallback<void(size_t)> selected_;
++  NSPopUpButton* __weak accounts_;
++}
++- (void)cancel:(id)sender;
++- (void)bluetooth:(id)sender;
++- (void)select:(id)sender;
++@end
++@implementation VunemiHybridSheetTarget
++- (void)cancel:(id)sender { if (cancel_) cancel_.Run(); }
++- (void)bluetooth:(id)sender { if (bluetooth_) bluetooth_.Run(); }
++- (void)select:(id)sender {
++  if (selected_ && accounts_.indexOfSelectedItem >= 0)
++    selected_.Run(static_cast<size_t>(accounts_.indexOfSelectedItem));
++}
++- (BOOL)windowShouldClose:(NSWindow*)sender {
++  [self cancel:nil];
++  return NO;
++}
++@end
++
++namespace electron {
++namespace {
++NSTextField* Label(NSString* text, NSRect frame) {
++  NSTextField* label = [NSTextField wrappingLabelWithString:text];
++  label.frame = frame;
++  label.selectable = NO;
++  return label;
++}
++class CocoaHybridSheet final : public NativeHybridSheet {
++ public:
++  CocoaHybridSheet(NSWindow* parent, const std::string& rp,
++                   const std::string& origin, qr_code_generator::GeneratedCode code,
++                   base::RepeatingClosure cancel, base::RepeatingClosure bluetooth)
++      {
++    target_ = [[VunemiHybridSheetTarget alloc] init];
++    // A Cocoa action must finish before cancellation can delete its target/view.
++    target_->cancel_ = base::BindPostTaskToCurrentDefault(std::move(cancel));
++    if (bluetooth)
++      target_->bluetooth_ = base::BindPostTaskToCurrentDefault(std::move(bluetooth));
++    panel_ = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 560, 600)
++                                      styleMask:NSWindowStyleMaskTitled
++                                        backing:NSBackingStoreBuffered defer:NO];
++    panel_.title = @"Use a phone passkey";
++    panel_.delegate = target_;
++    NSView* content = panel_.contentView;
++    [content addSubview:Label(@"Relying party", NSMakeRect(20, 565, 520, 20))];
++    [content addSubview:Label(base::SysUTF8ToNSString(rp), NSMakeRect(20, 515, 520, 50))];
++    [content addSubview:Label(@"Requesting origin", NSMakeRect(20, 495, 520, 20))];
++    [content addSubview:Label(base::SysUTF8ToNSString(origin), NSMakeRect(20, 445, 520, 50))];
++    qr_ = [[VunemiHybridQRView alloc] initWithFrame:NSMakeRect(140, 160, 280, 280)];
++    qr_->code_ = std::move(code);
++    qr_.hidden = YES;  // Visible only after transport/permission enumeration.
++    qr_.accessibilityLabel = @"Scan with phone";
++    [content addSubview:qr_];
++    status_ = Label(@"Checking phone transport…", NSMakeRect(20, 85, 520, 70));
++    [content addSubview:status_];
++    action_ = [NSButton buttonWithTitle:@"Allow Bluetooth" target:target_
++                                action:@selector(bluetooth:)];
++    action_.frame = NSMakeRect(20, 40, 310, 32);
++    [content addSubview:action_];
++    NSButton* cancel_button = [NSButton buttonWithTitle:@"Cancel" target:target_
++                                                action:@selector(cancel:)];
++    cancel_button.frame = NSMakeRect(430, 40, 110, 32);
++    cancel_button.keyEquivalent = @"\e";
++    [content addSubview:cancel_button];
++    // Do not capture this in a completion handler; teardown can be synchronous.
++    [parent beginSheet:panel_ completionHandler:nil];
++  }
++  ~CocoaHybridSheet() override {
++    target_->cancel_.Reset();
++    target_->bluetooth_.Reset();
++    target_->selected_.Reset();
++    panel_.delegate = nil;
++    qr_->code_ = qr_code_generator::GeneratedCode();
++    if (panel_.sheetParent) [panel_.sheetParent endSheet:panel_];
++    [panel_ orderOut:nil];
++  }
++  void SetState(NativeHybridController::State state) override {
++    using State = NativeHybridController::State;
++    action_.hidden = YES;
++    qr_.hidden = YES;
++    switch (state) {
++      case State::kUnavailable:
++        status_.stringValue = @"Phone passkeys are unavailable for this request or this app’s Bluetooth configuration. A USB security key may still work."; break;
++      case State::kPermission:
++        status_.stringValue = @"Allow this app to use Bluetooth to verify that your phone is nearby.";
++        action_.title = @"Allow Bluetooth"; action_.hidden = NO; break;
++      case State::kWaitingPermission:
++        status_.stringValue = @"Respond to the macOS Bluetooth permission prompt, or cancel."; break;
++      case State::kDenied:
++        status_.stringValue = @"Bluetooth access was denied. Enable access for this app in System Settings, then cancel and retry."; break;
++      case State::kPower:
++        status_.stringValue = @"Bluetooth is off. Turn it on to use a nearby phone.";
++        action_.title = @"Turn on Bluetooth"; action_.hidden = NO; break;
++      case State::kWaitingPower:
++        status_.stringValue = @"Waiting for Bluetooth to turn on. If it stays off, use System Settings, or cancel."; break;
++      case State::kPowerUnavailable:
++        status_.stringValue = @"Bluetooth is off and cannot be enabled here. Turn it on in System Settings, then retry."; break;
++      case State::kReady:
++        status_.stringValue = @"Scan with your phone camera. Keep the phone nearby with Bluetooth on. A USB key can also be used (PIN entry is not supported).";
++        qr_.hidden = NO; break;
++      case State::kPhoneConnected:
++        status_.stringValue = @"Phone connected. Waiting for nearby Bluetooth verification. Keep Bluetooth on on both devices."; break;
++      case State::kConnected:
++        status_.stringValue = @"Phone detected nearby. Complete the passkey request on your phone."; break;
++      case State::kError:
++        status_.stringValue = @"The passkey request failed or timed out. Cancel and try again."; break;
++      case State::kClosed:
++        [panel_ orderOut:nil]; break;
++    }
++  }
++  void SelectAccount(std::vector<std::string> names,
++                     base::RepeatingCallback<void(size_t)> selected) override {
++    qr_.hidden = YES;
++    qr_->code_ = qr_code_generator::GeneratedCode();
++    status_.stringValue = @"Choose the account returned by your phone and confirm.";
++    accounts_ = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(20, 260, 520, 40)
++                                         pullsDown:NO];
++    for (const auto& name : names) {
++      // Distinct responses may have identical names. Preserve indices exactly.
++      [accounts_.menu addItem:[[NSMenuItem alloc]
++          initWithTitle:base::SysUTF8ToNSString(name) action:nil keyEquivalent:@""]];
++    }
++    [accounts_ selectItemAtIndex:0];
++    [panel_.contentView addSubview:accounts_];
++    target_->accounts_ = accounts_;
++    target_->selected_ = base::BindPostTaskToCurrentDefault(std::move(selected));
++    action_.title = @"Use selected account";
++    action_.action = @selector(select:);
++    action_.hidden = NO;
++  }
++ private:
++  NSPanel* __strong panel_;
++  VunemiHybridSheetTarget* __strong target_;
++  VunemiHybridQRView* __strong qr_;
++  NSTextField* __strong status_;
++  NSButton* __strong action_;
++  NSPopUpButton* __strong accounts_;
++};
++}  // namespace
++std::unique_ptr<NativeHybridSheet> CreateNativeHybridSheet(
++    gfx::NativeWindow parent, const std::string& rp, const std::string& origin,
++    qr_code_generator::GeneratedCode code, base::RepeatingClosure cancel,
++    base::RepeatingClosure bluetooth) {
++  NSWindow* window = parent.GetNativeNSWindow();
++  if (!window || window.attachedSheet) return nullptr;
++  return std::make_unique<CocoaHybridSheet>(window, rp, origin, std::move(code),
++                                           std::move(cancel), std::move(bluetooth));
++}
++}  // namespace electron

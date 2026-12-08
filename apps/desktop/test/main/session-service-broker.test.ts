@@ -30,3 +30,31 @@ it('a switched-off tool runs only for the exact call main allowed just this once
  await expect(f.request('tool.run',['fixture','h4',{v:3},'goal','ctx',{},'call-3'])).rejects.toThrow(/registration/);
  expect(run).toHaveBeenCalledOnce();
 });
+
+it.each([false,true])('metadata uses the validated handle owner, not model args (late preview=%s)',async late=>{
+ const seen:unknown[]=[],preview=vi.fn(async(args,ctx)=>{seen.push(ctx);expect(args.runId).toBe('forged');return ctx?.runId==='run'?'Correct run target':'Wrong target';}),classify=vi.fn((_args,ctx)=>{seen.push(ctx);return ctx?.runId==='run'?'read' as const:'outbound' as const;}),cover=vi.fn((_args,ctx)=>{seen.push(ctx);return ctx?.runId==='run'?{key:'site:run.example',site:'run.example'}:undefined;});
+ const f=fixture({name:'fixture',description:'Synthetic',parameters:{type:'object',properties:{}},actionClass:'outbound',...(late?{previewAfterCheck:true as const}:{}),preview,classify,approveAll:cover,run:async()=> 'output'});
+ const args={runId:'forged',ref:7};
+ const prepared=await f.request('tool.prepare',['fixture','metadata',args]);
+ expect(prepared).toMatchObject({actionClass:'read'});
+ if(late)expect(await f.request('tool.preview',['fixture','metadata',args])).toBe('Correct run target');else expect(prepared).toMatchObject({preview:'Correct run target'});
+ expect(await f.request('tool.approveAll',['fixture','metadata',args])).toEqual({key:'site:run.example',site:'run.example'});
+ expect(preview).toHaveBeenCalledOnce();expect(classify).toHaveBeenCalledOnce();expect(cover).toHaveBeenCalledOnce();
+ expect(seen).toHaveLength(3);for(const context of seen){expect(context).toEqual({runId:'run'});expect(Object.isFrozen(context)).toBe(true);}
+});
+it('foreign owners, forged arguments and stale registration cannot invoke prepared metadata',async()=>{
+ const preview=vi.fn(async()=> 'Card'),cover=vi.fn(()=>({key:'site:run.example',site:'run.example'}));
+ const tool:ToolDef={name:'fixture',description:'Synthetic',parameters:{type:'object',properties:{}},actionClass:'outbound',previewAfterCheck:true,preview,approveAll:cover,run:async()=> 'output'},f=fixture(tool);
+ const args={runId:'forged'};await f.request('tool.prepare',['fixture','metadata-owner',args]);
+ await expect(f.broker.invoke({kind:'service',epoch:'e',sessionId:'session',runId:'other-run',id:902,op:'tool.approveAll',args:['fixture','metadata-owner',args]},channel())).rejects.toThrow(/owner|arguments/);
+ await expect(f.request('tool.preview',['fixture','metadata-owner',{runId:'run'}])).rejects.toThrow(/arguments/);
+ f.tools.unregister('fixture');f.tools.register({...tool},'fixture');
+ await expect(f.request('tool.approveAll',['fixture','metadata-owner',args])).rejects.toThrow(/registration/);
+ expect(preview).not.toHaveBeenCalled();expect(cover).not.toHaveBeenCalled();
+});
+it('an owner expiring during asynchronous early preview prevents metadata classification',async()=>{
+ let live=true;const c=channel();c.guard=()=>{if(!live)throw Error('Owner expired.');};
+ const classify=vi.fn(()=> 'read' as const),f=fixture({name:'fixture',description:'Synthetic',parameters:{type:'object',properties:{}},actionClass:'outbound',preview:async()=>{live=false;return'Card';},classify,run:async()=> 'output'});
+ await expect(f.request('tool.prepare',['fixture','expired',{}],c)).rejects.toThrow('Owner expired.');
+ expect(classify).not.toHaveBeenCalled();
+});

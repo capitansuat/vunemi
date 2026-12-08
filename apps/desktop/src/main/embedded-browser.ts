@@ -1,4 +1,5 @@
 import { t } from "@vunemi/i18n";
+import { safeBrowserUrl as sessionUrl } from "./browser-library.js";
 import { chooseWebAuthnAccount } from "./browser-webauthn.js";
 /**
  * The browser inside the Vunemi window. Each tab is a WebContentsView shown in
@@ -17,16 +18,17 @@ import { chooseWebAuthnAccount } from "./browser-webauthn.js";
  * whatever does arrive is recorded where the user can undo it.
  */
 
-import { app, dialog, session, webContents, WebContentsView, type BrowserWindow, type CookiesSetDetails, type LoadURLOptions, type PostBody, type Session, type WebContents, type WebContentsViewConstructorOptions, type WebPreferences } from "electron";
+import { app, dialog, nativeImage, session, webContents, WebContentsView, type BrowserWindow, type DownloadItem, type CookiesSetDetails, type LoadURLOptions, type PostBody, type Session, type WebContents, type WebContentsViewConstructorOptions, type WebPreferences } from "electron";
 import { randomUUID } from "node:crypto";
 import { existsSync, renameSync } from "node:fs";
 import { basename, join } from "node:path";
-import { trustableHost, trustWouldOpen, type BrowserBackend, type CdpSession, type PointerEvent, type TabInfo, type TrustedSites } from "@vunemi/browser";
+import { checkNavigation, trustableHost, trustWouldOpen, type BrowserBackend, type CdpSession, type PointerEvent, type TabInfo, type TrustedSites } from "@vunemi/browser";
 import { CURSOR_WORLD_ID, cursorScript } from "./agent-cursor.js";
 import { consentDecline, consentReturn } from "./flights/search.js";
 import { DECLINE_TRIVAGO_COOKIES, trivagoPage } from "./travel.js";
 import { secureWebSession } from "./web-session.js";
-import type { EmbeddedState, PaneBounds } from "../shared/ipc.js";
+import type { BrowserSession, BrowserFindResult, BrowserDownload } from "../shared/browser-experience.js";
+import type { EmbeddedState, NativeLayoutCause, PaneBounds } from "../shared/ipc.js";
 
 const PARTITION = "persist:vunemi-browser";
 
@@ -56,8 +58,29 @@ export interface Downloaded {
   url: string;
 }
 
-interface Tab {
+interface NativeTabFeatures {
+  ownership?: "user" | "research";
+  favicon?: string;
+  failure?: { kind: "load" | "crashed"; code?: number };
+  zoom?: number;
+  findResult?: BrowserFindResult;
+}
+type Navigation = { id: string; url: string; title: string; userOwned: boolean };
+
+interface Tab extends NativeTabFeatures {
+  userOwned: boolean;
+  visitedAt: number;
+  lastUrl?: string;
+  /** Validated open target, only until the first document commit/failure. */
+  initialTarget?: string;
+  findText?: string;
+  findRequest?: number;
+  loadFailed?: boolean;
+  documentRevision?: number;
+  faviconRevision?: number;
   id: string;
+  /** Research stays ineligible for automatic selection until explicitly activated. */
+  background: boolean;
   view: WebContentsView;
   session: CdpSession | null;
   /** The page the guard last refused in this tab, until it navigates again. */
@@ -209,25 +232,78 @@ function webUrl(raw: string): string | null {
   }
 }
 
+// Favicon data crosses into the privileged renderer. No remote URL (including
+// trusted/private hosts) is ever passed through or fetched here. Until a guarded
+// page-session fetch pipeline is accepted, remote-only icons use the UI globe.
+const MAX_FAVICON_INPUT = 128 * 1024;
+const MAX_FAVICON_PNG = 32 * 1024;
+function boundedPng(bytes: Buffer, maxDimension: number): boolean {
+  return bytes.length >= 33 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) &&
+    bytes.readUInt32BE(8) === 13 && bytes.toString("ascii", 12, 16) === "IHDR" &&
+    bytes.readUInt32BE(16) > 0 && bytes.readUInt32BE(16) <= maxDimension &&
+    bytes.readUInt32BE(20) > 0 && bytes.readUInt32BE(20) <= maxDimension;
+}
+function faviconPng(icon: string): string | undefined {
+  const prefix = "data:image/png;base64,";
+  if (!icon.startsWith(prefix) || icon.length > prefix.length + 4 * Math.ceil(MAX_FAVICON_INPUT / 3)) return;
+  const encoded = icon.slice(prefix.length);
+  if (encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) return;
+  const input = Buffer.from(encoded, "base64");
+  if (input.length > MAX_FAVICON_INPUT || input.toString("base64") !== encoded || !boundedPng(input, 256)) return;
+  try {
+    let image = nativeImage.createFromBuffer(input);
+    if (image.isEmpty()) return;
+    const size = image.getSize();
+    if (![size.width, size.height].every(n => Number.isInteger(n) && n > 0 && n <= 256)) return;
+    if (size.width > 32 || size.height > 32) image = image.resize({ width: 32, height: 32, quality: "good" });
+    const output = image.toPNG();
+    if (output.length > MAX_FAVICON_PNG || !boundedPng(output, 32)) return;
+    return prefix + output.toString("base64");
+  } catch { return; } // Invalid raster/decoder unavailable: retain the globe fallback.
+}
+
 export class EmbeddedBrowser {
   private readonly strictOwnerId = randomUUID();
   private readonly strictPages = new WeakSet<WebContents>();
+  private backgroundInputEpochs = new WeakMap<Tab, number>();
+  private nextBackgroundInputEpoch = 0;
+  /** Native eligibility is separate from the browser layer's run/abort/tool guards. */
+  private revokeBackgroundInput(): void { this.backgroundInputEpochs = new WeakMap(); }
   private win: BrowserWindow | null = null;
   private readonly tabs: Tab[] = [];
   private active: string | null = null;
   private bounds: PaneBounds | null = null;
+  private layoutEpoch = 0;
+  private layoutSuspended = false;
+  private liveResizing = false;
+  private splitDragging = false;
+  private invalidateLayout: () => void = () => {};
+  private layoutCause: NativeLayoutCause = { kind: "unknown" };
+  private layoutDiagnostic?: (event: unknown) => void;
+  setLayoutDiagnostic(observer: (event: unknown) => void): void { this.layoutDiagnostic = observer; }
+  private traceLayout(event: unknown): void { try { this.layoutDiagnostic?.(event); } catch { /* Diagnostics never affect layout. */ } }
+
   /** The pane's last size, kept while it is closed so the page's layout does not change. */
   private size = { width: 1024, height: 800 };
   private covered = false;
   private readonly listeners = new Set<(s: EmbeddedState) => void>();
   private readonly detachListeners = new Set<(id: string) => void>();
   private readonly downloadListeners = new Set<(d: Downloaded) => void>();
+  private readonly navigationListeners = new Set<(event: Navigation) => void>();
+  private readonly userClosedListeners = new Set<(event: { url: string; title: string }) => void>();
+  private readonly downloadsListeners = new Set<() => void>();
+  private readonly downloadViews: BrowserDownload[] = [];
+  private readonly activeDownloads = new Map<string, () => void>();
+  private readonly pendingDownloads = new Map<string, { tabId: string; cancel: () => void }>();
+  private downloadDecision: (url: string, sourceUrl?: string) => Promise<boolean> = async () => true;
   private downloads = 0;
   private ses: Session | null = null;
   private nativePasskeys = false;
+  private nativePhonePasskeys = false;
   private choosingPasskey = false;
 
   setNativePasskeys(enabled: boolean): void { this.nativePasskeys = enabled; this.changed(); }
+  setNativePhonePasskeys(enabled: boolean): void { this.nativePhonePasskeys = enabled; this.changed(); }
 
 
   /** `trusted` is the user's list of private-network sites pages may open. */
@@ -242,11 +318,72 @@ export class EmbeddedBrowser {
   ) {}
 
   /** Call once the window exists; tabs live in it. */
-  setHost(win: BrowserWindow): void {
+  setHost(win: BrowserWindow, onLayoutInvalidated: () => void = () => {}, liveResizeEvents = process.platform === "darwin"): void {
+    this.revokeBackgroundInput();
     this.win = win;
-    // A parked page follows the window's bottom edge.
-    win.on("resize", () => this.layout());
+    this.invalidateLayout = onLayoutInvalidated;
+    let recovery: ReturnType<typeof setTimeout> | undefined;
+    let resizeRevision = 0;
+    const finishLiveResize = () => {
+      if (recovery) { clearTimeout(recovery); recovery = undefined; }
+      if (!this.liveResizing) return;
+      this.liveResizing = false;
+      this.beginLayout({ kind: "os-resize", fields: [2] });
+      onLayoutInvalidated();
+    };
+    // Some native zoom/Reduce Motion paths omit resized. This is a geometry
+    // recovery, not a claim that the gesture ended: require a quiet interval,
+    // unchanged native dimensions, and then a fresh renderer commit. Any new
+    // will-resize immediately establishes a new independent fence again.
+    const recoverWhenQuiet = () => {
+      if (recovery) clearTimeout(recovery);
+      const revision = ++resizeRevision;
+      const before = win.getBounds();
+      recovery = setTimeout(() => {
+        recovery = undefined;
+        if (this.win !== win || win.isDestroyed() || !this.liveResizing || revision !== resizeRevision) return;
+        const current = win.getBounds();
+        if (current.width !== before.width || current.height !== before.height) { recoverWhenQuiet(); return; }
+        finishLiveResize();
+      }, 300);
+      recovery.unref();
+    };
+    // macOS emits many will-resize/resize events during a single drag.
+    // Keep one fence across the gesture: intermediate renderer commits may
+    // update geometry, but cannot show the page between those events.
+    win.on("will-resize", (_event, proposed) => {
+      if (proposed && typeof win.getBounds === "function") {
+        const current = win.getBounds();
+        if (current.width === proposed.width && current.height === proposed.height) return;
+      }
+      if (liveResizeEvents) {
+        const held = this.liveResizing;
+        this.liveResizing = true;
+        recoverWhenQuiet();
+        if (held) return;
+      }
+      this.beginLayout({ kind: "os-resize", fields: [0] });
+    });
+    win.on("resize", () => {
+      if (this.liveResizing) { recoverWhenQuiet(); return; }
+      this.beginLayout({ kind: "os-resize", fields: [1] });
+      onLayoutInvalidated();
+    });
+    if (liveResizeEvents) {
+      win.on("resized", finishLiveResize);
+      // Zoom/fullscreen completion can replace the terminal live event.
+      win.on("maximize", finishLiveResize);
+      win.on("unmaximize", finishLiveResize);
+      win.on("enter-full-screen", finishLiveResize);
+      win.on("leave-full-screen", finishLiveResize);
+    }
+    win.on("blur", () => this.setSplitDragging(false));
     win.on("closed", () => {
+      if (recovery) clearTimeout(recovery);
+      this.traceLayout({ phase: "lifecycle", reason: { kind: "host-closed" }, epoch: this.layoutEpoch, active: this.active !== null });
+      this.liveResizing = false;
+      this.splitDragging = false;
+      for (const cancel of this.activeDownloads.values()) cancel();
       for (const t of [...this.tabs]) this.forget(t);
       this.win = null;
       this.changed();
@@ -258,46 +395,67 @@ export class EmbeddedBrowser {
   }
 
   async clearData(): Promise<void> {
-    for (const tab of [...this.tabs]) this.close(tab.id);
+    for (const tab of [...this.tabs]) this.close(tab.id, "agent");
     const browserSession = this.ses ?? session.fromPartition(PARTITION);
     await browserSession.clearStorageData();
     await browserSession.clearCache();
     await browserSession.clearAuthCache();
   }
 
-  get state(): EmbeddedState {
+  get state(): EmbeddedState & { tabs: (EmbeddedState["tabs"][number] & NativeTabFeatures)[] } {
     return {
       tabs: this.tabs.filter((t) => !t.view.webContents.isDestroyed()).map((t) => {
         const wc = t.view.webContents;
         return {
           id: t.id,
-          url: wc.getURL(),
+          ownership: t.userOwned ? "user" as const : "research" as const,
+          favicon: t.favicon,
+          failure: t.failure ? { ...t.failure } : undefined,
+          zoom: t.zoom ?? 1,
+          findResult: t.findResult ? { ...t.findResult } : undefined,
+          url: wc.getURL() || t.lastUrl || "",
           title: wc.getTitle() || wc.getURL() || "Yeni sekme",
           loading: wc.isLoading(),
           canGoBack: wc.navigationHistory.canGoBack(),
           canGoForward: wc.navigationHistory.canGoForward(),
           agent: t.session !== null,
           blocked: t.blocked ? { host: t.blocked.host, trustable: t.blocked.trustable } : null,
-          passkey: t.passkey === true,
+          // The native phone sheet supplies its own request-specific guidance.
+          passkey: !this.nativePhonePasskeys && t.passkey === true,
           signInRefused: t.signInRefused === true,
           signInEnded: t.signInEnded === true,
         };
       }),
       nativePasskeys: this.nativePasskeys,
+      nativePhonePasskeys: this.nativePhonePasskeys,
       activeId: this.active,
       signIn: this.signIn(),
     };
   }
 
   /** Attest only isolated child pages created here, never the host approval UI. */
-  strictTarget(id: string): {ownerId:string;kind:'owned-web-content';protected:false;hostPid:number} {
+  strictTarget(id: string): {ownerId:string;kind:'owned-web-content';protected:false;hostPid:number;backgroundInputEpoch?:number} {
     const tab=this.tabs.find(t=>t.id===id),wc=tab?.view.webContents;
     if(!this.available || !wc || wc.isDestroyed() || String(wc.id)!==id || wc===this.win?.webContents || !this.ses || wc.session!==this.ses)
       throw new Error('This target is not a live owned browser child.');
     // Membership is issued only at the isolated no-preload construction below.
     if(!this.strictPages.has(wc))
       throw new Error('Privileged or control-plane content cannot be a strict browser target.');
-    return {ownerId:this.strictOwnerId,kind:'owned-web-content',protected:false,hostPid:process.pid};
+    let backgroundInputEpoch: number | undefined;
+    // Only a never-selected research child which is genuinely native-hidden
+    // can share the foreground app PID. Parked/covered ACTIVE content is not
+    // an input fence. Run ownership and tool liveness are rechecked upstream.
+    if (tab && tab.background && !tab.userOwned && this.active !== id
+      && !this.covered && !this.layoutSuspended && !this.liveResizing && !this.splitDragging
+      && tab.failure?.kind !== "crashed" && typeof tab.view.getVisible === "function" && tab.view.getVisible() === false) {
+      backgroundInputEpoch = this.backgroundInputEpochs.get(tab);
+      if (backgroundInputEpoch === undefined && this.nextBackgroundInputEpoch < Number.MAX_SAFE_INTEGER) {
+        backgroundInputEpoch = ++this.nextBackgroundInputEpoch;
+        this.backgroundInputEpochs.set(tab, backgroundInputEpoch);
+      }
+    } else if (tab) this.backgroundInputEpochs.delete(tab);
+    return {ownerId:this.strictOwnerId,kind:'owned-web-content',protected:false,hostPid:process.pid,
+      ...(backgroundInputEpoch !== undefined && {backgroundInputEpoch})};
   }
 
   /** The web page showing in the pane, if one is: its title and address. */
@@ -324,9 +482,83 @@ export class EmbeddedBrowser {
     return () => this.detachListeners.delete(listener);
   }
 
+  get downloadsView(): BrowserDownload[] { return this.downloadViews.map(view => ({ ...view })); }
+
+  onDownloads(listener: () => void): () => void {
+    this.downloadsListeners.add(listener);
+    return () => this.downloadsListeners.delete(listener);
+  }
+
+  setDownloadDecision(decide: (url: string, sourceUrl?: string) => Promise<boolean>): void { this.downloadDecision = decide; }
+
+  cancelDownload(id: string): void { this.activeDownloads.get(id)?.(); }
+
+  private downloadsChanged(): void { for (const listener of this.downloadsListeners) listener(); }
+
+  onNavigation(listener: (event: Navigation) => void): () => void {
+    this.navigationListeners.add(listener);
+    return () => this.navigationListeners.delete(listener);
+  }
+
+  onUserClosed(listener: (event: { url: string; title: string }) => void): () => void {
+    this.userClosedListeners.add(listener);
+    return () => this.userClosedListeners.delete(listener);
+  }
+
+  setUserOwned(id: string): void {
+    const tab = this.get(id);
+    if (tab.view.webContents.isDestroyed()) throw new Error("The browser tab is closed.");
+    if (tab.userOwned) return;
+    this.revokeBackgroundInput();
+    tab.userOwned = true;
+    this.navigation(tab);
+    this.changed();
+  }
+
+  get userSession(): BrowserSession {
+    const tabs = this.tabs.filter(tab => tab.userOwned && !tab.view.webContents.isDestroyed()).flatMap(tab => {
+      const wc = tab.view.webContents, liveUrl = wc.getURL();
+      const target = tab.initialTarget && (!liveUrl || liveUrl === "about:blank") ? tab.initialTarget : liveUrl || tab.lastUrl || "";
+      const url = sessionUrl(target);
+      return url ? [{ id: tab.id, url, title: wc.getTitle().replace(/[\p{Cc}\p{Cf}]/gu, "").slice(0, 250), at: tab.visitedAt }] : [];
+    }).slice(-20);
+    return { tabs: tabs.map(({ id: _id, ...visit }) => visit), activeUrl: tabs.find(tab => tab.id === this.active)?.url ?? null };
+  }
+
+  find(id: string, text: string, forward = true): void {
+    const tab = this.get(id), wc = tab.view.webContents;
+    if (!text) { this.stopFind(id); return; }
+    if (typeof text !== "string" || text.length > 1000) throw new Error("Invalid find text.");
+    // Pinned Electron FindInPage maps the misleading findNext directly to Blink
+    // new_session: true starts a query/session; false continues the same query.
+    tab.findRequest = wc.findInPage(text, { forward, findNext: tab.findText !== text });
+    tab.findText = text;
+    tab.findResult = undefined;
+    this.changed();
+  }
+
+  stopFind(id: string): void {
+    const tab = this.get(id);
+    tab.view.webContents.stopFindInPage("clearSelection");
+    tab.findRequest = undefined; tab.findText = undefined; tab.findResult = undefined;
+    this.changed();
+  }
+
+  zoom(id: string, factor: number): void {
+    if (!Number.isFinite(factor)) throw new Error("Invalid zoom factor.");
+    const tab = this.get(id), value = Math.min(2, Math.max(0.5, factor));
+    tab.view.webContents.setZoomFactor(value); tab.zoom = value; this.changed();
+  }
+
+  /** Explicit recovery is a fresh GET in the same tab; never replay stored POST data. */
+  retry(id: string): void {
+    const tab = this.get(id), url = tab.lastUrl || tab.view.webContents.getURL();
+    this.navigate(id, url);
+  }
+
   // -- user and agent share these ------------------------------------------
 
-  open(raw: string, opts: { declineCookies?: boolean; postBody?: PostBody; referrer?: string } = {}): string {
+  open(raw: string, opts: { declineCookies?: boolean; postBody?: PostBody; referrer?: string; background?: boolean } = {}): string {
     const win = this.win;
     if (!win || win.isDestroyed()) throw new Error("The Vunemi window is closed.");
     const url = webUrl(raw);
@@ -336,7 +568,7 @@ export class EmbeddedBrowser {
     // and so does every pop-up it opens.
     this.secureSession(session.fromPartition(PARTITION));
     const view = new WebContentsView({ webPreferences: this.tabPreferences() });
-    const tab = this.adopt(view, opts);
+    const tab = this.adopt(view, opts, url);
     void view.webContents.loadURL(url, newTabLoad(opts)).catch(() => {});
     return tab.id;
   }
@@ -353,8 +585,8 @@ export class EmbeddedBrowser {
     };
   }
 
-  /** Makes a view a tab of the pane and shows it. */
-  private adopt(view: WebContentsView, opts: { declineCookies?: boolean; opener?: string }): Tab {
+  /** Adopts a tab; background research must not replace the user's active page. */
+  private adopt(view: WebContentsView, opts: { declineCookies?: boolean; opener?: string; background?: boolean }, initialTarget?: string): Tab {
     const win = this.win;
     if (!win || win.isDestroyed()) throw new Error("The Vunemi window is closed.");
     this.secureSession(view.webContents.session);
@@ -364,6 +596,10 @@ export class EmbeddedBrowser {
     view.setBounds(this.bounds ?? this.parked());
     const tab: Tab = {
       id: String(view.webContents.id),
+      background: opts.background === true,
+      userOwned: opts.opener ? this.get(opts.opener).userOwned : opts.background !== true,
+      visitedAt: Date.now(),
+      initialTarget,
       view,
       session: null,
       blocked: null,
@@ -372,8 +608,11 @@ export class EmbeddedBrowser {
     };
     this.tabs.push(tab);
     this.wire(tab);
+    // Hide before attachment so a background native view cannot flash over the active page.
+    if (opts.background) view.setVisible(false);
     win.contentView.addChildView(view);
-    this.activate(tab.id);
+    if (opts.background) { this.layout(); this.changed(); }
+    else this.activate(tab.id);
     return tab;
   }
 
@@ -406,7 +645,8 @@ export class EmbeddedBrowser {
   }
 
   activate(id: string): void {
-    this.get(id);
+    this.revokeBackgroundInput();
+    this.get(id).background = false;
     this.active = id;
     this.layout();
     this.changed();
@@ -430,17 +670,67 @@ export class EmbeddedBrowser {
     this.changed();
   }
 
-  close(id: string): void {
+  close(id: string, reason: "user" | "agent" = "user"): void {
     const tab = this.get(id);
+    const wc = tab.view.webContents;
+    const closed = reason === "user" && tab.userOwned && !wc.isDestroyed()
+      ? { url: wc.getURL() || tab.lastUrl || "", title: wc.getTitle() } : null;
+    this.traceLayout({ phase: "lifecycle", reason: { kind: "tab-close" }, epoch: this.layoutEpoch, active: this.active !== null });
     const i = this.tabs.indexOf(tab);
     this.forget(tab);
-    if (this.active === id) this.active = (this.tabs[i] ?? this.tabs[i - 1])?.id ?? null;
+    if (this.active === id) this.active = this.foregroundSuccessor(i);
     this.layout();
     this.changed();
+    if (closed) for (const listener of this.userClosedListeners) listener(closed);
+  }
+
+  /** Keep existing right/left close order (or last-tab destruction order), skipping research. */
+  private foregroundSuccessor(index = this.tabs.length): string | null {
+    const eligible = (tab: Tab) => !tab.background && !tab.view.webContents.isDestroyed();
+    return (this.tabs.slice(index).find(eligible) ?? this.tabs.slice(0, index).findLast(eligible))?.id ?? null;
+  }
+
+  /** A panel-divider gesture is independent of the OS window resize. */
+  setSplitDragging(active: boolean): void {
+    if (this.splitDragging === active) return;
+    this.splitDragging = active;
+    this.beginLayout({ kind: "workspace", fields: [active ? 30 : 31] });
+    if (!active) this.invalidateLayout();
   }
 
   /** Where the renderer's pane is, in window coordinates; null hides the page. */
   setBounds(bounds: PaneBounds | null): void {
+    // Fire-and-forget reports queued before the handshake must never reopen
+    // a view after a hide acknowledgement (including after close).
+    if (this.layoutEpoch) return;
+    this.applyBounds(bounds);
+  }
+
+  /** Acknowledged only after every native tab has stopped accepting input. */
+  beginLayout(cause: NativeLayoutCause = { kind: "unknown" }): number {
+    this.revokeBackgroundInput();
+    this.layoutCause = cause;
+    this.layoutSuspended = true;
+    ++this.layoutEpoch;
+    for (const tab of this.tabs) {
+      if (!tab.view.webContents.isDestroyed()) tab.view.setVisible(false);
+    }
+    this.traceLayout({ phase: "begin", reason: this.layoutCause, epoch: this.layoutEpoch, active: this.active !== null });
+    return this.layoutEpoch;
+  }
+
+  commitLayout(epoch: number, bounds: PaneBounds | null): boolean {
+    const accepted = epoch === this.layoutEpoch && Number.isSafeInteger(epoch) && epoch > 0;
+    const sameBounds = bounds === this.bounds || (!!bounds && !!this.bounds && ["x", "y", "width", "height"].every(key => bounds[key as keyof PaneBounds] === this.bounds![key as keyof PaneBounds]));
+    this.traceLayout({ phase: "commit", reason: this.layoutCause, epoch, accepted, sameBounds, active: this.active !== null });
+    if (!accepted) return false;
+    this.layoutSuspended = false;
+    this.applyBounds(bounds);
+    return true;
+  }
+
+  private applyBounds(bounds: PaneBounds | null): void {
+    this.revokeBackgroundInput();
     this.bounds = bounds;
     if (bounds) this.size = { width: bounds.width, height: bounds.height };
     this.layout();
@@ -452,6 +742,7 @@ export class EmbeddedBrowser {
    * this does. The agent keeps its tabs either way.
    */
   setCovered(covered: boolean): void {
+    if (this.covered !== covered) this.revokeBackgroundInput();
     this.covered = covered;
     this.layout();
   }
@@ -503,6 +794,7 @@ export class EmbeddedBrowser {
 
   /** Lets go of every tab without closing any; the user keeps browsing. */
   release(): void {
+    this.revokeBackgroundInput();
     for (const t of this.tabs) this.detach(t);
     this.changed();
   }
@@ -516,6 +808,7 @@ export class EmbeddedBrowser {
   }
 
   private detach(tab: Tab): void {
+    this.revokeBackgroundInput();
     if (!tab.session) return;
     tab.session = null;
     if (tab.view.webContents.isDestroyed()) {
@@ -535,6 +828,8 @@ export class EmbeddedBrowser {
   }
 
   private forget(tab: Tab): void {
+    this.revokeBackgroundInput();
+    this.cancelPendingDownloads(tab.id);
     this.strictPages.delete(tab.view.webContents);
     const i = this.tabs.indexOf(tab);
     if (i >= 0) this.tabs.splice(i, 1);
@@ -553,13 +848,16 @@ export class EmbeddedBrowser {
   private layout(): void {
     for (const t of this.tabs) {
       if (t.view.webContents.isDestroyed()) continue;
-      if (t.id !== this.active) {
+      if (this.layoutSuspended || this.liveResizing || this.splitDragging || t.id !== this.active) {
         t.view.setVisible(false);
         continue;
       }
       const shown = this.bounds !== null && !this.covered;
-      t.view.setVisible(true);
+      // Position before making the view interactive. beginLayout genuinely
+      // hides while HTML changes; after a null commit retain the existing
+      // offscreen parking used by background agent CDP interactions.
       t.view.setBounds(shown ? this.bounds! : this.parked());
+      t.view.setVisible(true);
     }
   }
 
@@ -575,6 +873,7 @@ export class EmbeddedBrowser {
 
   private wireDetach(tab: Tab): void {
     tab.view.webContents.debugger.once("detach", () => {
+      this.revokeBackgroundInput();
       // e.g. the page crashed or DevTools took over.
       if (!tab.session) return;
       tab.session = null;
@@ -596,16 +895,56 @@ export class EmbeddedBrowser {
     this.changed();
   }
 
+  private navigation(tab: Tab, url = tab.view.webContents.getURL(), title = tab.view.webContents.getTitle()): void {
+    tab.lastUrl = url; tab.visitedAt = Date.now();
+    for (const listener of this.navigationListeners) listener({ id: tab.id, url, title, userOwned: tab.userOwned });
+  }
+
   private wire(tab: Tab): void {
     const wc = tab.view.webContents;
     const update = () => this.changed();
-    wc.on("did-start-loading", update);
+    wc.on("did-start-loading", () => { tab.loadFailed = false; update(); });
     wc.on("did-stop-loading", update);
     wc.on("did-navigate", update);
     wc.on("did-navigate-in-page", update);
     wc.on("page-title-updated", update);
-    wc.on("render-process-gone", update);
+    wc.on("render-process-gone", () => { this.revokeBackgroundInput(); tab.documentRevision = (tab.documentRevision ?? 0) + 1; tab.favicon = undefined; tab.loadFailed = true; tab.failure = { kind: "crashed" }; this.cancelPendingDownloads(tab.id); this.changed(); });
+    wc.on("did-fail-load", (_e, code, _description, url, isMainFrame) => {
+      if (!isMainFrame || code === -3) return;
+      tab.initialTarget = undefined;
+      tab.loadFailed = true; tab.failure = { kind: "load", code };
+      if (webUrl(url)) tab.lastUrl = url;
+      this.changed();
+    });
+    wc.on("did-finish-load", () => { if (!tab.loadFailed) tab.failure = undefined; this.changed(); });
+    wc.on("found-in-page", (_e, result) => {
+      if (tab.findRequest !== result.requestId) return;
+      tab.findResult = { matches: result.matches, activeMatchOrdinal: result.activeMatchOrdinal, finalUpdate: result.finalUpdate };
+      this.changed();
+    });
+    wc.on("page-favicon-updated", (_e, icons) => {
+      const revision = tab.faviconRevision = (tab.faviconRevision ?? 0) + 1;
+      const document = tab.documentRevision ?? 0, url = wc.getURL(), win = this.win;
+      let png: string | undefined;
+      for (const icon of icons.slice(0, 8)) {
+        if (typeof icon === "string") png = faviconPng(icon);
+        if (png) break;
+      }
+      // A newer favicon, cross-document navigation, crash, close or host change
+      // invalidates the result even if its URL/tab ID happened to be reused.
+      if (!win || this.win !== win || win.isDestroyed() || wc.isDestroyed() || !this.tabs.includes(tab) ||
+        (tab.documentRevision ?? 0) !== document || tab.faviconRevision !== revision || wc.getURL() !== url) return;
+      tab.favicon = png;
+      this.changed();
+    });
+    wc.on("page-title-updated", (_e, title) => this.navigation(tab, wc.getURL(), title));
     wc.on("did-start-navigation", (details) => {
+      if (details.isMainFrame && !details.isSameDocument) {
+        tab.documentRevision = (tab.documentRevision ?? 0) + 1;
+        const hadFavicon = tab.favicon !== undefined; tab.favicon = undefined;
+        this.cancelPendingDownloads(tab.id);
+        if (hadFavicon) this.changed();
+      }
       if (!details.isMainFrame || details.isSameDocument || (!tab.blocked && !tab.passkey && !tab.signInRefused && !tab.signInEnded)) return;
       tab.blocked = null;
       tab.passkey = false;
@@ -616,11 +955,15 @@ export class EmbeddedBrowser {
     wc.on("did-navigate", (_e, url) => {
       // Dev builds only: Google's sign-in pages by path (no query), to confirm the refused page's address.
       if (!app.isPackaged && /^https:\/\/accounts\.google\.com\//.test(url)) console.log("[vunemi] sign-in page:", new URL(url).pathname);
+      tab.initialTarget = undefined;
+      tab.findRequest = undefined; tab.findText = undefined; tab.findResult = undefined; tab.favicon = undefined;
+      this.navigation(tab, url);
       this.markSignIn(tab, url);
     });
     // Google moves to its refusal page inside the page (no new load), and away from it the same way.
     wc.on("did-navigate-in-page", (_e, url, isMainFrame) => {
       if (!isMainFrame) return;
+      this.navigation(tab, url);
       this.markSignIn(tab, url);
     });
     // The note explains the native prompt when configured, and the fallback otherwise.
@@ -651,17 +994,23 @@ export class EmbeddedBrowser {
         overrideBrowserWindowOptions: { webPreferences: this.tabPreferences() },
         createWindow: (options) => {
           // At run time the options carry the page Chromium made, as `webContents`; the types leave it out.
-          const view = new WebContentsView(options as WebContentsViewConstructorOptions);
-          this.adopt(view, { opener: tab.id });
+          const { webContents: contents, ...rest } = options as WebContentsViewConstructorOptions & { webContents?: WebContents };
+          const view = new WebContentsView({ ...rest, ...(contents ? { webContents: contents } : {}) });
+          // An inactive opener cannot bring a research popup forward. A user
+          // takeover activates it first, restoring normal foreground sign-in.
+          this.adopt(view, { opener: tab.id, background: this.active !== tab.id });
           return view.webContents;
         },
       };
     });
     wc.on("destroyed", () => {
+      this.revokeBackgroundInput();
+      this.cancelPendingDownloads(tab.id);
       if (this.tabs.includes(tab)) {
+        this.traceLayout({ phase: "lifecycle", reason: { kind: "tab-destroyed" }, epoch: this.layoutEpoch, active: this.active !== null });
         this.tabs.splice(this.tabs.indexOf(tab), 1);
         if (tab.session) for (const l of this.detachListeners) l(tab.id);
-        if (this.active === tab.id) this.active = this.tabs.at(-1)?.id ?? null;
+        if (this.active === tab.id) this.active = this.foregroundSuccessor();
         this.layout();
         this.changed();
       }
@@ -714,10 +1063,75 @@ export class EmbeddedBrowser {
     this.changed();
   }
 
+  private cancelPendingDownloads(tabId: string): void {
+    for (const pending of this.pendingDownloads.values()) if (pending.tabId === tabId) pending.cancel();
+  }
+
+  private download(event: { preventDefault(): void }, item: DownloadItem, source: WebContents, ses: Session): void {
+    const win = this.win, tab = this.tabs.find(tab => tab.view.webContents === source);
+    const url = item.getURL(), initialUrl = source?.getURL();
+    const allowedUrl = () => item.getURL() === url && /^https?:\/\//i.test(url) && !checkNavigation(url, this.trusted());
+    if (!win || win.isDestroyed() || !tab || source.isDestroyed() || this.ses !== ses ||
+      this.downloads >= MAX_DOWNLOADS || item.getTotalBytes() > MAX_DOWNLOAD_BYTES || !allowedUrl()) {
+      event.preventDefault(); return;
+    }
+    // Reserve the lifetime count before awaiting a policy decision; concurrent asks
+    // cannot bypass the limit. A pending item is never allowed to stream to disk.
+    item.pause(); this.downloads += 1;
+    const id = randomUUID(), dir = app.getPath("downloads");
+    let path = join(dir, uniqueIn(dir, safeName(item.getFilename())));
+    if (this.downloadViews.some(view => view.name === basename(path))) path = join(dir, `${id}-${basename(path)}`);
+    // Electron decides whether to show a save dialog when will-download returns.
+    // Set the controlled destination synchronously while the item is paused.
+    item.setSavePath(path);
+    const view: BrowserDownload = { id, name: basename(path), received: item.getReceivedBytes(), total: item.getTotalBytes(), state: "progressing" };
+    this.downloadViews.push(view);
+    let finished = false;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const live = () => this.win === win && !win.isDestroyed() && this.ses === ses &&
+      this.tabs.includes(tab) && !source.isDestroyed() && source.getURL() === initialUrl;
+    const finish = (state: BrowserDownload["state"]) => {
+      if (finished) return;
+      finished = true;
+      view.received = item.getReceivedBytes(); view.total = item.getTotalBytes(); view.state = state;
+      this.activeDownloads.delete(id); this.pendingDownloads.delete(id);
+      if (timeout) clearTimeout(timeout);
+      item.removeListener("updated", updated); item.removeListener("done", done);
+      this.downloadsChanged();
+      if (state === "completed") {
+        const info: Downloaded = { name: view.name, path, bytes: view.received, url };
+        for (const listener of this.downloadListeners) listener(info);
+      }
+    };
+    const cancel = () => { if (!finished) { item.cancel(); finish("cancelled"); } };
+    const updated = () => {
+      if (!allowedUrl() || item.getReceivedBytes() > MAX_DOWNLOAD_BYTES || item.getTotalBytes() > MAX_DOWNLOAD_BYTES || this.win !== win || win.isDestroyed()) { cancel(); return; }
+      view.received = item.getReceivedBytes(); view.total = item.getTotalBytes();
+      view.state = item.getState() === "interrupted" ? "interrupted" : "progressing";
+      this.downloadsChanged();
+    };
+    const done = (_event: unknown, state: string) => finish(state === "completed" && item.getReceivedBytes() <= MAX_DOWNLOAD_BYTES ? "completed" : state === "cancelled" ? "cancelled" : "interrupted");
+    this.activeDownloads.set(id, cancel);
+    item.on("updated", updated); item.once("done", done);
+    this.pendingDownloads.set(id, { tabId: tab.id, cancel });
+    timeout = setTimeout(cancel, 90_000); timeout.unref();
+    this.downloadsChanged();
+    const decide = this.downloadDecision;
+    void Promise.resolve().then(() => finished || !live() ? false : decide(url, initialUrl)).then(allowed => {
+      if (finished) return;
+      if (!allowed || !live() || !allowedUrl() || item.getTotalBytes() > MAX_DOWNLOAD_BYTES || item.getReceivedBytes() > MAX_DOWNLOAD_BYTES || item.getState() !== "progressing") { cancel(); return; }
+      this.pendingDownloads.delete(id);
+      if (timeout) clearTimeout(timeout);
+      item.resume();
+    }).catch(cancel);
+  }
+
   private secureSession(ses: Session): void {
     if (this.ses === ses) return;
     this.ses = ses;
     secureWebSession(ses, { trusted: this.trusted, refused: (details, reason) => this.refused(details.webContentsId, details.url, reason) });
+    // The pinned C++ delegate handles hybrid accounts before emitting this event.
+    // Retain the guarded JS picker for TouchID/USB; never intercept hybrid assertions.
     ses.on("select-webauthn-account", (_event, details, callback) => {
       const frame = details.frame;
       const wc = frame ? webContents.fromFrame(frame) : undefined;
@@ -757,26 +1171,7 @@ export class EmbeddedBrowser {
         this.choosingPasskey = false;
       });
     });
-    ses.on("will-download", (e, item) => {
-      if (this.downloads >= MAX_DOWNLOADS) return e.preventDefault();
-      const total = item.getTotalBytes();
-      if (total > MAX_DOWNLOAD_BYTES) return e.preventDefault();
-
-      // Downloads land where downloads land, under a name that is ours.
-      const dir = app.getPath("downloads");
-      const path = join(dir, uniqueIn(dir, safeName(item.getFilename())));
-      item.setSavePath(path);
-      this.downloads += 1;
-      // A server that doesn't say the size up front is held to it as the bytes arrive.
-      item.on("updated", () => {
-        if (item.getReceivedBytes() > MAX_DOWNLOAD_BYTES) item.cancel();
-      });
-      item.once("done", (_event, state) => {
-        if (state !== "completed") return;
-        const info: Downloaded = { name: basename(path), path, bytes: item.getReceivedBytes(), url: item.getURL() };
-        for (const l of this.downloadListeners) l(info);
-      });
-    });
+    ses.on("will-download", (e, item, source) => this.download(e, item, source, ses));
   }
 }
 
@@ -822,13 +1217,15 @@ export class EmbeddedBackend implements BrowserBackend {
     return this.browser.state.tabs.map((t) => ({ targetId: t.id, url: t.url, title: t.title }));
   }
 
-  async openTab(url: string): Promise<string> {
-    return this.browser.open(url);
+  async openTab(url: string, options?: { background?: boolean }): Promise<string> {
+    return this.browser.open(url, options);
   }
 
   async closeTab(targetId: string): Promise<void> {
-    this.browser.close(targetId);
+    this.browser.close(targetId, "agent");
   }
+
+  setUserOwned(targetId: string): void { this.browser.setUserOwned(targetId); }
 
   async activateTab(targetId: string): Promise<void> {
     this.browser.activate(targetId);

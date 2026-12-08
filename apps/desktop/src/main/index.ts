@@ -1,3 +1,10 @@
+import { BrowserLibrary } from "./browser-library.js";
+import { BrowserExperience } from "./browser-experience.js";
+import { registerBrowserExperienceHandlers } from "./browser-experience-ipc.js";
+import { NativeBrowserControls } from "./browser-native-controls.js";
+import { BrowserSelectionReceipts } from "./browser-selection.js";
+import { NativeLayoutDiagnostics } from "./native-layout-diagnostics.js";
+import { nativePhonePasskeys } from "./browser-runtime-capabilities.js";
 import { configureBrowserWebAuthn, signedBrowserEntitlements } from "./browser-webauthn.js";
 import { coordinatorStatus } from "./coordinator-status.js";
 import { searchLocationInstructions } from "./search-location.js";
@@ -255,6 +262,19 @@ const embedded = new EmbeddedBrowser(trustedSites, existsSync(browserPagePreload
   browser: signIn.browser,
   waiting: signIn.state ? { tabId: signIn.state.tabId } : null,
 }), () => signedInSites.sites());
+// Test candidates only. Fixed event tags/counters; no page, account or QR data.
+const nativeLayoutDiagnostics = app.isPackaged && isLocalTestBuild(ownManifest())
+  ? new NativeLayoutDiagnostics(snapshot => {
+      try { writeFileSync(join(app.getPath("userData"), "native-layout-diagnostics.json"), JSON.stringify(snapshot), { mode: 0o600 }); }
+      catch { /* Optional diagnostics must not break browsing. */ }
+    })
+  : null;
+if (nativeLayoutDiagnostics) {
+  embedded.setLayoutDiagnostic(event => nativeLayoutDiagnostics.record(event));
+  nativeLayoutDiagnostics.flush();
+  app.on("before-quit", () => nativeLayoutDiagnostics.flush());
+  app.on("will-quit", () => nativeLayoutDiagnostics.flush());
+}
 signIn.onChange(() => embedded.refresh());
 const browser = new BrowserController(async () => {
   if (!embedded.available) throw new Error("The Vunemi window is closed, so its browser is unavailable.");
@@ -265,6 +285,11 @@ const browser = new BrowserController(async () => {
 });
 
 browser.onPointer((target, p) => embedded.showPointer(target, p));
+
+let browserExperience: BrowserExperience | undefined;
+let nativeBrowserControls: NativeBrowserControls | undefined;
+const browserSelectionReceipts = new BrowserSelectionReceipts();
+const localBrowserLibrary = new BrowserLibrary(join(app.getPath("userData"), "browser-library.json"), () => browserExperience?.publishLibrary());
 
 const tools = createDemoTools();
 // The work archive: kept outputs for their conversation, and work notes.
@@ -1102,6 +1127,28 @@ function invalidateTaskPermissions(reason:Parameters<TaskPermissionStore['expire
 // Kept conversations. "session" is the one the agent is working in; this is
 // where it and the others are kept.
 const conversations = new SessionStore(join(app.getPath("userData"), "sessions"));
+browserExperience = new BrowserExperience({
+  embedded, browser, library: localBrowserLibrary,
+  onLibrary: view => send(CH.browserLibraryChanged, view),
+  onDownloads: downloads => send(CH.browserDownloadsChanged, downloads),
+  askDownload: async host => {
+    const owner = win;
+    if (!owner || owner.isDestroyed() || appLock.isLocked || macAway) return false;
+    const { response } = await dialog.showMessageBox(owner, { type: "question", noLink: true,
+      message: t("browser.downloadConfirmTitle"), detail: t("browser.downloadConfirm", { host }),
+      buttons: [t("browser.denyDownload"), t("browser.allowDownload")], defaultId: 0, cancelId: 0 });
+    return response === 1 && win === owner && !owner.isDestroyed() && !appLock.isLocked && !macAway;
+  },
+});
+nativeBrowserControls = new NativeBrowserControls({
+  embedded, window: () => win,
+  canUse: () => !!win && !win.isDestroyed() && win.isVisible() && !appLock.isLocked && !macAway,
+  canShortcut: () => !session.running,
+  sessionId: () => conversations.currentId,
+  selection: value => { const quote = browserSelectionReceipts.create(value, conversations.currentId); if (quote) send(CH.browserSelection, { ...value, quote }); },
+  shortcut: value => send(CH.browserShortcut, value),
+});
+
 // Projects: folders the user picked, each with its conversations. The
 // current conversation's project is the first open folder.
 const projects = new ProjectStore(join(app.getPath("userData"), "projects.json"));
@@ -1160,7 +1207,7 @@ function record(event: AgentEvent): void {
 
 const sessionOptions: SessionOptions = {
   standingGrant: () => currentGrant,
-  validateQuotedSource: source => validateQuotedSource(source, conversations.currentId, conversations.peek(conversations.currentId)?.events ?? [], watchQuote),
+  validateQuotedSource: source => validateQuotedSource(source, conversations.currentId, conversations.peek(conversations.currentId)?.events ?? [], watchQuote, (id, sessionId) => browserSelectionReceipts.lookup(id, sessionId)),
   taskPermissions:{store:taskPermissions,sessionId:()=>conversations.currentId,epoch:()=>({...taskPermissionEpoch})},
   tools,
   fileRoots: () => roots.snapshot(),
@@ -1278,12 +1325,9 @@ function sourceOf(tool: string): string {
   if (tool === "mentioned_meeting") return t("main.source.meeting");
   if (tool.startsWith("library_")) return t("main.source.library");
   if (!tool.startsWith("page_") && !tool.startsWith("tabs_")) return tool;
-  const url = embedded.state.tabs.find((t) => t.id === embedded.state.activeId)?.url;
-  try {
-    return url ? new URL(url).hostname.replace(/^www\./, "") : t("main.source.page");
-  } catch {
-    return t("main.source.page");
-  }
+  // Foreground selection is not the producer of background run output.
+  // Until this callback carries a verified per-output origin, name the page generically.
+  return t("main.source.page");
 }
 
 /** The menu bar's menus, in the app's language. */
@@ -1329,7 +1373,8 @@ function createWindow(): void {
   });
 
   win.once("ready-to-show", () => win?.show());
-  embedded.setHost(win);
+  embedded.setHost(win, () => send(CH.embeddedLayoutInvalidated, undefined));
+  browserExperience?.restoreStartup();
   // Closing the window hides it: the run keeps going, its tabs stay alive,
   // and the menu bar remains. Quitting is what actually ends a run.
   win.on("close", (e) => {
@@ -1426,13 +1471,13 @@ function downloadRequest(req: unknown): DownloadRequest {
 // call's result. Whether the message runs now or waits its turn is the
 // session's business, not the renderer's.
 handle(CH.startRun, async (_e, req: StartRunRequest) => {
-  const quote = req.quotedSource === undefined ? undefined : validateQuotedSource(req.quotedSource, conversations.currentId, conversations.peek(conversations.currentId)?.events ?? [], watchQuote);
+  const quote = req.quotedSource === undefined ? undefined : validateQuotedSource(req.quotedSource, conversations.currentId, conversations.peek(conversations.currentId)?.events ?? [], watchQuote, (id, sessionId) => browserSelectionReceipts.lookup(id, sessionId));
   await session.submit(String(req.goal), String(req.model), attach(req.attachments), mentionRefs(req.mentions), quote);
   automations.setModel(String(req.model));
 });
 
 handle(CH.steerRun, async (_e, req: StartRunRequest) => {
-  const quote = req.quotedSource === undefined ? undefined : validateQuotedSource(req.quotedSource, conversations.currentId, conversations.peek(conversations.currentId)?.events ?? [], watchQuote);
+  const quote = req.quotedSource === undefined ? undefined : validateQuotedSource(req.quotedSource, conversations.currentId, conversations.peek(conversations.currentId)?.events ?? [], watchQuote, (id, sessionId) => browserSelectionReceipts.lookup(id, sessionId));
   await session.steer(String(req.goal), String(req.model), attach(req.attachments), mentionRefs(req.mentions), quote);
   automations.setModel(String(req.model));
 });
@@ -2454,6 +2499,8 @@ handle(CH.forgetEverything, async () => {
     throw new Error(t("main.stopAndSettleFirst"));
   }
   await embedded.clearData();
+  localBrowserLibrary.clearAll();
+  browserSelectionReceipts.clear();
   // The sign-in browser's profile is Vunemi's too: closed, then to the Trash.
   await signIn.cancel();
   try { signedInSites.clear(); } catch (err) { console.error("[vunemi] sign-in, forgetting the site names:", err instanceof Error ? err.message : String(err)); }
@@ -2816,15 +2863,36 @@ handle(CH.vaultDelete, async (_e, name: string) => {
   return vaultStatus();
 });
 
+registerBrowserExperienceHandlers({
+  handle,
+  isOwner: raw => { const event = raw as IpcMainInvokeEvent; return !!win && event.sender === win.webContents && event.senderFrame === win.webContents.mainFrame; },
+  experience: browserExperience,
+  downloads: () => embedded.downloadsView,
+  activeOrigin: () => { const tab = embedded.state.tabs.find(tab => tab.id === embedded.state.activeId); try { return tab ? new URL(tab.url).origin : null; } catch { return null; } },
+  confirm: async kind => {
+    const owner = win;
+    if (!owner || owner.isDestroyed() || appLock.isLocked) return false;
+    const label = t(kind === "clear-history" ? "browser.clearHistory" : "browser.deleteWorkspace");
+    const { response } = await dialog.showMessageBox(owner, { type: "question", noLink: true, message: label,
+      buttons: [t("common.cancel"), label], defaultId: 0, cancelId: 0 });
+    return response === 1 && win === owner && !owner.isDestroyed() && !appLock.isLocked;
+  },
+});
 handle(CH.embeddedGet, () => embedded.state);
 // What the user opens or picks in the pane is where the page tools work next.
 handle(CH.embeddedOpen, (_e, url: string) => browser.follow(embedded.open(String(url))));
 // Only Google Flights and Trivago offers; Google's cookie question in that tab is declined.
 handle(CH.travelOpen, (_e, url: string) => browser.follow(embedded.open(offerPageUrl(String(url)), { declineCookies: true })));
-handle(CH.embeddedNavigate, (_e, id: string, url: string) => embedded.navigate(String(id), String(url)));
+handle(CH.embeddedNavigate, (_e, id: string, url: string) => {
+  const targetId = String(id);
+  embedded.navigate(targetId, String(url));
+  browser.follow(targetId);
+});
 handle(CH.embeddedHistory, (_e, id: string, action: "back" | "forward" | "reload" | "stop") => {
   if (!["back", "forward", "reload", "stop"].includes(action)) throw new Error(`Unknown action: ${String(action)}`);
-  embedded.history(String(id), action);
+  const targetId = String(id);
+  embedded.history(targetId, action);
+  browser.follow(targetId);
 });
 handle(CH.embeddedActivate, (_e, id: string) => {
   embedded.activate(String(id));
@@ -2848,6 +2916,27 @@ handle(CH.embeddedSignInDone, async () => {
   await signIn.done();
 });
 handle(CH.embeddedSignInCancel, () => signIn.cancel());
+ipcMain.on(CH.embeddedLayoutDrag, (e, active: unknown) => {
+  if (e.sender !== win?.webContents || typeof active !== "boolean") {
+    e.returnValue = false;
+    return;
+  }
+  embedded.setSplitDragging(active);
+  e.returnValue = true;
+});
+ipcMain.on(CH.embeddedLayoutBegin, (e, cause) => {
+  e.returnValue = e.sender === win?.webContents ? embedded.beginLayout(cause) : 0;
+});
+ipcMain.on(CH.embeddedLayoutCommit, (e, epoch: number, b: PaneBounds | null) => {
+  if (e.sender !== win?.webContents) {
+    e.returnValue = false;
+    return;
+  }
+  const viewport = win.getContentBounds();
+  const ok = b && [b.x, b.y, b.width, b.height].every(n => Number.isFinite(n) && n >= 0)
+    && b.width > 0 && b.height > 0 && b.x + b.width <= viewport.width + 1 && b.y + b.height <= viewport.height + 1;
+  e.returnValue = embedded.commitLayout(epoch, ok ? { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) } : null);
+});
 ipcMain.on(CH.embeddedBounds, (e, b: PaneBounds | null) => {
   if (e.sender !== win?.webContents) return;
   const ok = b && [b.x, b.y, b.width, b.height].every((n) => Number.isFinite(n) && n >= 0);
@@ -2915,6 +3004,11 @@ void app.whenReady().then(async () => {
     configure: typeof app.configureWebAuthn === "function" ? (options) => app.configureWebAuthn(options) : undefined,
   });
   embedded.setNativePasskeys(nativePasskeys);
+  embedded.setNativePhonePasskeys(nativePhonePasskeys({
+    packaged: app.isPackaged, platform: process.platform, arch: process.arch,
+    electronVersion: process.versions.electron, configureWebAuthn: app.configureWebAuthn,
+    readMarker: () => readFileSync(join(process.resourcesPath, "vunemi-browser-runtime.json"), "utf8"),
+  }));
   await encryptOldCookies().catch((err: unknown) => console.error("[vunemi] cookies not encrypted again:", err instanceof Error ? err.message : String(err)));
   void vaultHost.start();
   // Startup never requests Keychain UI, including legacy safeStorage migration.
@@ -2994,6 +3088,9 @@ app.on("before-quit", (e) => {
   if (quitting) return;
   // Let go of the pages cleanly before the window goes.
   quitting = true;
+  nativeBrowserControls?.stop();
+  browserExperience?.stop();
+  browserSelectionReceipts.clear();
   e.preventDefault();
   // A watch's page read now would be cut off: it counts for nothing.
   watchService.stop();

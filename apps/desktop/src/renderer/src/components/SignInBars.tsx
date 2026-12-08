@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { KeyRound, ShieldAlert, X } from "lucide-react";
 import { t } from "@vunemi/i18n";
+import { useStore } from "../store.js";
 import type { EmbeddedTab } from "../../../shared/ipc.js";
 
 /*
@@ -116,6 +117,9 @@ export function SignInAfterBar({ onDismiss }: { onDismiss: () => void }): ReactE
 
 /** The toolbar's key: sign in to any web page through the browser, for when a site fails its own way. */
 export function SignInButton({ tab, browser }: { tab: EmbeddedTab | null; browser: string | null }): ReactElement | null {
+  // BrowserPane already subscribes to embedded state and rerenders this toolbar.
+  // Read its current capability without adding props to the UI owner's component.
+  if (useStore.getState().embedded.nativePhonePasskeys && !tab?.signInRefused) return null;
   if (!tab || !browser || !/^https?:\/\//i.test(tab.url)) return null;
   const hint = t("pane.signInWithHint", { browser });
   return (

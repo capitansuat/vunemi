@@ -29,3 +29,29 @@ it('a watch quote gone between start and its echo refuses that run cleanly: no c
  const cmd=f.child.messages.find(m=>m.kind==='command'&&m.method==='start');f.child.send({kind:'result',id:cmd.id,ok:true,value:'failed',state:empty()});
  expect(await started).toBe('failed');
 });
+
+it.each(['cleared', 'host-restarted'])('an invalid browser receipt (%s) fails only its run and leaves the child usable', async mode => {
+ const {BrowserSelectionReceipts}=await import('../../src/main/browser-selection.js');
+ const {validateQuotedSource}=await import('../../src/main/quoted-source.js');
+ const f=fixture();let receipts=new BrowserSelectionReceipts();
+ const quote=receipts.create({tabId:'tab',action:'explain',url:'https://example.com/item',title:'Item',text:'Selected passage'},'session')!;
+ (f.opts as any).validateQuotedSource=(value:unknown)=>validateQuotedSource(value,'session',[],undefined,(id,session)=>receipts.lookup(id,session));
+ const started=f.host.start('Explain selection','synthetic:model',[],{quotedSource:quote});
+ const result=started.catch(error=>error);f.child.ready();
+ if(mode==='cleared')receipts.clear();else receipts=new BrowserSelectionReceipts();
+ expect(()=>f.child.send({kind:'event',event:{type:'run.started',runId:'browser-run',goal:'Explain selection',model:'m',quotedSource:quote,at:1},state:{...empty(),running:true}})).not.toThrow();
+ expect(f.child.kill).not.toHaveBeenCalled();
+ expect(f.opts.emit).toHaveBeenCalledWith({type:'run.started',runId:'browser-run',goal:'Explain selection',model:'m',at:1});
+ const stop=f.child.messages.find(m=>m.kind==='command'&&m.method==='stop');expect(stop).toBeDefined();
+ f.child.send({kind:'service',id:701,op:'authorize',args:[{}],runId:'browser-run'});
+ await vi.waitFor(()=>expect(f.child.messages.find(m=>m.kind==='service-result'&&m.id===701)).toMatchObject({ok:false}));
+ f.child.send({kind:'event',event:{type:'run.finished',runId:'browser-run',status:'stopped',at:2},state:empty()});
+ expect(f.opts.emit).toHaveBeenLastCalledWith({type:'run.finished',runId:'browser-run',status:'failed',detail:'Quoted browser selection receipt is unknown.',at:2});
+ f.child.send({kind:'result',id:stop.id,ok:true,value:null,state:empty()});
+ const command=f.child.messages.find(m=>m.kind==='command'&&m.method==='start');
+ f.child.send({kind:'result',id:command.id,ok:true,value:'failed',state:empty()});expect(await result).toBe('failed');
+ const next=f.host.submit('New ordinary question','synthetic:model');
+ const nextCommand=f.child.messages.findLast(m=>m.kind==='command'&&m.method==='submit');
+ f.child.send({kind:'result',id:nextCommand.id,ok:true,value:null,state:empty()});await expect(next).resolves.toBeNull();
+ expect(f.child.kill).not.toHaveBeenCalled();
+});

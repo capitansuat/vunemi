@@ -30,10 +30,10 @@ export function searchUrl(query: string): string {
 }
 
 export const BROWSER_INSTRUCTIONS = `Browser rules:
-- Background input: page_target_observe → page_target_act only; never legacy inputs. Binding is run/document-specific and single-use. Reobserve after each action. DOM drag uses toRef; canvas requires picture:true and viewport CSS pixels. Main-frame only. Inspect readback before claiming results; never repeat uncertain delivery. Native menus/arbitrary Electron apps are separate.
-- Search with page_search, not a search-engine URL. page_goto opens URLs. page_describe supplies refs; never guess them. page_read reads text, page_find finds labels, page_screenshot shows layout; * marks new refs. If unchanged, change approach rather than repeat.
-- Never bypass CAPTCHA/robot checks; hand over to the user.
-- At login, guest-choice, passenger/contact/payment/personal-detail steps call user_takeover with a short localized reason naming the choices. Let the user choose and complete them. Never enter passwords, card or ID numbers.`;
+- Background input: page_target_observe→page_target_act only, never legacy input. Single-use run/document bindings: reobserve each action. Main-frame only. DOM drag: toRef; canvas: picture:true + viewport CSS pixels. Inspect readback; no unverified claims or uncertain repeats. Native menus/other Electron apps are separate.
+- Search: page_search, never search-engine URLs. Refs: page_describe only; *=new. If unchanged, change approach.
+- Own lookups: purpose:research; research tabs close on settle. Never navigate user-selected/presented tabs. new_tab:false reuses own research only.
+- Never bypass CAPTCHA/robots; hand over. At login, guest-choice, passenger/contact/payment/personal details: user_takeover with localized reason naming choices. User chooses/completes; never enter passwords/card/ID numbers.`;
 
 /** Shown to the user while the agent waits at a bot check. */
 const CHALLENGE_HANDOFF = (what: string) =>
@@ -47,10 +47,11 @@ const CHALLENGE_HANDOFF = (what: string) =>
  * Runs a navigating/acting tool; if the page it lands on is a bot check,
  * hands it to the user and reports how that went.
  */
-async function guarded(browser: BrowserController, ctx: ToolContext, run: () => Promise<string>): Promise<string> {
+async function guarded(browser: BrowserController, ctx: ToolContext, run: () => Promise<string>, beforeHandoff?: () => Promise<void>): Promise<string> {
   const output = await run();
   const what = browser.challenge;
   if (!what) return output;
+  await beforeHandoff?.();
   const done = await ctx.handoff(CHALLENGE_HANDOFF(what));
   if (!done) {
     return `${output}
@@ -181,14 +182,44 @@ export function createBrowserTools(
     return ref !== undefined && sendsOrDeletes(ref);
   };
 
+  const guardedReveal = async (ctx: ToolContext): Promise<void> => {
+    const assertAllowed = (url: string) => {
+      ctx.assertToolActive?.();
+      if (ctx.signal?.aborted) throw new PageActionError("The task stopped before the page could be handed over.");
+      const site = signedInSite(urlHost(url));
+      if (site && !opened.get(ctx.runId ?? "")?.has(site)) throw signedInRefusal(site);
+    };
+    const site = unapproved(ctx.runId);
+    if (site) throw signedInRefusal(site);
+    await browser.revealForHandoff?.(assertAllowed);
+  };
+  const guard = (ctx: ToolContext, work: () => Promise<string>) => guarded(browser, ctx, work, () => guardedReveal(ctx));
+
+  const navigate = async (a: Record<string, unknown>, ctx: ToolContext, capturedTarget?: (target: string) => void): Promise<string> => {
+    if (a.purpose !== undefined && a.purpose !== "user" && a.purpose !== "research") throw new PageActionError("purpose must be user or research.");
+    const url = String(a.url);
+    const blocked = checkNavigation(url, browser.trusted());
+    if (blocked) throw new PageActionError(blocked);
+    // Run only after the user's yes (alwaysAskWhen): the site is theirs to read in this task.
+    const site = signedInSite(urlHost(url));
+    if (site) {
+      const key = ctx.runId ?? "";
+      opened.set(key, new Set([...(opened.get(key) ?? []), site]));
+    }
+    return guard(ctx, () => ctx.recordOutcomeEvidence
+      ? browser.gotoWithOutcome(url,a.new_tab===true,e=>{ctx.assertToolActive?.();ctx.recordOutcomeEvidence!(e);},capturedTarget)
+      : browser.goto(url, a.new_tab === true, capturedTarget));
+  };
+
   const tools: ToolDef[] = [
     {
       name: "page_goto",
-      description: "Open URL in current tab; new_tab opens another.",
+      description: "Open URL; default user shows/keeps success.",
       parameters: {
         type: "object",
         properties: {
           url: { type: "string", description: "Full https:// URL." },
+          purpose: { type: "string", enum: ["user", "research"], description: "user(default): show/keep; research: background/run-owned." },
           new_tab: { type: "boolean", description: "New tab; default false." },
         },
         required: ["url"],
@@ -198,25 +229,12 @@ export function createBrowserTools(
       // A card even when outbound actions run by themselves: this is the user's own account.
       alwaysAskWhen: (a) => signedInSite(urlHost(a.url)) !== null,
       untrustedOutput: true,
-      async run(a, ctx) {
-        const url = String(a.url);
-        const blocked = checkNavigation(url, browser.trusted());
-        if (blocked) throw new PageActionError(blocked);
-        // Run only after the user's yes (alwaysAskWhen): the site is theirs to read in this task.
-        const site = signedInSite(urlHost(url));
-        if (site) {
-          const key = ctx.runId ?? "";
-          opened.set(key, new Set([...(opened.get(key) ?? []), site]));
-        }
-        return guarded(browser, ctx, () => ctx.recordOutcomeEvidence
-          ? browser.gotoWithOutcome(url,a.new_tab===true,e=>{ctx.assertToolActive?.();ctx.recordOutcomeEvidence!(e);})
-          : browser.goto(url, a.new_tab === true));
-      },
+      run: navigate,
     },
     {
       name: "page_search",
       description:
-        "Search web; open results. Use instead of search-engine URLs.",
+        "Search web in temporary background run-owned tabs.",
       parameters: {
         type: "object",
         properties: {
@@ -233,7 +251,7 @@ export function createBrowserTools(
       async run(a, ctx) {
         const query = String(a.query ?? "").trim();
         if (!query) throw new PageActionError("A search needs something to search for.");
-        return guarded(browser, ctx, () => browser.goto(searchUrl(query), a.new_tab === true));
+        return guard(ctx, () => browser.goto(searchUrl(query), a.new_tab === true));
       },
     },
     {
@@ -300,7 +318,7 @@ export function createBrowserTools(
       approveAll: (a) => siteCover(kindOf(a.ref), sendsOrDeletes(a.ref)),
       untrustedOutput: true,
       preview: async (a) => previewRef(a.ref),
-      run: (a, ctx) => guarded(browser, ctx, () => browser.act(`Clicked [${num(a.ref)}].`, (d) => d.click(num(a.ref)))),
+      run: (a, ctx) => guard(ctx, () => browser.act(`Clicked [${num(a.ref)}].`, (d) => d.click(num(a.ref)))),
     },
     {
       name: "page_type",
@@ -323,7 +341,7 @@ export function createBrowserTools(
       approveAll: (a) => siteCover(kindOf(a.ref), sendsOrDeletes(a.ref)),
       preview: async (a) => `"${String(a.text)}" → ${previewRef(a.ref)}${a.submit === true ? " ⏎" : ""}`,
       run: async (a, ctx) => {
-        const out = await guarded(browser, ctx, () =>
+        const out = await guard(ctx, () =>
           ctx.recordOutcomeEvidence&&a.submit!==true
             ? browser.actWithFieldOutcome(`Typed into [${num(a.ref)}].`,d=>d.type(num(a.ref),String(a.text)),{ref:num(a.ref),value:String(a.text),mode:'text'},e=>{ctx.assertToolActive?.();ctx.recordOutcomeEvidence!(e);})
             : browser.act(`Typed into [${num(a.ref)}].`, (d) => d.type(num(a.ref), String(a.text), { submit: a.submit === true })),
@@ -349,7 +367,7 @@ export function createBrowserTools(
       preview: async (a) => `"${String(a.option)}" → ${previewRef(a.ref)}`,
       // The same wall check as the other page actions: a sign-in or payment step is the user's.
       run: (a, ctx) =>
-        guarded(browser, ctx, async () => {
+        guard(ctx, async () => {
           let chosen = "";
           const action=async (d:PageDriver) => {
             chosen = await d.select(num(a.ref), String(a.option));
@@ -379,7 +397,7 @@ export function createBrowserTools(
         ),
       untrustedOutput: true,
       preview: async (a) => String(a.key),
-      run: (a, ctx) => guarded(browser, ctx, () => browser.act(`Pressed ${String(a.key)}.`, (d) => d.press(String(a.key)))),
+      run: (a, ctx) => guard(ctx, () => browser.act(`Pressed ${String(a.key)}.`, (d) => d.press(String(a.key)))),
     },
     {
       name: "page_scroll",
@@ -428,6 +446,7 @@ export function createBrowserTools(
         // an empty browser to "log in" instead of calling mail_search.
         const pages = browser.kind === null ? [] : (await browser.tabs().catch(() => [])).filter((tab) => /^https?:/i.test(tab.url));
         if (pages.length === 0) return NOTHING_TO_TAKE_OVER;
+        await guardedReveal(ctx);
         const done = await ctx.handoff(String(a.reason));
         if (!done) return "The user declined to take over. Do not continue this part; tell them where you stopped.";
         return `The user is done. The page now:\n${await browser.describe({ interactiveOnly: true })}`;
@@ -484,11 +503,6 @@ export function createBrowserTools(
     },
   ];
   for (const tool of tools) if (PAGE_VIEWS.has(tool.name)) Object.assign(tool, { ephemeral: true, stale: PAGE_HEAD });
-  // A tab a tool opens belongs to the run it worked for, and closes when that run settles (BrowserController.releaseRun).
-  for (const tool of tools) {
-    const run = tool.run.bind(tool);
-    tool.run = (a, ctx) => (ctx.runId ? browser.asRun(ctx.runId, () => run(a, ctx)) : run(a, ctx));
-  }
   tools.push({
     name:"page_target_observe",description:"Observe owned target; run-bound snapshot/refs. picture required for canvas coordinates.",
     parameters:{type:"object",properties:{tab:{type:"integer"},picture:{type:"boolean"}}},actionClass:"read",untrustedOutput:true,
@@ -503,25 +517,65 @@ export function createBrowserTools(
     parameters:{type:"object",properties:{bindingId:{type:"string"},action:{type:"string",enum:["click","menu","scroll","drag"]},ref:{type:"integer"},toRef:{type:"integer"},x:{type:"number"},y:{type:"number"},toX:{type:"number"},toY:{type:"number"},delta:{type:"number"},steps:{type:"integer"}},required:["bindingId","action","ref"],additionalProperties:false},
     actionClass:"outbound",alwaysAsk:true,untrustedOutput:true,
     preview:async args=>browser.previewBound(args as unknown as BoundAction),
+    async approveAll(args,ctx){
+      if(!ctx?.runId)return undefined;
+      const host=await browser.coverBound(args as unknown as BoundAction,ctx.runId).catch(()=>undefined);
+      return host?{key:`site:${host}`,site:host,trusted:trusted().has(host)}:undefined;
+    },
     async check(args,ctx){if(!ctx?.runId)throw new PageActionError("A trusted check run owner is required.");ctx.assertToolActive();await browser.checkBound(args as unknown as BoundAction,ctx.runId);return null;},
     async run(args,ctx){if(!ctx.runId||!ctx.assertToolActive)throw new PageActionError("A trusted active run owner is required.");ctx.assertToolActive();return JSON.stringify(await browser.actBound(args as unknown as BoundAction,{runId:ctx.runId,signal:ctx.signal,assertToolActive:ctx.assertToolActive}));},
   });
   // Every tool but those that leave a page reads nothing of a signed-in site's page the user didn't
   // say yes to; and what any tool shows is withheld when it ends on one (a link, a redirect).
   for (const tool of tools) {
+    // The trusted metadata/check context supplies ownership, never model args.
+    // No-context callers retain the existing user-foreground behavior.
+    if (tool.classify) {
+      const classify = tool.classify.bind(tool);
+      tool.classify = (args, ctx) => ctx?.runId
+        ? browser.asRunMetadata(ctx.runId, () => classify(args, ctx)) : classify(args, ctx);
+    }
+    if (tool.preview) {
+      const preview = tool.preview.bind(tool);
+      tool.preview = async (args, ctx) => ctx?.runId
+        ? browser.asRunMetadata(ctx.runId, () => preview(args, ctx)) : preview(args, ctx);
+    }
+    if (tool.approveAll) {
+      const approveAll = tool.approveAll.bind(tool);
+      tool.approveAll = (args, ctx) => ctx?.runId
+        ? browser.asRunMetadata(ctx.runId, () => approveAll(args, ctx)) : approveAll(args, ctx);
+    }
+    if (tool.check) {
+      const check = tool.check.bind(tool);
+      tool.check = async (args, ctx) => ctx?.runId
+        ? browser.asRun(ctx.runId, async () => check(args, ctx)) : check(args, ctx);
+    }
     const run = tool.run.bind(tool);
-    tool.run = async (a, ctx) => {
-      if (!LEAVE_A_PAGE.has(tool.name)) {
+    tool.run = (a, ctx) => {
+      const work = async () => {
+        if (!LEAVE_A_PAGE.has(tool.name)) {
+          const site = unapproved(ctx.runId);
+          if (site) throw signedInRefusal(site);
+        }
+        let destination: string | undefined;
+        const output = tool.name === "page_goto" ? await navigate(a, ctx, target => { destination = target; }) : await run(a, ctx);
+        if (NO_PAGE_SHOWN.has(tool.name)) return output;
         const site = unapproved(ctx.runId);
         if (site) throw signedInRefusal(site);
-      }
-      const output = await run(a, ctx);
-      if (NO_PAGE_SHOWN.has(tool.name)) return output;
-      const site = unapproved(ctx.runId);
-      if (site) throw signedInRefusal(site);
-      return output;
+        if (tool.name === "page_goto" && a.purpose !== "research" && destination && ctx.runId) {
+          await browser.present(destination, ctx.runId, url => {
+            ctx.assertToolActive?.();
+            if (ctx.signal?.aborted) throw new PageActionError("The task stopped before the page could be presented.");
+            const signed = signedInSite(urlHost(url));
+            if (signed && !opened.get(ctx.runId!)?.has(signed)) throw signedInRefusal(signed);
+          });
+        }
+        return output;
+      };
+      return ctx.runId && browser.asRun ? browser.asRun(ctx.runId, work) : work();
     };
   }
+
   return tools;
 }
 

@@ -184,8 +184,8 @@ export class Addons {
       const binary = join(staging, src.folder, src.binary);
       if (!existsSync(binary)) throw new InstallError("unpack");
       if ((await (this.opts.signedBy ?? teamOf)(binary)) !== ADDON_TEAM) throw new InstallError("signature");
-      // Earlier versions go first: the folder then holds this version and nothing else.
-      for (const old of this.installed(src.id)) rmSync(join(this.home(src.id), old), { recursive: true, force: true });
+      // Keep older verified versions for a catalogue rollback. Promote only after
+      // the new signature passes; failure must leave the working bytes intact.
       renameSync(staging, join(this.home(src.id), src.tag));
     } catch (err) {
       rmSync(staging, { recursive: true, force: true });

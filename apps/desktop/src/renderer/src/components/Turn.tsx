@@ -13,7 +13,7 @@ import { ApprovedAllRow, CallCard } from "./CallCard.js";
 import { MentionIcon } from "./MentionMenu.js";
 import { ChoiceCard } from "./ChoiceCard.js";
 import { TaskSummary } from "./TaskSummary.js";
-import { isWatchQuote, type TaskRecord } from "@vunemi/agent-core";
+import { isWatchQuote, isBrowserQuote, type TaskRecord } from "@vunemi/agent-core";
 import { PlanCard } from "./PlanCard.js";
 import { MemoryNotice, MemoryProposals } from "./MemoryNotes.js";
 import { TopicAsk } from "./TopicAsk.js";
@@ -76,7 +76,7 @@ export const Turn = memo(function Turn({ run, replies, task, recovery = false, a
         <div className="selectable max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-surface-3 px-4 py-2.5 text-[14.5px] leading-relaxed text-fg">
           {run.goal}
         </div>
-        {run.quotedSource && <div className="max-w-[80%] rounded-lg border border-line bg-surface-2 p-3 text-[12px] text-muted">{isWatchQuote(run.quotedSource)?<span>{t('watches.ask')}</span>:<a href={`#${quoteSourceAnchor(run.quotedSource.runId,run.quotedSource.stepId)}`} className="underline decoration-dotted">{t('quotedSource.source')}</a>}<blockquote className="selectable mt-1 whitespace-pre-wrap break-words border-l-2 border-line-strong pl-2">{run.quotedSource.text}</blockquote></div>}
+        {run.quotedSource && <div className="max-w-[80%] rounded-lg border border-line bg-surface-2 p-3 text-[12px] text-muted">{isBrowserQuote(run.quotedSource)?<div data-browser-quote-source="" className="max-w-full"><span className="block truncate">{run.quotedSource.title.slice(0,300)}</span><span className="block max-h-12 overflow-auto break-all">{run.quotedSource.url.slice(0,2048)}</span></div>:isWatchQuote(run.quotedSource)?<span>{t('watches.ask')}</span>:<a href={`#${quoteSourceAnchor(run.quotedSource.runId,run.quotedSource.stepId)}`} className="underline decoration-dotted">{t('quotedSource.source')}</a>}<blockquote className="selectable mt-1 whitespace-pre-wrap break-words border-l-2 border-line-strong pl-2">{run.quotedSource.text}</blockquote></div>}
       </div>
 
       <div className="space-y-2.5">

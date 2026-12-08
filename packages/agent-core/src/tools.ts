@@ -43,6 +43,9 @@ export interface JsonSchema {
   additionalProperties?: boolean;
 }
 
+/** Trusted execution owner for metadata; never read from model arguments. */
+export interface ToolMetadataContext { readonly runId: string }
+
 /** Trusted loop identity for preapproval validation; never supplied by model arguments. */
 export interface ToolCheckContext {
   runId: string;
@@ -146,7 +149,7 @@ export interface ToolDef<Args = Record<string, unknown>> {
    * (e.g. an app command that may be "get" or "delete"). Falls back to
    * `actionClass`. A throw counts as `actionClass`.
    */
-  classify?(args: Args): ActionClass;
+  classify?(args: Args, context?: ToolMetadataContext): ActionClass;
   /**
    * Checked before any card: a reason here refuses the call outright, so
    * the user is never asked to approve something that can't be done (a
@@ -175,7 +178,7 @@ export interface ToolDef<Args = Record<string, unknown>> {
   /** Show the existing "approve for this conversation" choice for this scope. */
   allowSessionApproval?: true;
   /** What "approve all in this task" means for this call; nothing when it needs its own card. */
-  approveAll?(args: Args): ApproveAllCover | null | undefined | Promise<ApproveAllCover | null | undefined>;
+  approveAll?(args: Args, context?: ToolMetadataContext): ApproveAllCover | null | undefined | Promise<ApproveAllCover | null | undefined>;
   /**
    * The group this tool belongs to when it is shown only on request: its
    * definition reaches the model after a guide tool opens the group, which
@@ -253,7 +256,7 @@ export interface ToolDef<Args = Record<string, unknown>> {
    * One line, in the user's language, saying what this call will do — shown
    * on approval cards instead of raw arguments ("Click: button 'Add to cart'").
    */
-  preview?(args: Args): Promise<string>;
+  preview?(args: Args, context?: ToolMetadataContext): Promise<string>;
   /**
    * The preview depends on what `check` found (a watch's card is made from the
    * page that check read): it is made only after a passing check, and that is

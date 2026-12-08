@@ -4,7 +4,7 @@
  * installed, that a program signed by someone else is refused, and that
  * nothing half-installed is ever reported as ready.
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -116,7 +116,7 @@ describe("add-ons", () => {
     expect(await running).toEqual({ state: "absent" });
   });
 
-  it("calls an older installed version outdated, and replaces it on install", async () => {
+  it("calls an older installed version outdated, and retains it for rollback after install", async () => {
     const old = join(dir, "sheets", "v9.9.8", "gridcraft-cli-9.9.8-macos-universal");
     mkdirSync(old, { recursive: true });
     writeFileSync(join(old, GRID.binary), "");
@@ -125,7 +125,7 @@ describe("add-ons", () => {
     // An older program is not handed out: the tools were written against the pinned one.
     expect(a.binary("sheets")).toBeNull();
     await a.install("sheets");
-    expect(readdirSync(join(dir, "sheets"))).toEqual(["v9.9.9"]);
+    expect(readdirSync(join(dir, "sheets")).sort()).toEqual(["v9.9.8", "v9.9.9"]);
   });
 
   it("updates on opening only the add-ons the user has, keeping the old version until the new one is checked", async () => {
@@ -151,7 +151,7 @@ describe("add-ons", () => {
     expect(a.updating("sheets")).toBe(false);
     expect(oldThere).toEqual([true]);
     expect(seen.slice(0, 2)).toEqual([{ state: "downloading", received: 0, from: "9.9.8" }, { state: "installing", from: "9.9.8" }]);
-    expect(readdirSync(join(dir, "sheets"))).toEqual(["v9.9.9"]);
+    expect(readdirSync(join(dir, "sheets")).sort()).toEqual(["v9.9.8", "v9.9.9"]);
     // Nothing is left to update.
     oldThere = [];
     await a.updateOutdated();
@@ -174,6 +174,20 @@ describe("add-ons", () => {
     expect(next.status("sheets")).toEqual({ state: "ready", version: "9.9.9" });
   });
 
+  it("preserves old bytes on signature rejection, successful update and a catalogue rollback", async () => {
+    const oldSource = {...GRID, tag:'v9.9.8', folder:'gridcraft-cli-9.9.8-macos-universal'};
+    const oldBinary = join(dir,'sheets',oldSource.tag,oldSource.folder,oldSource.binary);
+    mkdirSync(dirname(oldBinary),{recursive:true}); writeFileSync(oldBinary,'known working old binary');
+    const bad=addons({signedBy:async()=> 'UNTRUSTED'});
+    expect(await bad.install('sheets')).toEqual({state:'failed',reason:'signature',from:'9.9.8'});
+    expect(existsSync(oldBinary)).toBe(true);
+    expect(await addons().install('sheets')).toEqual({state:'ready',version:'9.9.9'});
+    const rolledBack=addons({catalog:[oldSource]});
+    expect(rolledBack.binary('sheets')).toBe(oldBinary);
+    expect(readFileSync(oldBinary,'utf8')).toBe('known working old binary');
+    expect(rolledBack.status('sheets')).toEqual({state:'ready',version:'9.9.8'});
+  });
+
   it("removes an add-on to the Trash", async () => {
     const a = addons();
     await a.install("sheets");
@@ -188,6 +202,13 @@ describe("add-ons", () => {
 });
 
 describe("the add-on catalogue", () => {
+  it("derives an opted-in official URL from the known publisher, exact release and asset, retaining the mirror default", () => {
+    expect(addonUrl(GRID)).toBe(`https://github.com/capitansuat/vunemi/releases/download/${GRID.shelf}/${GRID.file}`);
+    expect(addonUrl({ ...GRID, upstream: true })).toBe(`https://github.com/storytold/gridcraft/releases/download/${GRID.tag}/${GRID.file}`);
+    for (const change of [{repo:'evil/gridcraft'}, {repo:'storytold/unknown'}, {tag:'latest'}, {tag:'v9.9.9/../../main'}, {file:'other.zip'}, {file:'../gridcraft.zip'}, {file:GRID.file+'?redirect=evil'}])
+      expect(() => addonUrl({ ...GRID, upstream:true, ...change })).toThrow(/official add-on/);
+  });
+
   it("pins every file by size and SHA-256, under the folder its name gives", () => {
     expect(ADDONS.length).toBeGreaterThan(0);
     for (const a of ADDONS) {
@@ -195,8 +216,8 @@ describe("the add-on catalogue", () => {
       expect(a.size, a.id).toBeGreaterThan(1_000_000);
       expect(a.file, a.id).toBe(`${a.folder}.zip`);
       expect(a.file, a.id).toContain(a.tag.slice(1));
-      // Vunemi's own copy, never the project's release page.
-      expect(dirname(addonUrl(a)), a.id).toBe(`https://github.com/capitansuat/vunemi/releases/download/${a.shelf}`);
+      const release = a.upstream ? `${a.repo}/releases/download/${a.tag}` : `capitansuat/vunemi/releases/download/${a.shelf}`;
+      expect(dirname(addonUrl(a)), a.id).toBe(`https://github.com/${release}`);
     }
     expect(new Set(ADDONS.map((a) => a.id)).size).toBe(ADDONS.length);
   });

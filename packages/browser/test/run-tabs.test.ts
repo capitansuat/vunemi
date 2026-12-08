@@ -42,7 +42,7 @@ function ctx(runId: string): ToolContext {
 
 async function goto(browser: BrowserController, runId: string, url: string, newTab = true): Promise<void> {
   const tool = createBrowserTools(browser).find((t) => t.name === "page_goto")!;
-  await tool.run({ url, new_tab: newTab }, ctx(runId)).catch(() => undefined);
+  await tool.run({ url, new_tab: newTab, purpose: "research" }, ctx(runId)).catch(() => undefined);
 }
 
 describe("tabs a run opened for research", () => {
@@ -81,7 +81,8 @@ describe("tabs a run opened for research", () => {
     const browser = new BrowserController(async () => b);
 
     await goto(browser, "run-1", "https://example.com/a");
-    // A second task goes on in the same tab.
+    // A second task explicitly selects this research tab to share it.
+    await browser.asRun("run-2", () => browser.focus(1));
     await goto(browser, "run-2", "https://example.com/b", false);
 
     await browser.releaseRun("run-1");

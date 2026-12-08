@@ -1,14 +1,24 @@
 import {createHash} from 'node:crypto';
-import {copyQuotedSource,isWatchQuote,type QuotedSource,type AgentEvent} from '@vunemi/agent-core';
-/** A watch report's quotable text, from the store by watch id and event time; null when there is no such one event. */
+import {copyQuotedSource,isWatchQuote,isBrowserQuote,type BrowserQuote,type QuotedSource,type AgentEvent} from '@vunemi/agent-core';
+/** Exact ephemeral host receipt, resolved in the current conversation only. */
+export type BrowserQuoteLookup=(selectionId:string,sessionId:string)=>BrowserQuote|null;
+/** A watch report's quotable text, from the store by watch id and event time. */
 export type WatchQuoteText=(watchId:string,at:number)=>string|null;
 /**
  * Validate against this conversation's actual assistant text, or a watch's stored report, never renderer prose: a
  * watch quote stands only where the store holds exactly that event with exactly that text, and the text returned is
  * the store's.
  */
-export function validateQuotedSource(value:unknown,currentSessionId:string,events:readonly AgentEvent[],watchText?:WatchQuoteText):QuotedSource {
+export function validateQuotedSource(value:unknown,currentSessionId:string,events:readonly AgentEvent[],watchText?:WatchQuoteText,browserQuoteLookup?:BrowserQuoteLookup):QuotedSource {
  const source=copyQuotedSource(value);
+ if(isBrowserQuote(source)){
+  if(source.sessionId!==currentSessionId)throw Error('Quoted browser selection belongs to another conversation.');
+  const receipt=browserQuoteLookup?.(source.selectionId,currentSessionId)??null;
+  if(!receipt)throw Error('Quoted browser selection receipt is unknown.');
+  const stored=copyQuotedSource(receipt);
+  if(!isBrowserQuote(stored)||stored.sessionId!==currentSessionId||stored.selectionId!==source.selectionId||stored.url!==source.url||stored.title!==source.title||stored.text!==source.text)throw Error('Quoted browser selection receipt drifted.');
+  return stored;
+ }
  if(isWatchQuote(source)){
   const stored=watchText?.(source.watchId,source.at)??null;
   if(stored===null)throw Error('Quoted watch report is unknown.');

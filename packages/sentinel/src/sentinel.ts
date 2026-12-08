@@ -138,7 +138,13 @@ export class Sentinel {
       // Native desktop snapshots identify a target; they are not transmitted content.
       const payload = req.tool === "desktop_click" || req.tool === "desktop_key" || req.tool === "desktop_background_click" ? undefined
         : req.tool === "desktop_type" || req.tool === "desktop_background_set_text" || req.tool === "desktop_background_append_text" ? (req.args as {text?:unknown} | null)?.text : req.args;
-      const carried = this.carriedText(payload);
+      // The bound-action locator is generated observation metadata, not carried text.
+      // Browser validation still rejects forged/expired bindings before execution.
+      // Exclude only this top-level string slot; nested/extra fields remain payload.
+      const carriedPayload = req.tool === "page_target_act" && payload && typeof payload === "object" && !Array.isArray(payload)
+        ? Object.fromEntries(Object.entries(payload).filter(([key, value]) => key !== "bindingId" || typeof value !== "string"))
+        : payload;
+      const carried = this.carriedText(carriedPayload);
       if (carried) {
         return {
           kind: "ask",

@@ -22,3 +22,14 @@ it('quoted follow-up requires a question and only explicit Send forwards exact q
 it('failed quote submission preserves exact quote and existing edits; removal is draft-only',async()=>{await setup('quote-failure');const quote={version:1 as const,sessionId:'quote-failure',runId:'r',stepId:'p',text:'<script>raw quote</script>',sourceHash:'b'.repeat(64)};composerDrafts.change('quote-failure','quote',quote);composerDrafts.change('quote-failure','text','Question');env.state.send=vi.fn(async()=>{throw Error('Synthetic failure');});const view=mounted();const html=renderToStaticMarkup(<Composer/>);expect(html).toContain('&lt;script&gt;raw quote&lt;/script&gt;');view.textarea.props.onKeyDown({key:'Enter',shiftKey:false,nativeEvent:{isComposing:false},preventDefault:vi.fn()});await Promise.resolve();await Promise.resolve();expect(composerDrafts.read('quote-failure').quote).toEqual(quote);view.all.find(n=>n.props?.['aria-label']===t('quotedSource.remove')).props.onClick();expect(composerDrafts.read('quote-failure').quote).toBeUndefined();expect(composerDrafts.read('quote-failure').text).toBe('Question');expect(env.state.send).toHaveBeenCalledOnce();});
 
 it('stale quote remove handler cannot delete a replacement quote or another chat draft',async()=>{await setup('quote-remove');const old={version:1 as const,sessionId:'quote-remove',runId:'r',stepId:'p',text:'Old',sourceHash:'a'.repeat(64)};composerDrafts.change('quote-remove','quote',old);const button=mounted().all.find(n=>n.props?.['aria-label']===t('quotedSource.remove'));const next={...old,text:'New'};composerDrafts.change('quote-remove','quote',next);button.props.onClick();expect(composerDrafts.read('quote-remove').quote).toEqual(next);env.state.sessions.current='other';button.props.onClick();expect(composerDrafts.read('quote-remove').quote).toEqual(next);});
+
+it('browser quote source is bounded escaped plaintext without links or automatic dispatch',async()=>{
+ await setup('browser-source-ui');
+ const title='Title'+ 'x'.repeat(400),url='https://example.com/'+ 'y'.repeat(2500);
+ composerDrafts.change('browser-source-ui','quote',{version:1,kind:'browser',selectionId:'selection',sessionId:'browser-source-ui',title,url,text:'<script>selected</script>'});
+ const html=renderToStaticMarkup(<Composer/>);
+ const source=html.match(/<div data-browser-quote-source=""[^>]*>([\s\S]*?)<\/div>/)?.[1];
+ expect(source).toBeDefined();expect(source).toContain(title.slice(0,300));expect(source).not.toContain(title.slice(0,301));
+ expect(source).toContain(url.slice(0,2048));expect(source).not.toContain(url.slice(0,2049));expect(source).not.toContain('<a');
+ expect(html).toContain('&lt;script&gt;selected&lt;/script&gt;');expect(env.state.send).not.toHaveBeenCalled();expect(env.state.steer).not.toHaveBeenCalled();
+});

@@ -3,11 +3,10 @@
  * pinned by size and SHA-256, and downloaded only when the user asks for it
  * in Settings.
  *
- * The file comes from Vunemi's own release page, not the project's: it is the
- * exact copy the tools here were written and tried against, and it stays
- * there whatever the project later does with its own releases. It is the
- * project's published file, byte for byte, so it is still signed by its
- * developer and notarized by Apple, and its licence files travel inside it.
+ * Releases normally come from Vunemi's byte-identical mirror. An explicitly
+ * verified pin can opt into its official publisher's exact release until a
+ * new mirror is published. Both routes require the same size, SHA-256 and
+ * publisher signature; no latest-version or arbitrary download URL is used.
  *
  * The first ones are the ArtCraft team's Craft apps (MIT or Apache-2.0), in
  * their headless command-line form.
@@ -33,8 +32,10 @@ export interface AddonSource {
   repo: string;
   /** The project's own version tag; also the name of the folder it is installed in. */
   tag: string;
-  /** The Vunemi release that holds the copy (see ADDON_SHELF). */
+  /** Mirror release used when upstream is absent (see ADDON_SHELF). */
   shelf: string;
+  /** Use the exact official repo/tag/file until its verified mirror is published. */
+  upstream?: true;
   file: string;
   /** The folder the zip unpacks to. */
   folder: string;
@@ -49,23 +50,31 @@ export const ADDON_SHELF = "capitansuat/vunemi";
 /** Learning Machines LLC, who sign every Craft release. */
 export const ADDON_TEAM = "DJ6XS33FX8";
 
-const craft = (id: AddonId, category: AddonCategory, engine: string, version: string, size: number, sha256: string): AddonSource => {
+const craft = (id: AddonId, category: AddonCategory, engine: string, version: string, size: number, sha256: string, upstream?: true): AddonSource => {
   const name = engine.toLowerCase();
   const folder = `${name}-cli-${version}-macos-universal`;
-  return { id, category, engine, publisher: "ArtCraft", licence: "MIT OR Apache-2.0", repo: `storytold/${name}`, tag: `v${version}`, shelf: "addons-4", file: `${folder}.zip`, folder, binary: `${name}-cli`, size, sha256 };
+  return { id, category, engine, publisher: "ArtCraft", licence: "MIT OR Apache-2.0", repo: `storytold/${name}`, tag: `v${version}`, shelf: "addons-4", file: `${folder}.zip`, folder, binary: `${name}-cli`, size, sha256, ...(upstream ? { upstream } : {}) };
 };
 
 export const ADDONS: readonly AddonSource[] = [
-  craft("documents", "office", "WordCraft", "0.18.1", 103_018_289, "34397cf6fcf73ee8ae8d53cab08fbdfc213262dbb6753c2965ebb7cde37b8616"),
-  craft("sheets", "office", "GridCraft", "0.19.1", 16_006_487, "7c2895ebad0bbd92b65c622ba7e22ada56e0498065dfdbd433111ba1e225eb8a"),
-  craft("slides", "office", "DeckCraft", "0.18.1", 94_288_920, "10992f73c88a4c0361dd0fec3a4d7490731ffb3ea9658ee2274b396e3341af00"),
-  craft("pdf", "office", "PdfCraft", "0.21.1", 92_333_447, "337a9f644744b57e10de41c57366e53c5ccf8840a4d5dc7322b17b9b83fdc2fa"),
-  craft("drawing", "images", "VectorCraft", "0.24.1", 133_990_423, "7f0c8261e5c831d9681e48272f9ba73bf8702dbf6ceb84f98177c7c007faddf2"),
-  craft("photo", "images", "PhotoCraft", "0.23.1", 120_474_491, "a6ecdc6d4add02881642bda0a0b191b4974118651f2ec5641dc71b2c3ff4b752"),
-  craft("video", "video", "FilmCraft", "0.20.1", 100_056_028, "1651d9defb54f853cbd69016428bb9f72a7bf26d56e4755b8e2a79535fd0ac82"),
+  craft("documents", "office", "WordCraft", "0.20.2", 119_264_190, "fe1eb0b997a12a5d21b9c5b1d8f67254ef26345026ca778d6f15b28279368977", true),
+  craft("sheets", "office", "GridCraft", "0.20.0", 21_049_868, "bc35bdc767ee4e058688d4c96b70946163bfb2ed5aea009af6d9521d2b14f9cd", true),
+  craft("slides", "office", "DeckCraft", "0.20.0", 96_301_900, "bf4bbf5e44cc6f764c6ef8b6c1aad1479e7ea10871177b0aee752aeeec567dc0", true),
+  craft("pdf", "office", "PdfCraft", "0.23.2", 103_536_584, "f071830bfe1db6511787296131abba08a6ba450a1871da2c10fe7b6377141bf4", true),
+  craft("drawing", "images", "VectorCraft", "0.25.3", 177_859_228, "b5ade5891b24b27aed8a4f854d8a06fe95c24c2031d334a6e579f82bd0fc3631", true),
+  craft("photo", "images", "PhotoCraft", "0.24.3", 139_320_585, "f504bf72b91905864a91510532945f9e3dbd97754181db056e7dd2ed4e52ee15", true),
+  craft("video", "video", "FilmCraft", "0.21.1", 103_238_382, "97580c16a9ec5f45ca2748fd5d59d689317f947a4776b17a7e236401db877b75", true),
 ];
 
 export function addonUrl(a: AddonSource): string {
+  if (a.upstream) {
+    // Routing is a catalogue choice, never a caller-supplied URL or "latest".
+    const name = /^storytold\/(wordcraft|gridcraft|deckcraft|pdfcraft|vectorcraft|photocraft|filmcraft)$/.exec(a.repo)?.[1];
+    if (!name || !/^v\d+\.\d+\.\d+$/.test(a.tag)
+      || a.file !== `${name}-cli-${a.tag.slice(1)}-macos-universal.zip`)
+      throw new Error("Invalid official add-on release coordinates.");
+    return `https://github.com/${a.repo}/releases/download/${a.tag}/${a.file}`;
+  }
   return `https://github.com/${ADDON_SHELF}/releases/download/${a.shelf}/${a.file}`;
 }
 

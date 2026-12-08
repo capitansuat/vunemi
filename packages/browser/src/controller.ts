@@ -51,7 +51,25 @@ export class BrowserController {
   private starting: Promise<BrowserBackend> | null = null;
   private readonly shortIds = new Map<string, number>();
   private nextShort = 1;
-  private current: string | null = null;
+  private userCurrent: string | null = null;
+  private siteAccess: (url: string) => boolean = () => true;
+
+  setSiteAccess(policy: (url: string) => boolean): void { this.siteAccess = policy; }
+
+  private assertSiteAccess(url: string): void {
+    if (!this.siteAccess(url)) throw new PageActionError("Agent access to this site is blocked by the user's site settings.");
+  }
+  private readonly settledRuns = new Set<string>();
+  private readonly runTargets = new Map<string, { target: string | null; presented: boolean }>();
+  private get current(): string | null {
+    const runId = this.run.getStore();
+    return runId ? this.runTargets.get(runId)?.target ?? null : this.userCurrent;
+  }
+  private set current(target: string | null) {
+    const runId = this.run.getStore();
+    if (runId) this.runTargets.set(runId, { target, presented: false });
+    else this.userCurrent = target;
+  }
   private readonly drivers = new Map<string, Promise<PageDriver>>();
   private readonly snapshots = new Map<string, Snapshot>();
   /** Bot check seen on the current page by the last goto/act, if any. */
@@ -80,6 +98,7 @@ export class BrowserController {
   ) { this.bound=new BoundActions(options,tab=>this.strictAdapter(tab)); }
 
   async observeBound(runId:string,tab?:number){return this.bound.observe(runId,tab);}
+  async coverBound(args:BoundAction,runId:string){return this.bound.cover(args,runId);}
   previewBound(args:BoundAction){return this.bound.preview(args);}
   async checkBound(args:BoundAction,runId:string){return this.bound.check(args,runId);}
   async actBound(args:BoundAction,ctx:{runId:string;signal:AbortSignal;assertToolActive?:()=>void}){return this.bound.act(args,ctx);}
@@ -88,25 +107,45 @@ export class BrowserController {
    * close, unless the user picked one or another run still works in it.
    * What it read stays where it was kept (the conversation's findings).
    */
-  async releaseRun(runId:string){
+  async releaseRun(runId: string) {
+    this.settledRuns.add(runId);
     await this.bound.releaseRun(runId);
-    const done:string[]=[];
-    for(const [target,runs] of this.runTabs){runs.delete(runId);if(runs.size===0)done.push(target);}
-    if(done.length===0)return;
-    for(const target of done)this.runTabs.delete(target);
-    const b=this.backend;
-    if(!b?.connected)return;
-    const open=new Set((await b.listTabs()).map(t=>t.targetId));
-    for(const target of done){
-      if(!open.has(target))continue;
-      try{await b.closeTab(target);}catch{/* Gone with its page. */}
+    this.runTargets.delete(runId);
+    const done: { target: string; owners: Set<string> }[] = [];
+    for (const [target, owners] of this.runTabs) {
+      owners.delete(runId);
+      if (owners.size === 0) done.push({ target, owners });
+    }
+    const backend = this.backend;
+    if (!done.length || !backend?.connected) return;
+    const open = new Set((await backend.listTabs()).map(tab => tab.targetId));
+    for (const { target, owners } of done) {
+      // A user follow or a new owner while enumeration was pending wins.
+      if (this.runTabs.get(target) !== owners || owners.size !== 0) continue;
+      this.runTabs.delete(target);
+      if (!open.has(target)) { this.forget(target); continue; }
+      try { await backend.closeTab(target); } catch { /* Gone with its page. */ }
       this.forget(target);
-      if(this.current===target)this.current=null;
+      if (this.userCurrent === target) this.userCurrent = null;
     }
   }
 
-  /** Runs a page tool for a run, so the tabs it opens are that run's to close. */
-  asRun<T>(runId:string,work:()=>Promise<T>):Promise<T>{return this.run.run(runId,work);}
+  asRun<T>(runId: string, work: () => Promise<T>): Promise<T> {
+    if (this.settledRuns.has(runId)) return Promise.reject(new PageActionError("This browser run has settled; open a page in a new run."));
+    if (!this.runTargets.has(runId) && this.userCurrent) {
+      this.runTargets.set(runId, { target: this.userCurrent, presented: true });
+    }
+    return this.run.run(runId, work);
+  }
+  /** Approval metadata must see the same run-local target as tool execution. */
+  asRunMetadata<T>(runId: string, work: () => T): T {
+    if (this.settledRuns.has(runId)) throw new PageActionError("This browser run has settled; open a page in a new run.");
+    if (!this.runTargets.has(runId) && this.userCurrent) {
+      this.runTargets.set(runId, { target: this.userCurrent, presented: true });
+    }
+    return this.run.run(runId, work);
+  }
+
   async boundScreenshot(bindingId:string,runId:string,dir:string){
     const image=await this.bound.screenshot(bindingId,runId);mkdirSync(dir,{recursive:true});const extension=image.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))?"png":"jpg";const path=join(dir,`bound-${randomUUID()}.${extension}`);writeFileSync(path,image,{mode:0o600});return path;
   }
@@ -115,16 +154,19 @@ export class BrowserController {
     const backend=await this.ensure();const target=tab===undefined?this.current:await this.resolveTab(tab);
     if(!target)throw new PageActionError("Select an existing browser tab before observing a bound target.");
     const ownership=await backend.strictTarget?.(target);if(!ownership||ownership.protected!==false)throw new PageActionError("This browser target lacks host ownership attestation.");
+    let liveDriver: PageDriver | undefined;
     const assertOwned=async()=>{
       if(this.backend!==backend||!backend.connected||this.current!==target||!(await backend.listTabs()).some(t=>t.targetId===target))throw new PageActionError("The bound browser target changed or closed.");
-      const current=await backend.strictTarget?.(target);if(!current||current.ownerId!==ownership.ownerId||current.kind!==ownership.kind||current.hostPid!==ownership.hostPid||current.headless!==ownership.headless||current.protected!==false)throw new PageActionError("The browser target ownership changed.");
+      const current=await backend.strictTarget?.(target);if(!current||current.ownerId!==ownership.ownerId||current.kind!==ownership.kind||current.hostPid!==ownership.hostPid||current.headless!==ownership.headless||current.backgroundInputEpoch!==ownership.backgroundInputEpoch||current.protected!==false)throw new PageActionError("The browser target ownership changed.");
       const reason=backend.blockReason?.(target);if(reason)throw new PageActionError(reason);
+      if(liveDriver)this.assertSiteAccess((await liveDriver.location()).url);
+      else { const tab=(await backend.listTabs()).find(tab=>tab.targetId===target);if(tab)this.assertSiteAccess(tab.url); }
     };
     await assertOwned();let pending=this.drivers.get(target);
     if(!pending){pending=backend.attach(target).then(s=>PageDriver.attach(s));this.drivers.set(target,pending);pending.catch(()=>this.drivers.delete(target));}
-    const driver=await pending;if(backend.capture)driver.strictCapture=()=>backend.capture!(target);if(backend.captureRegion)driver.strictRegionCapture=region=>backend.captureRegion!(target,region);const state=await driver.strictState();const refusal=await checkNavigation(state.url,this.trusted());if(refusal)throw new PageActionError(refusal);
+    const driver=await pending;liveDriver=driver;this.assertSiteAccess((await driver.location()).url);if(backend.capture)driver.strictCapture=()=>backend.capture!(target);if(backend.captureRegion)driver.strictRegionCapture=region=>backend.captureRegion!(target,region);const state=await driver.strictState();this.assertSiteAccess(state.url);const refusal=await checkNavigation(state.url,this.trusted());if(refusal)throw new PageActionError(refusal);
     if(detectChallenge(state.url,await driver.axNodes()))throw new PageActionError("A browser challenge requires user takeover.");
-    return {targetId:target,ownerId:ownership.ownerId,kind:ownership.kind,hostPid:ownership.hostPid,headless:ownership.headless,driver,assertOwned:async()=>{await assertOwned();const now=await driver.strictState();const refused=await checkNavigation(now.url,this.trusted());if(refused)throw new PageActionError(refused);if(detectChallenge(now.url,await driver.axNodes()))throw new PageActionError("A browser challenge requires user takeover.");}};
+    return {targetId:target,ownerId:ownership.ownerId,kind:ownership.kind,hostPid:ownership.hostPid,headless:ownership.headless,backgroundInputEpoch:ownership.backgroundInputEpoch,driver,assertNavigationAllowed:async(url:string)=>{await assertOwned();this.assertSiteAccess(url);const refusal=checkNavigation(url,this.trusted());if(refusal)throw new PageActionError(refusal);},assertOwned:async()=>{await assertOwned();const now=await driver.strictState();this.assertSiteAccess(now.url);const refused=await checkNavigation(now.url,this.trusted());if(refused)throw new PageActionError(refused);if(detectChallenge(now.url,await driver.axNodes()))throw new PageActionError("A browser challenge requires user takeover.");}};
   }
 
   /** Lets a UI draw the agent's cursor; see PageDriver.pointer. */
@@ -146,7 +188,7 @@ export class BrowserController {
       if (!list.some((t) => t.targetId === id)) this.forget(id);
     }
     if (this.current && !this.shortIds.has(this.current)) this.current = null;
-    this.current ??= list[0]?.targetId ?? null;
+    if (!this.run.getStore()) this.current ??= list[0]?.targetId ?? null;
     return list.map((t) => ({
       id: this.shortIds.get(t.targetId)!,
       url: t.url,
@@ -163,8 +205,51 @@ export class BrowserController {
    */
   follow(targetId: string): void {
     // The user wants this page: it stays when the run that opened it ends.
+    this.backend?.setUserOwned?.(targetId);
     this.runTabs.delete(targetId);
-    this.take(targetId);
+    if (!this.shortIds.has(targetId)) this.shortIds.set(targetId, this.nextShort++);
+    this.userCurrent = targetId;
+  }
+
+  /** Present the exact successfully navigated destination, not the tab the user
+   * may have selected while navigation was in flight. Ownership transfers only
+   * after the final tool guards and native activation have succeeded. */
+  async present(target: string, runId: string, assertAllowed: (url: string) => void): Promise<boolean> {
+    if (this.run.getStore() !== runId) throw new PageActionError("A matching run owner is required to present a page.");
+    const owners = this.runTabs.get(target);
+    const backend = this.backend;
+    const pending = this.drivers.get(target);
+    if (!owners?.has(runId) || !backend?.connected || !pending) return false;
+    const driver = await pending;
+    const loc = await driver.location();
+    const blocked = checkNavigation(loc.url, this.trusted()) ?? backend.blockReason?.(target);
+    if (blocked) throw new PageActionError(blocked);
+    this.assertSiteAccess(loc.url);
+    assertAllowed(loc.url);
+    if (detectChallenge(loc.url, await driver.axNodes())) return false;
+    if (this.runTabs.get(target) !== owners || !owners.has(runId) || !(await backend.listTabs()).some(t => t.targetId === target)) return false;
+    await backend.activateTab(target);
+    const after = await driver.location();
+    assertAllowed(after.url);
+    if (after.url !== loc.url || this.backend !== backend || this.runTabs.get(target) !== owners || !owners.has(runId)) return false;
+    this.assertSiteAccess(after.url);
+    backend.setUserOwned?.(target);
+    this.runTabs.delete(target);
+    this.runTargets.set(runId, { target, presented: true });
+    this.userCurrent = target;
+    return true;
+  }
+
+  /** A challenge must be visible before asking the user to handle it. This
+   * exposes the run's exact page without transferring cleanup ownership. */
+  async revealForHandoff(assertAllowed: (url: string) => void): Promise<void> {
+    const { driver, target } = await this.page();
+    const backend = await this.ensure();
+    const location = await driver.location();
+    const blocked = checkNavigation(location.url, this.trusted()) ?? backend.blockReason?.(target);
+    if (blocked) throw new PageActionError(blocked);
+    assertAllowed(location.url);
+    await backend.activateTab(target);
   }
 
   private take(targetId: string): void {
@@ -181,7 +266,10 @@ export class BrowserController {
   async focus(tab: number): Promise<TabView> {
     const target = await this.resolveTab(tab);
     await (await this.ensure()).activateTab(target);
+    const runId = this.run.getStore();
+    if (runId) this.runTabs.get(target)?.add(runId);
     this.current = target;
+    if (runId && !this.runTabs.has(target)) this.runTargets.set(runId, { target, presented: true });
     return (await this.tabs()).find((t) => t.id === tab)!;
   }
 
@@ -195,15 +283,29 @@ export class BrowserController {
   // -- navigation ----------------------------------------------------------
 
   async goto(url: string, newTab: boolean, capturedTarget?:(target:string)=>void): Promise<string> {
+    this.assertSiteAccess(url);
+    const refusal = checkNavigation(url, this.trusted());
+    if (refusal) throw new PageActionError(refusal);
     this.focused = null;
     const b = await this.ensure();
-    if (newTab || (await this.tabs()).length === 0) {
+    const runId = this.run.getStore();
+    if (runId) {
+      const open = new Set((await b.listTabs()).map(tab => tab.targetId));
+      const own = !newTab ? [...this.runTabs].filter(([id, runs]) => open.has(id) && runs.has(runId)).map(([id]) => id) : [];
+      const target = own.includes(this.current ?? '') ? this.current! : own.at(-1);
+      if (target) this.current = target;
+      else {
+        const created = await b.openTab("about:blank", { background: true });
+        this.opened(created);
+        this.take(created);
+      }
+    } else if (newTab || (await this.tabs()).length === 0) {
       const target = await b.openTab("about:blank");
       this.opened(target);
-      this.shortIds.set(target, this.nextShort++);
-      this.current = target;
+      this.take(target);
     }
-    const { driver, target } = await this.page();
+    const destination = this.current;
+    const { driver, target } = await this.page(destination ?? undefined, true);
     capturedTarget?.(target);
     try {
       await driver.navigate(url);
@@ -217,9 +319,9 @@ export class BrowserController {
   }
 
   /** Navigation proof describes the exact destination; redirects/challenges remain observations. */
-  async gotoWithOutcome(url:string,newTab:boolean,record:RecordOutcome):Promise<string>{
+  async gotoWithOutcome(url:string,newTab:boolean,record:RecordOutcome,capturedTarget?:(target:string)=>void):Promise<string>{
     let expectedTarget:string|undefined;
-    const output=await this.goto(url,newTab,target=>{expectedTarget=target;});
+    const output=await this.goto(url,newTab,target=>{expectedTarget=target;capturedTarget?.(target);});
     if(!expectedTarget||this.seenChallenge)return output;
     try{
       const {driver,target}=await this.page();if(target!==expectedTarget)return output;
@@ -527,6 +629,7 @@ export class BrowserController {
     this.snapshots.clear();
     this.shortIds.clear();
     this.runTabs.clear();
+    this.runTargets.clear();
     this.current = null;
     this.focused = null;
     await b?.close();
@@ -543,6 +646,7 @@ export class BrowserController {
       this.snapshots.clear();
       this.shortIds.clear();
       this.runTabs.clear();
+      this.runTargets.clear();
       this.current = null;
     }
     this.starting ??= this.connect().finally(() => {
@@ -560,8 +664,13 @@ export class BrowserController {
     return b;
   }
 
-  private async page(): Promise<{ driver: PageDriver; target: string }> {
+  private async page(expectedTarget?: string, navigationSetup = false): Promise<{ driver: PageDriver; target: string }> {
     const b = await this.ensure();
+    const runId = this.run.getStore();
+    const selected = expectedTarget ?? this.current;
+    if (runId && (!selected || (!this.runTargets.get(runId)?.presented && !this.runTabs.get(selected)?.has(runId)))) {
+      throw new PageActionError("This run's research tab was closed or handed to the user. Open a page with page_goto before continuing.");
+    }
     // The tab this run was working in can close underneath it (the user
     // closed it, or the page went away). Its element numbers mean nothing in
     // another tab, so say so instead of acting anywhere else.
@@ -580,9 +689,8 @@ export class BrowserController {
       this.shortIds.set(target, this.nextShort++);
       this.current = target;
     }
-    const target = this.current;
-    // Another run working in a tab one opened keeps it open until it is done too.
-    const runId = this.run.getStore();
+    const target = expectedTarget ?? this.current;
+    // Another run explicitly focusing a run-owned tab shares its lifetime.
     if (runId) this.runTabs.get(target)?.add(runId);
     let d = this.drivers.get(target);
     if (!d) {
@@ -594,11 +702,16 @@ export class BrowserController {
       this.drivers.set(target, d);
       d.catch(() => this.drivers.delete(target));
     }
-    return { driver: await d, target };
+    const driver = await d;
+    // An explicit navigation may leave a blocked page without reading its content.
+    if (!navigationSetup) this.assertSiteAccess((await driver.location()).url);
+    return { driver, target };
   }
 
   private async landing(driver: PageDriver, target: string): Promise<string> {
-    const [loc, nodes] = await Promise.all([driver.location(), driver.axNodes()]);
+    const loc = await driver.location();
+    this.assertSiteAccess(loc.url);
+    const nodes = await driver.axNodes();
     this.seenChallenge = detectChallenge(loc.url, nodes);
     const full = outline(nodes, { maxChars: DESCRIBE_BUDGET });
     await this.rememberPage(driver, target, loc.url, full.text, full.refs);

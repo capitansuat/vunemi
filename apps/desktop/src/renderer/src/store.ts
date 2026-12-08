@@ -821,10 +821,15 @@ export const useStore = create<State>((set, get) => ({
   },
 
   setEmbedded(state) {
-    // A tab that just opened (by the agent or a link) brings the pane up, if
-    // the user wants that; otherwise the agent browses in the background.
-    const opened = state.tabs.some((t) => !get().embedded.tabs.some((o) => o.id === t.id));
-    set({ embedded: state, ...(opened && get().browserAutoOpen && { paneOpen: true }) });
+    // Only a newly shown active tab brings the pane up. Background research
+    // tabs leave the user's selection and panel visibility alone.
+    const previous = get().embedded;
+    const shown = state.activeId !== null && (
+      state.activeId !== previous.activeId ||
+      (state.tabs.some((tab) => tab.id === state.activeId) &&
+        !previous.tabs.some((tab) => tab.id === state.activeId))
+    );
+    set({ embedded: state, ...(shown && get().browserAutoOpen && { paneOpen: true }) });
   },
 
   setBrowserAutoOpen(on) {

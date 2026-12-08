@@ -1,0 +1,6 @@
+{
+  "authorName": "Vunemi Runtime Build",
+  "authorEmail": "runtime-build@vunemi.invalid",
+  "date": "2026-12-08T00:00:00Z",
+  "message": "Vunemi: native macOS hybrid WebAuthn\n\nAdd reviewed Chromium FIDO phone QR transport and native macOS request UI. No Apple entitlement bypass.\n"
+}

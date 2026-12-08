@@ -16,15 +16,18 @@ export interface TabInfo {
 export interface BrowserBackend {
   readonly kind: "isolated" | "extension" | "embedded";
   listTabs(): Promise<TabInfo[]>;
-  openTab(url: string): Promise<string>;
+  /** Background opens leave the current user tab selected. Default is foreground. */
+  openTab(url: string, options?: { background?: boolean }): Promise<string>;
   closeTab(targetId: string): Promise<void>;
   activateTab(targetId: string): Promise<void>;
+  /** Explicit persistent user adoption, separate from native visibility/activation. */
+  setUserOwned?(targetId: string): void;
   attach(targetId: string): Promise<CdpSession>;
   /** Called when a tab's session ends underneath us (tab closed, user cancelled debugging). */
   onDetach(listener: (targetId: string) => void): () => void;
   readonly connected: boolean;
   /** Host attestation for owned browser content only; never a control-plane renderer. */
-  strictTarget?(targetId: string): Promise<{ownerId:string;kind:"managed-browser"|"owned-web-content";protected:false;hostPid?:number;headless?:true}>;
+  strictTarget?(targetId: string): Promise<{ownerId:string;kind:"managed-browser"|"owned-web-content";protected:false;hostPid?:number;headless?:true;backgroundInputEpoch?:number}>;
   close(): Promise<void>;
   /**
    * A JPEG of the tab taken the host's own way, when CDP's picture could be
@@ -75,8 +78,10 @@ export class CdpBrowserBackend implements BrowserBackend {
       .map(({ targetId, url, title }) => ({ targetId, url, title }));
   }
 
-  async openTab(url: string): Promise<string> {
-    const { targetId } = await this.conn.send<{ targetId: string }>("Target.createTarget", { url });
+  async openTab(url: string, options?: { background?: boolean }): Promise<string> {
+    const { targetId } = await this.conn.send<{ targetId: string }>("Target.createTarget", {
+      url, ...(options?.background !== undefined ? { background: options.background } : {}),
+    });
     return targetId;
   }
 

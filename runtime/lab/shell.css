@@ -1,0 +1,1 @@
+body{margin:0;font:14px system-ui;background:#edf1f5;color:#152334}header{height:200px;box-sizing:border-box;padding:10px;overflow:auto}button,input{font:inherit;margin:3px;padding:5px}form{display:flex}input{flex:1;min-width:120px}#tabs{white-space:nowrap;overflow:auto}#permissions{font-size:12px}

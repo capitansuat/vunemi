@@ -838,6 +838,27 @@ export class PageDriver {
     return {refs,labels,title:(await this.location()).title.slice(0,500),text:[observed.text,...canvasLines].join('\n'),scrollX:state.scrollX,scrollY:state.scrollY,...(target?{target}:{})};
   }
 
+  /** A hidden link is followed semantically, without pointer hit-testing or page script. */
+  async strictPrepareFollow(args:BoundAction):Promise<unknown>{
+    if(args.action!=='click'||[args.x,args.y,args.toX,args.toY,args.toRef].some(v=>v!==undefined))return;
+    if(this.at(args.ref).frame)throw new PageActionError("Strict link navigation requires a main-frame target.");
+    if(await this.ownerField(args.ref))throw new PageActionError("This field belongs to the user; no strict input is permitted.");
+    const facts=(await this.elementFacts([args.ref])).get(args.ref);
+    if(elementKind(facts)!=='link')return;
+    const info=await this.callOn<{mainFrame:boolean;enabled:boolean;target:string;label:string}>(args.ref,
+      "function(){return {mainFrame:this.ownerDocument.defaultView===this.ownerDocument.defaultView.top,enabled:!this.disabled&&this.getAttribute('aria-disabled')!=='true',target:(this.getAttribute('target')||this.ownerDocument.querySelector('base[target]')?.getAttribute('target')||'').toLowerCase(),label:(this.getAttribute('aria-label')||this.textContent||this.getAttribute('title')||'').slice(0,200)};}");
+    if(!info.mainFrame||!info.enabled)throw new PageActionError("The strict link is disabled or outside the main frame.");
+    if(info.target&&info.target!=='_self')return;
+    return {ref:args.ref,facts,label:info.label};
+  }
+
+  async strictFollow(url:string,guard:()=>Promise<void>):Promise<void>{
+    await guard();
+    // The guard authorizes the exact checked href; this session is the bound target.
+    await this.navigate(url);
+    await this.settle();
+  }
+
   /** No implicit scroll/focus: all coordinates stay in the observed viewport. */
   async strictPrepare(args:BoundAction):Promise<unknown> {
     const at=this.at(args.ref);
@@ -862,7 +883,9 @@ export class PageDriver {
     if(args.action==='scroll'&&(!Number.isFinite(args.delta)||Math.abs(args.delta!)<1||Math.abs(args.delta!)>600||info.scroll[3]!<=info.scroll[5]!))throw new PageActionError("Scroll requires a real scrollable container and a bounded delta of at most 600 pixels.");
     await this.uncovered(args.ref,x,y);
     const destination=domDrag?await this.strictPrepare({bindingId:args.bindingId,action:'click',ref:args.toRef!}):undefined;
-    return {ref:args.ref,x,y,...(destination?{destination}:{}),box:info.box,tag:info.tag,role:info.role,label:info.label,scroll:args.action==='scroll'?info.scroll:undefined};
+    // Include semantic facts in the approved fingerprint and every dispatch guard.
+    const facts=(await this.elementFacts([args.ref])).get(args.ref);
+    return {ref:args.ref,x,y,...(destination?{destination}:{}),facts,box:info.box,tag:info.tag,role:info.role,label:info.label,scroll:args.action==='scroll'?info.scroll:undefined};
   }
 
   async strictPerform(args:BoundAction,raw:unknown,guard:()=>Promise<void>):Promise<void> {

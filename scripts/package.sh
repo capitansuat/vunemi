@@ -22,6 +22,24 @@ entitlements="$here/apps/desktop/build/entitlements.mac.plist"
 helper_entitlements="$here/native/VunemiHelper/VunemiHelper.entitlements"
 distribution="${VUNEMI_DISTRIBUTION:-0}"
 
+# Custom runtime is explicit and fails closed before helpers or application builds.
+# Keep staging private and independent: electron-builder may rewrite its input.
+runtime_tmp=""
+webauthn_tmp=""
+cleanup_package() {
+  if [ -n "$runtime_tmp" ]; then rm -rf "$runtime_tmp"; fi
+  if [ -n "$webauthn_tmp" ]; then rm -rf "$webauthn_tmp"; fi
+}
+trap cleanup_package EXIT
+runtime_config=()
+if [ "${VUNEMI_BROWSER_RUNTIME_ROOT+x}" = "x" ]; then
+  runtime_tmp="$(mktemp -d -t vunemi-browser-runtime)"
+  # macOS /var is a symlink; provenance and staging use canonical paths.
+  runtime_tmp="$(cd "$runtime_tmp" && pwd -P)"
+  runtime_builder_config="$(node "$here/scripts/package-vunemi-runtime.mjs" --prepare --root "$VUNEMI_BROWSER_RUNTIME_ROOT" --stage "$runtime_tmp/stage")"
+  runtime_config=(--config "$runtime_builder_config")
+fi
+
 # A stable identity, when there is one (scripts/signing-identity.sh). Ad hoc
 # works, but an ad-hoc app is identified by the hash of its code, so every
 # build is a new app to macOS and the calendar permission stays with the
@@ -86,7 +104,6 @@ if [ -n "$webauthn_profile" ]; then
     exit 1
   fi
   webauthn_tmp="$(mktemp -d -t vunemi-webauthn)"
-  trap 'rm -rf "$webauthn_tmp"' EXIT
   node "$here/scripts/browser-webauthn-signing.mjs" "$entitlements" "$webauthn_profile" "$webauthn_tmp/entitlements.plist" "$identity"
   entitlements="$webauthn_tmp/entitlements.plist"
 fi
@@ -164,7 +181,16 @@ if [ "$distribution" != "1" ]; then
 else
   echo "› dağıtım derlemesi: uzaktan hata ayıklama ile açılmaz"
 fi
-pnpm --filter @vunemi/desktop exec electron-builder --dir --publish never --config.directories.output="$out_app" ${test_build[@]+"${test_build[@]}"}
+pnpm --filter @vunemi/desktop exec electron-builder --dir --publish never ${runtime_config[@]+"${runtime_config[@]}"} --config.directories.output="$out_app" ${test_build[@]+"${test_build[@]}"}
+
+# Explicit application license ships outside ASAR for both stock and custom runtimes.
+mkdir -p "$app/Contents/Resources/licenses"
+cp -p "$here/LICENSE" "$app/Contents/Resources/licenses/Vunemi-LICENSE"
+
+if [ -n "$runtime_tmp" ]; then
+  node "$here/scripts/package-vunemi-runtime.mjs" --verify --root "$VUNEMI_BROWSER_RUNTIME_ROOT" --stage "$runtime_tmp/stage"
+  node "$here/scripts/package-vunemi-runtime.mjs" --verify-package --app "$app"
+fi
 
 echo "› motor"
 bash "$here/scripts/build-engine.sh"

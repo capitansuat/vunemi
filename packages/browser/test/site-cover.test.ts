@@ -124,6 +124,7 @@ describe("approve all covers the page's site", () => {
 
   it("leaves every other page tool to its own card", async () => {
     const tool = tools({ host: "example.com", kinds });
-    for (const name of ["page_target_act", "tabs_close", "page_goto", "user_takeover"]) expect(tool(name).approveAll).toBeUndefined();
+    for (const name of ["tabs_close", "page_goto", "user_takeover"]) expect(tool(name).approveAll).toBeUndefined();
+    expect(await approveAllCover(tool("page_target_act"), {bindingId: "unknown", action: "click", ref: 1}, {runId: "run"})).toBeUndefined();
   });
 });

@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Vunemi native authentication fixture</title>
+<h1>Native authentication test</h1>
+<p>This local test requests a passkey for this loopback origin. It does not create credentials, send authentication responses to a server, or access Google.</p>
+<label>Autofill test <input autocomplete="username webauthn" aria-label="Autofill test"></label>
+<button id="conditional">Begin conditional request</button>
+<button id="request">Request phone passkey</button><button id="abort">Cancel request</button><button id="wrong-rp">Test invalid relying party</button>
+<p id="status" role="status">Ready</p><script src="/fixture.js"></script></html>

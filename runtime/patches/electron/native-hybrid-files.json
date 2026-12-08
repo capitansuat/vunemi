@@ -1,0 +1,47 @@
+[
+  {
+    "path": "BUILD.gn",
+    "beforeSha256": "4a91d9434cb7f79be4376fb23a4a3daa2138fb83b499d22ec3a9e444a43a75d1",
+    "afterSha256": "674b21aefa63e193c5411d3707b26f354486c4254f7d4cdb5a00114e8b0c5238"
+  },
+  {
+    "path": "filenames.gni",
+    "beforeSha256": "0cd77033aa59513a0915bbf439eaab3bd9f441d4f10c73b19d461c1315a98d8e",
+    "afterSha256": "0893ae2d8b4d90c7d88724485993062ceb75f8764c10984a791c840a39cd89f2"
+  },
+  {
+    "path": "shell/browser/webauthn/electron_authenticator_request_client_delegate.cc",
+    "beforeSha256": "04fd9125c47c202a6eb5bfa251344285c462fb7b0136be3a332afebd8084f8a4",
+    "afterSha256": "5de46ea45065c22135af7f6bad7624cd46ef8e88374cc1de4cc901f1f951d207"
+  },
+  {
+    "path": "shell/browser/webauthn/electron_authenticator_request_client_delegate.h",
+    "beforeSha256": "1bd84576ebef5e7081396e7a0e1dcf636cf827d4044ca586337203fdfd400b60",
+    "afterSha256": "9cb5ebcee7935660d94b74ee9e43db1e225aec168a4423c4c4bd38cfbd51e2de"
+  },
+  {
+    "path": "shell/browser/webauthn/native_hybrid_controller.cc",
+    "beforeSha256": null,
+    "afterSha256": "2f9a333baa513e28b9b092457b189e43c34e04987c8a537aa438535841cc1d3f"
+  },
+  {
+    "path": "shell/browser/webauthn/native_hybrid_controller.h",
+    "beforeSha256": null,
+    "afterSha256": "98a63b53c41b61d3a68397bdadfe32fcab9b73d3acb4cd46202c1baa391f6258"
+  },
+  {
+    "path": "shell/browser/webauthn/native_hybrid_controller_unittest.cc",
+    "beforeSha256": null,
+    "afterSha256": "b4c3350504b3385b78c2a448fef4860582953a672c35aae9d655cbf3a05e84e0"
+  },
+  {
+    "path": "shell/browser/webauthn/native_hybrid_sheet.h",
+    "beforeSha256": null,
+    "afterSha256": "243731eca7d2e2c921ab49408c0e0ccaa9bc3a8e8ab84f312c81f98a982275c9"
+  },
+  {
+    "path": "shell/browser/webauthn/native_hybrid_sheet_mac.mm",
+    "beforeSha256": null,
+    "afterSha256": "06b97b7490c8ef17bc66001fce5e42a412ce6f070ab37705622574911bb97afe"
+  }
+]

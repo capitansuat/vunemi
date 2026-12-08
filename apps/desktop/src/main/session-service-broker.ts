@@ -1,4 +1,4 @@
-import {approveAllCover,createModel,type ChatModel,type ChatRequest,type ToolContext,type ToolDef,type ActionClass} from '@vunemi/agent-core';
+import {approveAllCover,createModel,type ChatModel,type ChatRequest,type ToolContext,type ToolDef,type ActionClass,type ToolMetadataContext} from '@vunemi/agent-core';
 import type {SessionOptions} from './session.js';
 import type {SessionConfiguration,SessionBrokerMessage,SessionContextMethod,SessionToolMetadata} from '../shared/session-coordinator.js';
 interface Handle {tool:ToolDef;source:string;revision:number;args:Record<string,unknown>;serialized:string;runId:string;used:boolean;
@@ -29,9 +29,10 @@ export class SessionServiceBroker {
    if(!request.runId)throw Error('Tool requires emitted run owner.');const [name,id,args]=a as [string,string,Record<string,unknown>];if(typeof id!=='string'||id.length>256||this.handles.size>=512)throw Error('Invalid prepared tool handle.');
    const tool=o.tools.getAny(name),source=o.tools.sourceOf(name);if(!tool||!source)throw Error('Tool unavailable.');const key=`${request.runId}:${id}`;if(this.handles.has(key))throw Error('Tool handle already prepared.');
    const handle:Handle={tool,source,revision:o.tools.revisionOf(source),args:structuredClone(args),serialized:JSON.stringify(args),runId:request.runId,used:false};this.handles.set(key,handle);
+   const metadataContext:ToolMetadataContext=Object.freeze({runId:handle.runId});
    // A card made from what the check finds waits for tool.preview, after the check.
-   let preview:string|undefined;if(!tool.previewAfterCheck)try{preview=await tool.preview?.(handle.args);}catch{/* Match core safePreview: check still decides whether the tool is usable. */}this.assertHandle(handle,channel,false);
-   let actionClass:ActionClass=tool.actionClass;try{actionClass=tool.classify?.(handle.args)??actionClass;}catch{}
+   let preview:string|undefined;if(!tool.previewAfterCheck)try{preview=await tool.preview?.(handle.args,metadataContext);}catch{/* Match core safePreview: check still decides whether the tool is usable. */}this.assertHandle(handle,channel,false);
+   let actionClass:ActionClass=tool.actionClass;try{actionClass=tool.classify?.(handle.args,metadataContext)??actionClass;}catch{}
    let scope:string|undefined,path:string|undefined;try{scope=tool.approvalScope?.(handle.args);}catch{}try{path=tool.resolveFile?.(handle.args);}catch{}
    return{preview,actionClass,scope,path,alwaysAsk:tool.alwaysAskWhen?.(handle.args)===true};
   }
@@ -40,10 +41,11 @@ export class SessionServiceBroker {
    // Taken (and spent) when the run starts: a switched-off tool runs only for the exact call the user allowed just this once.
    let once=false;if(request.op==='tool.run'&&!h.used){const key=`${request.runId}:${String(a[6])}`,granted=this.once.get(key);this.once.delete(key);once=!!granted&&granted.tool===h.tool.name&&granted.serialized===h.serialized;}
    this.assertHandle(h,channel,request.op==='tool.run'&&!once);
+   const metadataContext:ToolMetadataContext=Object.freeze({runId:h.runId});
    const guard=()=>this.assertHandle(h,channel,request.op==='tool.run'&&!once);checkContext.assertToolActive=guard;
    if(request.op==='tool.check')return done(h.tool.check?.(h.args,checkContext)??null);
-   if(request.op==='tool.preview'){if(!h.tool.previewAfterCheck||h.used)throw Error('No card is made here for this tool.');let card:string|undefined;try{card=await h.tool.preview?.(h.args);}catch{card=undefined;}channel.guard();h.preview=typeof card==='string'?card:undefined;return h.preview??null;}
-   if(request.op==='tool.approveAll')return done(approveAllCover(h.tool,h.args).then(cover=>cover??null));
+   if(request.op==='tool.preview'){if(!h.tool.previewAfterCheck||h.used)throw Error('No card is made here for this tool.');let card:string|undefined;try{card=await h.tool.preview?.(h.args,metadataContext);}catch{card=undefined;}channel.guard();h.preview=typeof card==='string'?card:undefined;return h.preview??null;}
+   if(request.op==='tool.approveAll')return done(approveAllCover(h.tool,h.args,metadataContext).then(cover=>cover??null));
    if(request.op==='tool.permission.prepare')return done(h.tool.taskPermission?.prepare(h.args,checkContext)??null);
    if(request.op==='tool.permission.revalidate')return done(h.tool.taskPermission?.revalidate(h.args,a[4] as never,checkContext)??false);
    if(request.op!=='tool.run'||h.used)throw Error('Tool handle already consumed.');h.used=true;

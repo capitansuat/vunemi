@@ -349,3 +349,14 @@ describe("approve all in this task", () => {
     expect(events.find((e) => e.type === "approval.required")).not.toHaveProperty("approveAll");
   });
 });
+
+it.each([false,true])('trusted metadata owner reaches classify, preview and cover (late preview=%s)',async previewAfterCheck=>{
+ const seen:(string|undefined)[]=[],ran:string[]=[];
+ const def=tool('metadata_fixture',{alwaysAsk:false,actionClass:'outbound',...(previewAfterCheck?{previewAfterCheck:true as const}:{}),
+  classify:(_args,ctx)=>{seen.push(ctx?.runId);return 'outbound';},
+  preview:async(_args,ctx?:{runId:string})=>{seen.push(ctx?.runId);return 'Preview';},
+  approveAll:(_args,ctx)=>{seen.push(ctx?.runId);return ctx?.runId==='trusted-owner'?{key:'site:example.com',site:'example.com'}:undefined;},
+ },ran);
+ const result=await go([def],[{name:'metadata_fixture',args:{runId:'forged'}},{name:'metadata_fixture',args:{runId:'forged'}}],()=>({kind:'approve_all'}),{runId:'trusted-owner'});
+ expect(result.asked).toHaveLength(1);expect(ran).toHaveLength(2);expect(seen.length).toBeGreaterThanOrEqual(6);expect(seen.every(id=>id==='trusted-owner')).toBe(true);
+});

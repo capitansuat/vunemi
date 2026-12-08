@@ -4,7 +4,7 @@
  * Sending, deleting and anything that gives lasting power stay out on purpose.
  */
 
-import type { ApproveAllCover, ToolDef } from "./tools.js";
+import type { ApproveAllCover, ToolDef, ToolMetadataContext } from "./tools.js";
 
 /** Pressing the button on any card also covers these. */
 export const LOCAL_WORK = "local";
@@ -46,10 +46,10 @@ export function soundsLikeSendOrDelete(word: string): boolean {
 }
 
 /** Undefined when this call needs its own card. An error covers nothing. */
-export async function approveAllCover(tool: ToolDef, args: unknown): Promise<ApproveAllCover | undefined> {
+export async function approveAllCover(tool: ToolDef, args: unknown, context?: ToolMetadataContext): Promise<ApproveAllCover | undefined> {
   try {
     if (tool.alwaysAskWhen?.(args as Record<string, unknown>) === true) return undefined;
-    if (tool.approveAll) return (await tool.approveAll(args as Record<string, unknown>)) ?? undefined;
+    if (tool.approveAll) return (await tool.approveAll(args as Record<string, unknown>, context)) ?? undefined;
     return LOCAL_TOOLS.has(tool.name) ? { key: LOCAL_WORK } : undefined;
   } catch {
     return undefined;

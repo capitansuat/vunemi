@@ -1,3 +1,6 @@
+import { BrowserKeyboardBridge } from "./components/BrowserKeyboardBridge.js";
+import { BrowserSelectionBridge } from "./components/BrowserSelectionBridge.js";
+import { NativeLayoutBoundary } from "./components/NativeLayoutBoundary.js";
 import { RecoveryActions } from "./components/RecoveryActions.js";
 import { taskSummary } from "./lib/task-summary.js";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -6,6 +9,7 @@ import { MemoryView } from "./components/MemoryView.js";
 import { AutomationsView } from "./components/AutomationsView.js";
 import { MeetingsView } from "./components/MeetingsView.js";
 import { BackgroundBrowsing, BrowserPane } from "./components/BrowserPane.js";
+import { BrowserWorkspace } from "./components/BrowserWorkspace.js";
 import { PicturePane } from "./components/PicturePane.js";
 import { SitePane } from "./components/SitePane.js";
 import { Composer } from "./components/Composer.js";
@@ -36,6 +40,8 @@ interface BatteryLike extends EventTarget { level: number }
 
 export function App() {
   const { hasRuns, pendingStart, ingest, refreshProviders, setEmbedded, setQueue, setSessions, setArtefacts, setEngine, refreshEngine } = useStore(useShallow(s => ({ hasRuns: s.runs.length > 0, pendingStart: s.pendingStart, ingest: s.ingest, refreshProviders: s.refreshProviders, setEmbedded: s.setEmbedded, setQueue: s.setQueue, setSessions: s.setSessions, setArtefacts: s.setArtefacts, setEngine: s.setEngine, refreshEngine: s.refreshEngine, locale: s.locale })));
+  const navFolded = useStore(s => s.navFolded);
+  const locale = useStore(s => s.locale);
   const showPane = useStore((s) => s.paneOpen);
   const viewer = useStore((s) => s.viewer);
   const preview = useStore((s) => s.preview);
@@ -105,32 +111,39 @@ export function App() {
 
   return (
     <div className="flex h-full">
+      <NativeLayoutBoundary cause="app" layoutKey={JSON.stringify([navFolded, view, showPane, !!viewer, !!preview, locale])}>
+      <BrowserKeyboardBridge />
+      <BrowserSelectionBridge />
       <Sidebar />
-      <main className="flex min-w-0 flex-1 flex-col bg-bg">
-        <DebugPortWarning />
-        {view === "chat" ? <TopBar /> : <PageBar />}
-        {view === "memory" ? (
-          <MemoryView />
-        ) : view === "meetings" ? (
-          <MeetingsView />
-        ) : view === "automations" ? (
-          <AutomationsView />
-        ) : view === "settings" ? (
-          <SettingsView />
-        ) : (
-          <>
-            {!hasRuns && !pendingStart ? <Empty /> : <Conversation />}
-            <div className="mx-auto w-full max-w-[760px] px-6 pb-5">
-              <EngineBanner />
-              <BackgroundBrowsing />
-              <Composer />
-            </div>
-          </>
-        )}
-      </main>
-      {/* The browser belongs to the conversation; Settings and what Vunemi made get the whole window. */}
-      {/* A picture opened from a card sits where the browser would; closing it brings the browser back. */}
-      {view === "chat" && (viewer ? <PicturePane /> : preview ? <SitePane /> : showPane && <BrowserPane />)}
+      <BrowserWorkspace enabled={view === "chat" && showPane && !viewer && !preview}
+        renderBrowser={(expanded, onToggleExpand) => <BrowserPane expanded={expanded} onToggleExpand={onToggleExpand} />}>
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-bg">
+          <DebugPortWarning />
+          {view === "chat" ? <TopBar /> : <PageBar />}
+          {view === "memory" ? (
+            <MemoryView />
+          ) : view === "meetings" ? (
+            <MeetingsView />
+          ) : view === "automations" ? (
+            <AutomationsView />
+          ) : view === "settings" ? (
+            <SettingsView />
+          ) : (
+            <>
+              {!hasRuns && !pendingStart ? <Empty /> : <Conversation />}
+              <div className="browser-composer mx-auto w-full max-w-[760px] shrink-0 px-6 pb-5">
+                <EngineBanner />
+                <BackgroundBrowsing />
+                <Composer />
+              </div>
+            </>
+          )}
+        </main>
+        {/* The browser belongs to the conversation; Settings and what Vunemi made get the whole window. */}
+        {/* A picture opened from a card sits where the browser would; closing it brings the browser back. */}
+        {view === "chat" && (viewer ? <PicturePane /> : preview ? <SitePane /> : null)}
+      </BrowserWorkspace>
+      </NativeLayoutBoundary>
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import type { BrowserShortcut } from "./browser-shortcuts.js";
+import type { BrowserAction, BrowserDownload, BrowserFindResult, BrowserLibraryView, BrowserSelectionDraft } from "./browser-experience.js";
 export type AttentionReason='plan'|'approval'|'user'|'review'|'uncertain'|'recovery';
 export interface AttentionItem {sessionId:string;taskId:string;runId:string;status:string;reason:AttentionReason;title:string;sessionTitle:string;updatedAt:number;projectId?:string}
 export interface AttentionSnapshot {revision:number;items:AttentionItem[];truncated:boolean}
@@ -476,6 +478,11 @@ export interface StartRunRequest {
 }
 
 export interface EmbeddedTab {
+  ownership?: "user" | "research";
+  favicon?: string;
+  failure?: { kind: "load" | "crashed"; code?: number };
+  zoom?: number;
+  findResult?: BrowserFindResult;
   id: string;
   url: string;
   title: string;
@@ -489,7 +496,7 @@ export interface EmbeddedTab {
    * for this Mac's own addresses, which can't be trusted.
    */
   blocked: { host: string; trustable: boolean } | null;
-  /** The page asked for a passkey, which this browser can't give. */
+  /** The page asked for a passkey; show guidance when no native phone sheet is available. */
   passkey: boolean;
   /** Google refused to sign in on this page. */
   signInRefused: boolean;
@@ -500,6 +507,8 @@ export interface EmbeddedTab {
 export interface EmbeddedState {
   /** The signed runtime was configured for device-bound passkeys, not a claim of iCloud support. */
   nativePasskeys?: boolean;
+  /** Bundled, provenance-verified macOS ARM64 native phone transport, independent of TouchID. */
+  nativePhonePasskeys?: boolean;
   tabs: EmbeddedTab[];
   activeId: string | null;
   /**
@@ -514,6 +523,12 @@ export type TrustedSiteResult =
   | { ok: false; reason: "invalid" | "this-computer" | "full" };
 
 /** The browser pane's rectangle in window coordinates (CSS px). */
+/** Fixed diagnostic tags only: never send layout keys, addresses or page data. */
+export interface NativeLayoutCause {
+  kind: "app" | "workspace" | "pane" | "toolbar" | "sample" | "mount" | "clear" | "os-resize" | "unknown" | "tab-close" | "tab-destroyed" | "host-closed";
+  fields?: number[];
+}
+
 export interface PaneBounds {
   x: number;
   y: number;
@@ -1107,6 +1122,13 @@ export interface VunemiApi {
   /** Sentences asked for and not yet made are dropped. */
   stopSpeaking(): Promise<void>;
 
+  onBrowserShortcut(listener: (shortcut: BrowserShortcut) => void): () => void;
+  browserLibrary(query?: string): Promise<BrowserLibraryView>;
+  browserAction(action: BrowserAction): Promise<void>;
+  onBrowserLibrary(listener: (view: BrowserLibraryView) => void): () => void;
+  getBrowserDownloads(): Promise<BrowserDownload[]>;
+  onBrowserDownloads(listener: (downloads: BrowserDownload[]) => void): () => void;
+  onBrowserSelection(listener: (selection: BrowserSelectionDraft) => void): () => void;
   getEmbedded(): Promise<EmbeddedState>;
   embeddedOpen(url: string): Promise<void>;
   /** A travel card's offer, in the pane; Google's cookie question there is declined. */
@@ -1125,6 +1147,11 @@ export interface VunemiApi {
   embeddedSignInCancel(): Promise<void>;
   /** Where to draw the page; null hides it (pane closed). */
   embeddedBounds(bounds: PaneBounds | null): void;
+  /** Synchronous, host-renderer-only native layout fence. */
+  embeddedLayoutBegin(cause?: NativeLayoutCause): number;
+  embeddedLayoutDrag(active: boolean): void;
+  embeddedLayoutCommit(epoch: number, bounds: PaneBounds | null): boolean;
+  onEmbeddedLayoutInvalidated(fn: () => void): () => void;
   onEmbeddedState(listener: (state: EmbeddedState) => void): () => void;
 
   /** The built-in engine: what it offers, what is downloaded, what runs. */
@@ -1364,6 +1391,13 @@ export const CH = {
   vaultUnlock: "vault:unlock",
   vaultSet: "vault:set",
   vaultDelete: "vault:delete",
+  browserShortcut: "browser:shortcut",
+  browserLibrary: "browser:library",
+  browserAction: "browser:action",
+  browserLibraryChanged: "browser:library-changed",
+  browserDownloads: "browser:downloads",
+  browserDownloadsChanged: "browser:downloads-changed",
+  browserSelection: "browser:selection",
   embeddedGet: "embedded:get",
   embeddedOpen: "embedded:open",
   travelOpen: "travel:open",
@@ -1377,6 +1411,10 @@ export const CH = {
   embeddedSignInDone: "embedded:sign-in-done",
   embeddedSignInCancel: "embedded:sign-in-cancel",
   embeddedBounds: "embedded:bounds",
+  embeddedLayoutBegin: "embedded:layout-begin",
+  embeddedLayoutDrag: "embedded:layout-drag",
+  embeddedLayoutCommit: "embedded:layout-commit",
+  embeddedLayoutInvalidated: "embedded:layout-invalidated",
   embeddedState: "embedded:state",
   engineGet: "engine:get",
   engineChanged: "engine:changed",

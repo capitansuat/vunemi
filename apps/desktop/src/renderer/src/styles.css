@@ -165,3 +165,44 @@
   border: 3px solid var(--bg);
   border-radius: 999px;
 }
+
+/* Browser geometry is deliberately immediate: the native page must never
+   animate across a toolbar or a chat permission card. */
+.browser-workspace { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.browser-workspace.is-open { display: grid; }
+.browser-divider { display: grid; place-items: center; cursor: col-resize; touch-action: none; background: var(--bg); outline-offset: -2px; }
+.browser-divider span { width: 3px; height: 32px; border-radius: 8px; background: var(--border-strong); transition: background-color 120ms; }
+.browser-divider:hover span, .browser-divider:focus-visible span, .is-resizing .browser-divider span { background: var(--ember); }
+.browser-divider:focus-visible { outline: 2px solid var(--ember); }
+.browser-pane { overflow: hidden; container-type: inline-size; border-left: 1px solid var(--border); }
+.browser-pane button:focus-visible, .browser-pane input:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+.browser-pane button { transition: background-color 120ms, color 120ms; }
+.browser-address { flex-basis: 140px; }
+.is-resizing { user-select: none; cursor: col-resize; }
+@container (max-width: 460px) {
+  .browser-address { order: -1; flex-basis: 100%; }
+  .browser-toolbar { gap: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .browser-pane *, .browser-divider span { animation: none !important; transition: none !important; }
+}
+
+.browser-chat { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: auto; }
+.browser-chat[hidden] { display: none; }
+.browser-return { display: grid; place-items: start center; padding-top: 18px; color: var(--muted); background: var(--surface); border-right: 1px solid var(--border); }
+.browser-return:hover { color: var(--ember); }
+.browser-return:focus-visible { outline: 2px solid var(--ember); outline-offset: -3px; }
+.browser-divider.is-horizontal { cursor: row-resize; }
+.browser-divider.is-horizontal span { width: 32px; height: 3px; }
+.browser-workspace.is-focused > .browser-divider { visibility: hidden; }
+
+/* A stacked chat may be shorter than a multiline draft + attachments. Keep
+   the whole composer in scrollable flow; never flex-shrink its controls. */
+.browser-chat > main { overflow-y: auto; }
+.browser-composer { flex-shrink: 0; }
+/* MentionMenu used to extend above the scroll origin. In a browser split it
+   occupies normal composer flow, bounded and scrollable at every track size. */
+.browser-workspace.is-open .browser-composer [role="listbox"] {
+  position: relative; bottom: auto; left: auto; margin: 8px;
+  width: auto; max-height: 160px; overflow-y: auto; overscroll-behavior: contain;
+}

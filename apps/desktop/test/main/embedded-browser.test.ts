@@ -136,3 +136,30 @@ describe("Google waiting on a passkey", () => {
     expect(tab.passkey).toBe(false);
   });
 });
+
+
+describe("native phone authentication notices", () => {
+  function fixture() {
+    const browser = new EmbeddedBrowser();
+    const tab = { id: "7", passkey: true, view: { webContents: {
+      isDestroyed: () => false, getURL: () => "https://accounts.google.com/v3/signin/challenge/pk",
+      getTitle: () => "Sign in", isLoading: () => false,
+      navigationHistory: { canGoBack: () => false, canGoForward: () => false },
+    } } };
+    (browser as any).tabs.push(tab);
+    return { browser, tab };
+  }
+  it("suppresses fallback notices with native phone support without claiming TouchID", () => {
+    const { browser } = fixture();
+    browser.setNativePhonePasskeys(true);
+    expect(browser.state.nativePhonePasskeys).toBe(true);
+    expect(browser.state.nativePasskeys).toBe(false);
+    expect(browser.state.tabs[0]!.passkey).toBe(false);
+    browser.setNativePhonePasskeys(false);
+    expect(browser.state.tabs[0]!.passkey).toBe(true);
+  });
+  it("retains fallback notices without a verified native phone runtime", () => {
+    const { browser } = fixture();
+    expect(browser.state.tabs[0]!.passkey).toBe(true);
+  });
+});
