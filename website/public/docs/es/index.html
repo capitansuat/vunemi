@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f3ec">
-  <meta name="description" content="Vunemi es un asistente personal diseñado para modelos locales. Su primera versión para macOS ya está disponible y el desarrollo continúa. Esta guía describe la versión 0.6.10; las funciones pueden cambiar en futuras versiones.">
-  <meta name="docs-reviewed-commit" content="e57da59c31685ea48d77ac9d0c9438329742e23f">
-  <meta name="docs-reviewed-version" content="0.6.10">
+  <meta name="description" content="Vunemi es un asistente personal diseñado para modelos locales. Su primera versión para macOS ya está disponible y el desarrollo continúa. Esta guía describe la versión 0.6.11; las funciones pueden cambiar en futuras versiones. Pestañas, reparto ajustable con el chat, historial y marcadores locales, pestañas cerradas recientemente, espacios con nombre, búsqueda en página, zoom, descargas y ajustes por sitio.">
+  <meta name="docs-reviewed-commit" content="d2db4c14d05f7e14fc80291917ac7c17a560cf4e">
+  <meta name="docs-reviewed-version" content="0.6.11">
   <link rel="canonical" href="https://vunemi.com/docs/es/">
   <link rel="alternate" hreflang="en" href="https://vunemi.com/docs/en/">
   <link rel="alternate" hreflang="de" href="https://vunemi.com/docs/de/">
@@ -59,12 +59,12 @@
     <main>
       <span class="eyebrow">Documentación</span>
       <h1>Guía de Vunemi</h1>
-      <p class="intro">Vunemi es un asistente personal diseñado para modelos locales. Su primera versión para macOS ya está disponible y el desarrollo continúa. Esta guía describe la versión 0.6.10; las funciones pueden cambiar en futuras versiones.</p>
-      <section class="status"><h2>Estado del lanzamiento</h2><p>Vunemi 0.6.10 está disponible en GitHub para Mac con Apple Silicon y macOS 14 o posterior. La app está firmada, pero aún no cuenta con la notarización de Apple. La página de la versión incluye los pasos de instalación y la suma SHA-256.</p><p><a href="https://github.com/capitansuat/vunemi/releases/download/v0.6.10/Vunemi-0.6.10-arm64.dmg">Descargar para Mac ↓</a> · <a href="/es/download/">Vunemi 0.6.10</a></p></section>
+      <p class="intro">Vunemi es un asistente personal diseñado para modelos locales. Su primera versión para macOS ya está disponible y el desarrollo continúa. Esta guía describe la versión 0.6.11; las funciones pueden cambiar en futuras versiones. Pestañas, reparto ajustable con el chat, historial y marcadores locales, pestañas cerradas recientemente, espacios con nombre, búsqueda en página, zoom, descargas y ajustes por sitio.</p>
+      <section class="status"><h2>Estado del lanzamiento</h2><p>Vunemi 0.6.11 está disponible en GitHub para Mac con Apple Silicon y macOS 14 o posterior. La app está firmada, pero aún no cuenta con la notarización de Apple. La página de la versión incluye los pasos de instalación y la suma SHA-256. El QR para iniciar sesión con una clave de acceso del teléfono se abre dentro de Vunemi en macOS ARM64 con el motor adaptado y lo ha probado un usuario. La aprobación de Apple Developer sigue pendiente; no se prometen claves de acceso de la plataforma Apple, Touch ID ni acceso a los almacenes de iCloud o Chrome. Siete extensiones Craft actualizadas con descargas, firmas de editor y pruebas de compatibilidad representativas verificadas. Se conservan las versiones anteriores.</p><p><a href="https://github.com/capitansuat/vunemi/releases/download/v0.6.11/Vunemi-0.6.11-arm64.dmg">Descargar para Mac ↓</a> · <a href="/es/download/">Vunemi 0.6.11</a></p></section>
       <div class="grid">
         <section class="card"><h2>Elegir un modelo</h2><p>Selecciona un modelo en la aplicación. En Mac compatibles puedes usar el motor integrado o un modelo local servido por LM Studio, Ollama o llama.cpp. Depende del Mac y de los modelos instalados. La velocidad de respuesta, la comprensión de imágenes y los resultados de tareas complejas pueden variar según el modelo y las características del ordenador. Optimización de modelos locales descargados: mide los ajustes de hilos de CPU y lotes, y guarda un perfil por modelo y equipo.</p></section>
-        <section class="card"><h2>Activar conexiones</h2><p>Las conexiones comienzan desactivadas. Activa solo las necesarias en Ajustes › Conexiones. La lectura y las acciones pueden requerir permisos distintos; macOS también puede pedir permiso. Tú decides.</p></section>
-        <section class="card"><h2>Datos y privacidad</h2><p>Con un modelo local, la inferencia se ejecuta en tu Mac. Al conectar un servicio en línea, los datos necesarios para la acción pueden enviarse a ese servicio. Revisa su alcance antes de conectarlo.</p></section>
+        <section class="card"><h2>Activar conexiones</h2><p>Las conexiones comienzan desactivadas. Activa solo las necesarias en Ajustes › Conexiones. La lectura y las acciones pueden requerir permisos distintos; macOS también puede pedir permiso. Tú decides. Una aprobación conjunta explícita puede cubrir enlaces ordinarios del mismo host en la misma tarea. Otros hosts, controles con scripts, formularios, envíos, borrados y pagos mantienen sus comprobaciones habituales.</p></section>
+        <section class="card"><h2>Datos y privacidad</h2><p>Con un modelo local, la inferencia se ejecuta en tu Mac. Al conectar un servicio en línea, los datos necesarios para la acción pueden enviarse a ese servicio. Revisa su alcance antes de conectarlo. Se pueden restaurar las pestañas del usuario; las de investigación temporal se mantienen separadas y se cierran al terminar la tarea. Las URL conocidas de inicio de sesión o con tokens se excluyen del historial y la restauración. Olvidar todo también vacía la biblioteca del navegador.</p></section>
         <section class="card"><h2>Límites de seguridad</h2><p>Vunemi no introduce contraseñas, tarjetas ni documentos de identidad por ti, no resuelve CAPTCHA, no paga ni elimina datos de forma permanente. Solo tú apruebas las acciones sensibles.</p></section>
         <section class="card"><h2>¿Problemas de permisos?</h2><p>Si el control del escritorio sigue desactivado tras conceder Accesibilidad, cierra Vunemi por completo y vuelve a abrirlo. El permiso de macOS y la conexión dentro de Vunemi son pasos distintos.</p></section>
         <section class="card"><h2>Contribuciones</h2><p>El código fuente de Vunemi es público en GitHub. Antes de contribuir o reutilizarlo, consulta las normas de contribución, la licencia GPL-3.0 y las condiciones de marca del repositorio.</p><p><a href="https://github.com/capitansuat/vunemi">GitHub ↗</a></p></section>
@@ -73,7 +73,7 @@
 pnpm typecheck
 pnpm test
 bash scripts/package.sh</code></pre></section>
-      <p class="reviewed">Última revisión: 7 de diciembre de 2026</p>
+      <p class="reviewed">Última revisión: 8 de diciembre de 2026</p>
     </main>
     <footer>© 2026 Vunemi · Esta página no utiliza cookies ni scripts de seguimiento.</footer>
   </div>

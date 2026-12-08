@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f3ec">
-  <meta name="description" content="Vunemi, yerel modellerle çalışan kişisel bir asistandır. İlk macOS sürümü yayımlandı; geliştirme sürüyor. Bu rehber 0.6.10 sürümünü anlatır; özellikler sonraki sürümlerde değişebilir.">
-  <meta name="docs-reviewed-commit" content="e57da59c31685ea48d77ac9d0c9438329742e23f">
-  <meta name="docs-reviewed-version" content="0.6.10">
+  <meta name="description" content="Vunemi, yerel modellerle çalışan kişisel bir asistandır. İlk macOS sürümü yayımlandı; geliştirme sürüyor. Bu rehber 0.6.11 sürümünü anlatır; özellikler sonraki sürümlerde değişebilir. Tarayıcı sekmeleri, ayarlanabilir sohbet alanı, yerel geçmiş ve yer imleri, son kapatılan sekmeler, adlandırılmış çalışma alanları, sayfada arama, yakınlaştırma, indirmeler ve site ayarları.">
+  <meta name="docs-reviewed-commit" content="d2db4c14d05f7e14fc80291917ac7c17a560cf4e">
+  <meta name="docs-reviewed-version" content="0.6.11">
   <link rel="canonical" href="https://vunemi.com/docs/tr/">
   <link rel="alternate" hreflang="en" href="https://vunemi.com/docs/en/">
   <link rel="alternate" hreflang="de" href="https://vunemi.com/docs/de/">
@@ -59,12 +59,12 @@
     <main>
       <span class="eyebrow">Dokümantasyon</span>
       <h1>Vunemi rehberi</h1>
-      <p class="intro">Vunemi, yerel modellerle çalışan kişisel bir asistandır. İlk macOS sürümü yayımlandı; geliştirme sürüyor. Bu rehber 0.6.10 sürümünü anlatır; özellikler sonraki sürümlerde değişebilir.</p>
-      <section class="status"><h2>Yayın durumu</h2><p>Vunemi 0.6.10, Apple Silicon ve macOS 14 veya sonrası için GitHub&#39;da yayımlandı. Paket imzalıdır, ancak henüz Apple tarafından noterlenmemiştir. Kurulum adımları ve SHA-256 değeri sürüm sayfasındadır.</p><p><a href="https://github.com/capitansuat/vunemi/releases/download/v0.6.10/Vunemi-0.6.10-arm64.dmg">Mac için indir ↓</a> · <a href="/tr/download/">Vunemi 0.6.10</a></p></section>
+      <p class="intro">Vunemi, yerel modellerle çalışan kişisel bir asistandır. İlk macOS sürümü yayımlandı; geliştirme sürüyor. Bu rehber 0.6.11 sürümünü anlatır; özellikler sonraki sürümlerde değişebilir. Tarayıcı sekmeleri, ayarlanabilir sohbet alanı, yerel geçmiş ve yer imleri, son kapatılan sekmeler, adlandırılmış çalışma alanları, sayfada arama, yakınlaştırma, indirmeler ve site ayarları.</p>
+      <section class="status"><h2>Yayın durumu</h2><p>Vunemi 0.6.11, Apple Silicon ve macOS 14 veya sonrası için GitHub&#39;da yayımlandı. Paket imzalıdır, ancak henüz Apple tarafından noterlenmemiştir. Kurulum adımları ve SHA-256 değeri sürüm sayfasındadır. Telefondaki geçiş anahtarıyla giriş için QR penceresi, özel çalışma zamanını kullanan macOS ARM64 sürümünde Vunemi içinde açılır ve kullanıcı tarafından denendi. Apple Developer onayı bekleniyor; Apple platform geçiş anahtarları, Touch ID veya iCloud/Chrome geçiş anahtarı depolarına erişim vaat edilmiyor. Yedi Craft eklentisi yenilendi; indirmeler, yayıncı imzaları ve örnek uyumluluk testleri doğrulandı. Eski sürümler korunuyor.</p><p><a href="https://github.com/capitansuat/vunemi/releases/download/v0.6.11/Vunemi-0.6.11-arm64.dmg">Mac için indir ↓</a> · <a href="/tr/download/">Vunemi 0.6.11</a></p></section>
       <div class="grid">
         <section class="card"><h2>Modelle başla</h2><p>Uygulamada bir model seç. Desteklenen Mac&#39;lerde gömülü motoru veya LM Studio, Ollama ya da llama.cpp ile çalışan yerel bir modeli kullanabilirsin. Modelin kullanılabilirliği Mac&#39;ine ve kurulu modellere bağlıdır. Yanıt hızı, görsel anlama ve karmaşık görevlerdeki sonuçlar seçtiğin modele ve bilgisayarının özelliklerine göre değişebilir. İndirilen yerel modellere Performansı ayarla seçeneği eklendi: işlemci ve batch ayarlarını ölçüp her model ve cihaz için profil kaydeder.</p></section>
-        <section class="card"><h2>Bağlantıları aç</h2><p>Bağlantılar varsayılan olarak kapalıdır. Ayarlar › Bağlantılar&#39;dan yalnız gerekenleri aç. Okuma ve işlem izinleri ayrı olabilir; macOS da kendi izin penceresini gösterebilir. Bu kararları sen verirsin.</p></section>
-        <section class="card"><h2>Veriler ve gizlilik</h2><p>Yerel model seçtiğinde model işlemleri Mac&#39;inde yürür. Bir çevrimiçi hizmete bağlandığında o işlem için gereken veriler ilgili hizmete gidebilir. Bağlantıyı açmadan önce kapsamını incele.</p></section>
+        <section class="card"><h2>Bağlantıları aç</h2><p>Bağlantılar varsayılan olarak kapalıdır. Ayarlar › Bağlantılar&#39;dan yalnız gerekenleri aç. Okuma ve işlem izinleri ayrı olabilir; macOS da kendi izin penceresini gösterebilir. Bu kararları sen verirsin. Açıkça verdiğin toplu onay, yalnız aynı görevde aynı ana makinedeki sıradan bağlantıları kapsayabilir. Diğer ana makineler, betikli kontroller, formlar, gönderme, silme ve ödemeler mevcut denetimlere tabidir.</p></section>
+        <section class="card"><h2>Veriler ve gizlilik</h2><p>Yerel model seçtiğinde model işlemleri Mac&#39;inde yürür. Bir çevrimiçi hizmete bağlandığında o işlem için gereken veriler ilgili hizmete gidebilir. Bağlantıyı açmadan önce kapsamını incele. Kullanıcı sekmeleri geri yüklenebilir; geçici araştırma sekmeleri ayrı tutulur ve görev bitince kapatılır. Bilinen giriş ve token içeren adresler geçmişe ve geri yüklemeye kaydedilmez. Her şeyi unut, tarayıcı kitaplığını da temizler.</p></section>
         <section class="card"><h2>Güvenlik sınırları</h2><p>Vunemi senin yerine parola, kart veya kimlik bilgisi girmez; CAPTCHA çözmez, ödeme yapmaz ve kalıcı silme gerçekleştirmez. Hassas işlem kartlarını yalnız sen onaylarsın.</p></section>
         <section class="card"><h2>İzin sorunu mu var?</h2><p>Masaüstü Kontrolü, Erişilebilirlik izni verildikten sonra kapalı görünüyorsa Vunemi&#39;yi tamamen kapatıp yeniden aç. macOS izni ile Vunemi içindeki bağlantı iki ayrı adımdır; sonra Bağlantılar&#39;dan tekrar dene.</p></section>
         <section class="card"><h2>Topluluk katkısı</h2><p>Vunemi&#39;nin kaynak kodu GitHub&#39;da açık. Katkıda bulunmadan veya kodu kullanmadan önce depodaki katkı kurallarını, GPL-3.0 lisansını ve marka koşullarını oku.</p><p><a href="https://github.com/capitansuat/vunemi">GitHub ↗</a></p></section>
@@ -73,7 +73,7 @@
 pnpm typecheck
 pnpm test
 bash scripts/package.sh</code></pre></section>
-      <p class="reviewed">Son gözden geçirme: 7 Aralık 2026</p>
+      <p class="reviewed">Son gözden geçirme: 8 Aralık 2026</p>
     </main>
     <footer>© 2026 Vunemi · Bu sayfa çerez veya izleme betiği kullanmaz.</footer>
   </div>

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f3ec">
-  <meta name="description" content="Vunemi 是面向本地模型的个人助手。首个 macOS 版本现已发布，开发仍在继续。本指南介绍 0.6.10 版本；功能可能在后续版本中变化。">
-  <meta name="docs-reviewed-commit" content="e57da59c31685ea48d77ac9d0c9438329742e23f">
-  <meta name="docs-reviewed-version" content="0.6.10">
+  <meta name="description" content="Vunemi 是面向本地模型的个人助手。首个 macOS 版本现已发布，开发仍在继续。本指南介绍 0.6.11 版本；功能可能在后续版本中变化。 新增浏览器标签页、可调节的聊天分栏、本地历史与书签、最近关闭的标签页、命名工作区、页内查找、缩放、下载和站点设置。">
+  <meta name="docs-reviewed-commit" content="d2db4c14d05f7e14fc80291917ac7c17a560cf4e">
+  <meta name="docs-reviewed-version" content="0.6.11">
   <link rel="canonical" href="https://vunemi.com/docs/zh/">
   <link rel="alternate" hreflang="en" href="https://vunemi.com/docs/en/">
   <link rel="alternate" hreflang="de" href="https://vunemi.com/docs/de/">
@@ -59,12 +59,12 @@
     <main>
       <span class="eyebrow">文档</span>
       <h1>Vunemi 使用指南</h1>
-      <p class="intro">Vunemi 是面向本地模型的个人助手。首个 macOS 版本现已发布，开发仍在继续。本指南介绍 0.6.10 版本；功能可能在后续版本中变化。</p>
-      <section class="status"><h2>发布状态</h2><p>Vunemi 0.6.10 已在 GitHub 发布，适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。应用已签名，但尚未通过 Apple 公证。安装步骤和 SHA-256 校验值见版本页面。</p><p><a href="https://github.com/capitansuat/vunemi/releases/download/v0.6.10/Vunemi-0.6.10-arm64.dmg">下载 Mac 版 ↓</a> · <a href="/zh/download/">Vunemi 0.6.10</a></p></section>
+      <p class="intro">Vunemi 是面向本地模型的个人助手。首个 macOS 版本现已发布，开发仍在继续。本指南介绍 0.6.11 版本；功能可能在后续版本中变化。 新增浏览器标签页、可调节的聊天分栏、本地历史与书签、最近关闭的标签页、命名工作区、页内查找、缩放、下载和站点设置。</p>
+      <section class="status"><h2>发布状态</h2><p>Vunemi 0.6.11 已在 GitHub 发布，适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。应用已签名，但尚未通过 Apple 公证。安装步骤和 SHA-256 校验值见版本页面。 在使用定制运行时的 macOS ARM64 版本中，手机通行密钥登录的原生二维码窗口会在 Vunemi 内打开，并已经过用户测试。Apple Developer 审批仍在等待中；这不承诺支持 Apple 平台通行密钥、Touch ID，或访问 iCloud、Chrome 的通行密钥存储。 七个 Craft 扩展已更新，并通过下载文件、发布者签名和代表性兼容检查。旧版本会被保留。</p><p><a href="https://github.com/capitansuat/vunemi/releases/download/v0.6.11/Vunemi-0.6.11-arm64.dmg">下载 Mac 版 ↓</a> · <a href="/zh/download/">Vunemi 0.6.11</a></p></section>
       <div class="grid">
         <section class="card"><h2>选择模型</h2><p>在应用中选择模型。受支持的 Mac 可使用内置引擎，或由 LM Studio、Ollama、llama.cpp 提供的本地模型。可用性取决于设备和已安装的模型。回复速度、图像理解能力以及复杂任务的完成效果，可能因所选模型和电脑配置而异。 为已下载的本地模型新增性能优化：测量 CPU 线程和批处理设置，并为每个模型和设备保存配置。</p></section>
-        <section class="card"><h2>开启连接</h2><p>连接默认关闭。请在“设置 › 连接”中仅开启所需连接。读取和执行操作可能分别需要批准；macOS 也可能显示自己的权限提示。决定权在你。</p></section>
-        <section class="card"><h2>数据与隐私</h2><p>使用本地模型时，模型推理在你的 Mac 上进行。连接在线服务后，执行操作所需的数据可能发送给该服务。连接前请查看其访问范围。</p></section>
+        <section class="card"><h2>开启连接</h2><p>连接默认关闭。请在“设置 › 连接”中仅开启所需连接。读取和执行操作可能分别需要批准；macOS 也可能显示自己的权限提示。决定权在你。 一次明确的批量批准可覆盖同一任务中同一主机上的普通链接。其他主机、脚本控件、表单、发送、删除和付款仍遵循原有检查。</p></section>
+        <section class="card"><h2>数据与隐私</h2><p>使用本地模型时，模型推理在你的 Mac 上进行。连接在线服务后，执行操作所需的数据可能发送给该服务。连接前请查看其访问范围。 用户标签页可以恢复；临时研究标签页保持独立，并在任务结束后关闭。已知的登录地址和包含令牌的 URL 不会用于保存历史或恢复。忘记所有内容也会清空浏览器资料库。</p></section>
         <section class="card"><h2>安全边界</h2><p>Vunemi 不会代你输入密码、银行卡或身份信息，不会破解验证码、付款或永久删除数据。敏感操作只能由你批准。</p></section>
         <section class="card"><h2>权限遇到问题？</h2><p>授予辅助功能权限后，如果桌面控制仍未开启，请完全退出并重新打开 Vunemi。macOS 权限和 Vunemi 内的连接是两个独立步骤。</p></section>
         <section class="card"><h2>社区贡献</h2><p>Vunemi 的源代码已在 GitHub 公开。参与贡献或复用代码前，请阅读仓库中的贡献指南、GPL-3.0 许可证和商标条款。</p><p><a href="https://github.com/capitansuat/vunemi">GitHub ↗</a></p></section>
@@ -73,7 +73,7 @@
 pnpm typecheck
 pnpm test
 bash scripts/package.sh</code></pre></section>
-      <p class="reviewed">最近审核: 2026年12月7日</p>
+      <p class="reviewed">最近审核: 2026年12月8日</p>
     </main>
     <footer>© 2026 Vunemi · 本页面不使用 Cookie 或跟踪脚本。</footer>
   </div>
