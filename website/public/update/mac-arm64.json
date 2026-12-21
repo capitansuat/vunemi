@@ -1,62 +1,62 @@
 {
-  "currentRelease": "0.6.12",
+  "currentRelease": "0.6.13",
   "releases": [
     {
-      "version": "0.6.12",
+      "version": "0.6.13",
       "updateTo": {
-        "version": "0.6.12",
-        "name": "Vunemi 0.6.12",
+        "version": "0.6.13",
+        "name": "Vunemi 0.6.13",
         "pub_date": "2026-12-21T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.12/Vunemi-0.6.12-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.13/Vunemi-0.6.13-arm64.zip"
       }
     }
   ],
   "sizeMb": 315,
   "notes": {
     "en": [
-      "Track long tasks and resume supported interrupted file jobs. Automatic local model selection can compute explicit totals and averages on two-column tables without loading a model.",
-      "Preview and select ChatGPT or Claude chats and Markdown notes for private memory in Settings."
+      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
+      "After updating Vunemi, open Settings to update the add-ons you use."
     ],
     "de": [
-      "Verfolgen Sie längere Aufgaben und setzen Sie unterstützte Dateiaufgaben fort. Die automatische Modellwahl kann Summen und Mittelwerte in eindeutigen zweispaltigen Tabellen ohne Modell berechnen.",
-      "Wählen Sie in den Einstellungen Chats aus ChatGPT oder Claude und Markdown-Notizen für den privaten Speicher aus."
+      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
+      "Aktualisieren Sie nach dem Vunemi-Update die verwendeten Erweiterungen in den Einstellungen."
     ],
     "es": [
-      "Sigue tareas largas y reanuda trabajos de archivos compatibles. La selección automática puede calcular sumas y medias explícitas en tablas de dos columnas sin cargar un modelo.",
-      "En Ajustes puedes revisar y elegir chats de ChatGPT o Claude y notas Markdown para la memoria privada."
+      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
+      "Tras actualizar Vunemi, actualiza los complementos que usas en Ajustes."
     ],
     "fr": [
-      "Suivez les tâches longues et reprenez les traitements de fichiers compatibles. La sélection automatique peut calculer les sommes et moyennes demandées sur deux colonnes sans charger de modèle.",
-      "Dans les réglages, consultez et sélectionnez des discussions ChatGPT ou Claude et des notes Markdown pour la mémoire privée."
+      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
+      "Après la mise à jour de Vunemi, mettez à jour vos extensions dans les réglages."
     ],
     "it": [
-      "Segui le attività lunghe e riprendi le operazioni sui file supportate. La selezione automatica può calcolare somme e medie esplicite in tabelle a due colonne senza caricare un modello.",
-      "Nelle impostazioni puoi visualizzare e scegliere chat di ChatGPT o Claude e note Markdown per la memoria privata."
+      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
+      "Dopo aver aggiornato Vunemi, aggiorna i componenti aggiuntivi che usi nelle impostazioni."
     ],
     "tr": [
-      "Uzun görevleri takip edin ve desteklenen dosya işlerine kaldığınız yerden devam edin. Otomatik seçimde açıkça belirtilen toplam ve ortalamalar iki sütunlu tablolarda model yüklenmeden hesaplanabilir.",
-      "Ayarlarda ChatGPT veya Claude sohbetlerini ve özel hafıza için Markdown notlarını önizleyip seçin."
+      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
+      "Vunemi’yi güncelledikten sonra kullandığınız eklentileri Ayarlar’dan güncelleyin."
     ],
     "pt": [
-      "Acompanhe tarefas longas e retome operações de ficheiros compatíveis. A seleção automática pode calcular somas e médias explícitas em tabelas de duas colunas sem carregar um modelo.",
-      "Nas definições, reveja e selecione conversas do ChatGPT ou Claude e notas Markdown para a memória privada."
+      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
+      "Depois de atualizar o Vunemi, atualize os suplementos que utiliza nas Definições."
     ],
     "ru": [
-      "Следите за ходом длительных задач и возобновляйте поддерживаемые операции с файлами. При автоматическом выборе модели явные запросы суммы и среднего в двух столбцах могут выполняться без загрузки модели.",
-      "В настройках можно просмотреть и выбрать чаты ChatGPT или Claude и заметки Markdown для личной памяти."
+      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
+      "После обновления Vunemi обновите используемые дополнения в настройках."
     ],
     "zh": [
-      "跟踪长任务并恢复受支持的文件任务。自动选择模型时，明确指定的两列表格求和与平均值计算无需加载模型。",
-      "在设置中预览并选择 ChatGPT 或 Claude 对话，以及用于私密记忆的 Markdown 笔记。"
+      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
+      "更新 Vunemi 后，请在设置中更新您使用的插件。"
     ],
     "ja": [
-      "長時間のタスクの進捗を確認し、対応するファイル処理を再開できます。モデル自動選択時には、2 列の表で明示された合計と平均をモデルの読み込みなしで計算できます。",
-      "設定で ChatGPT や Claude のチャットと、プライベートメモリ用の Markdown ノートを確認して選択できます。"
+      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
+      "Vunemi を更新してから、設定でお使いのアドオンを更新してください。"
     ],
     "ko": [
-      "긴 작업의 진행 상황을 확인하고 지원되는 파일 작업을 재개하세요. 자동 모델 선택 시 두 열 표에서 명시한 합계와 평균은 모델을 불러오지 않고 계산할 수 있습니다.",
-      "설정에서 ChatGPT 또는 Claude 대화와 개인 메모리용 Markdown 노트를 미리 보고 선택할 수 있습니다."
+      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
+      "Vunemi를 업데이트한 후 설정에서 사용 중인 추가 기능을 업데이트하세요."
     ]
   }
 }

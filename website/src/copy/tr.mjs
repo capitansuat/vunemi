@@ -193,10 +193,7 @@ export default {
     title: "Vunemi'yi indir",
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
-    highlights: [
-  "Uzun görevleri takip edin ve desteklenen dosya işlerine kaldığınız yerden devam edin. Otomatik seçimde açıkça belirtilen toplam ve ortalamalar iki sütunlu tablolarda model yüklenmeden hesaplanabilir.",
-  "Ayarlarda ChatGPT veya Claude sohbetlerini ve özel hafıza için Markdown notlarını önizleyip seçin."
-],
+    highlights: ["WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6", "Vunemi’yi güncelledikten sonra kullandığınız eklentileri Ayarlar’dan güncelleyin."],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],
     installTitle: "Kurulum",

@@ -191,10 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
-    highlights: [
-  "긴 작업의 진행 상황을 확인하고 지원되는 파일 작업을 재개하세요. 자동 모델 선택 시 두 열 표에서 명시한 합계와 평균은 모델을 불러오지 않고 계산할 수 있습니다.",
-  "설정에서 ChatGPT 또는 Claude 대화와 개인 메모리용 Markdown 노트를 미리 보고 선택할 수 있습니다."
-],
+    highlights: ["WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6", "Vunemi를 업데이트한 후 설정에서 사용 중인 추가 기능을 업데이트하세요."],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",
     requirementsTitle: "필요한 것",

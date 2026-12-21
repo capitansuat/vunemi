@@ -191,10 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novedades de esta versión",
-    highlights: [
-  "Sigue tareas largas y reanuda trabajos de archivos compatibles. La selección automática puede calcular sumas y medias explícitas en tablas de dos columnas sin cargar un modelo.",
-  "En Ajustes puedes revisar y elegir chats de ChatGPT o Claude y notas Markdown para la memoria privada."
-],
+    highlights: ["WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6", "Tras actualizar Vunemi, actualiza los complementos que usas en Ajustes."],
     title: "Descarga Vunemi",
     intro: "Gratis y de código abierto. Para Mac con Apple Silicon y macOS 14 o posterior.",
     requirementsTitle: "Necesitas",

@@ -191,10 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "本次更新",
-    highlights: [
-  "跟踪长任务并恢复受支持的文件任务。自动选择模型时，明确指定的两列表格求和与平均值计算无需加载模型。",
-  "在设置中预览并选择 ChatGPT 或 Claude 对话，以及用于私密记忆的 Markdown 笔记。"
-],
+    highlights: ["WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6", "更新 Vunemi 后，请在设置中更新您使用的插件。"],
     title: "下载 Vunemi",
     intro: "免费且开源。适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。",
     requirementsTitle: "所需条件",

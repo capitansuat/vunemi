@@ -195,10 +195,7 @@ export default {
     title: "Download Vunemi",
     intro: "Free and open source. For Apple Silicon Macs with macOS 14 or later.",
     highlightsTitle: "What's new",
-    highlights: [
-  "Track long tasks and resume supported interrupted file jobs. Automatic local model selection can compute explicit totals and averages on two-column tables without loading a model.",
-  "Preview and select ChatGPT or Claude chats and Markdown notes for private memory in Settings."
-],
+    highlights: ["WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6", "After updating Vunemi, open Settings to update the add-ons you use."],
     requirementsTitle: "You need",
     requirements: ["A Mac with Apple Silicon (M1 or later)", "macOS 14 or later", "Space for a model: the app shows each model's size before downloading"],
     installTitle: "Install",
