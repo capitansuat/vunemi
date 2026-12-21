@@ -1,4 +1,5 @@
-import { createModel, DEFAULT_BASE_URLS, listModels, parseModelSpec, ProviderError } from "@vunemi/agent-core";
+import type { EngineService } from "./engine/service.js";
+import { type ChatModel, createModel, DEFAULT_BASE_URLS, listModels, parseModelSpec, ProviderError } from "@vunemi/agent-core";
 import type { LocalModelSettings, ModelCheckResult, ProviderStatus } from "../shared/ipc.js";
 import { t } from "@vunemi/i18n";
 import type { Endpoint } from "./engine/engine.js";
@@ -42,7 +43,11 @@ export function validateModelSettings(input: unknown): LocalModelSettings {
   if (!Number.isInteger(context) || context! < 2048 || context! > 131_072) {
     throw new Error(t("main.models.ollamaContext"));
   }
-  return { endpoints, ollamaContextLength: context! };
+  const child = raw.subagentModel;
+  if (child !== undefined && child !== "auto-local" && (typeof child !== "string" || child.length > 512 ||
+      !/^(vunemi|lmstudio|ollama|llamacpp):\S/.test(child) || /[\x00-\x1f\x7f]/.test(child) ||
+      child.trim() !== child || NON_CHAT.test(child))) throw new Error(t("main.models.invalid"));
+  return { endpoints, ollamaContextLength: context!, ...(child && { subagentModel: child }) };
 }
 
 export function modelConfig(
@@ -62,6 +67,20 @@ export function modelConfig(
   }
   if (!LOCAL.includes(kind as LocalKind)) throw new Error(t("main.models.localKinds"));
   return { baseUrl: settings.endpoints[kind as LocalKind], contextLength: settings.ollamaContextLength };
+}
+
+/** Resolve each delegated call against the live server, never a cached port or key. */
+export function createSubagentModel(spec: string, settings: LocalModelSettings,
+  engine: Pick<EngineService, "hold" | "prepareSubagent" | "canOverlap">): ChatModel {
+  return {
+    id: spec,
+    canOverlap: () => engine.canOverlap(spec),
+    chat: (req, stream) => engine.hold(async () => {
+      const endpoint = await engine.prepareSubagent(spec, req.signal);
+      req.signal.throwIfAborted();
+      return createModel(spec, modelConfig(spec, settings, () => endpoint)).chat(req, stream);
+    }),
+  };
 }
 
 export async function checkAgentModel(spec: string, settings: LocalModelSettings, vunemi?: VunemiEndpoint): Promise<ModelCheckResult> {

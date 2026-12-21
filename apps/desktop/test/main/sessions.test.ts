@@ -311,3 +311,31 @@ it("restores task steps and receipt evidence from the local event file", () => {
   expect(task.steps[0]?.receipts).toEqual([{ runId: "r", callId: "c" }]);
   expect(task.steps[0]?.evidence).toBe("tool_result");
 });
+
+it("recovers complete read batches before a torn tail and isolates projected snapshots",()=>{
+  const store=new SessionStore(dir);
+  const runId="r18";
+  store.record({type:"run.started",runId,goal:"read",model:"m",at:1});
+  const id=store.currentId;
+  const path=join(dir,id+".checkpoint");
+  const base=readFileSync(path,"utf8");
+  for(const callId of ["a","b"]){
+    const events=[
+      {type:"step.started",runId,stepId:callId,index:0,at:2},
+      {type:"tool.proposed",runId,stepId:callId,callId,tool:"files_read",args:{path:"/tmp/test"},preview:"read",batchSourceRead:true,actionClass:"read"},
+      {type:"tool.started",runId,callId,at:3},
+      {type:"tool.finished",runId,callId,ok:true,output:"ok",at:4},
+      {type:"task.progress",runId,step:1,status:"working",evidenceCallIds:[callId],at:5},
+    ] as AgentEvent[];
+    for(const event of events)store.record(event);
+    store.tasks()[0]!.operations.length=0;
+  }
+  expect(store.tasks()[0]!.operations).toHaveLength(2);
+  expect(readFileSync(path,"utf8")).toBe(base);
+  const log=path+".reads";
+  expect(statSync(log).mode&0o777).toBe(0o600);
+  writeFileSync(log,readFileSync(log,"utf8")+'{"offset":');
+  const next=new SessionStore(dir);
+  expect(next.tasks(id)[0]!.operations.map(op=>op.callId)).toEqual(["a","b"]);
+  expect(readdirSync(dir)).not.toContain(id+".checkpoint.reads");
+});

@@ -263,6 +263,7 @@ function SessionRow({ item: s }: { item: SessionSummary }) {
         <div className="truncate">{title}</div>
         <div className="text-[11.5px] text-faint">
           {dayLabel(s.updatedAt)} {clock(s.updatedAt)} · {t("app.sessions.tasks", { count: s.runs })}
+          {s.importedFrom && <span title={t("chatImport.source", { source: s.importedFrom === "chatgpt" ? "ChatGPT" : "Claude" })}> · {s.importedFrom === "chatgpt" ? "ChatGPT" : "Claude"}</span>}
           {s.interrupted && <span className="text-warn"> · {t("app.sessions.interrupted")}</span>}
         </div>
       </button>

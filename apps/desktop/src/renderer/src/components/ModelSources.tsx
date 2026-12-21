@@ -26,6 +26,9 @@ export function ModelSources() {
 
   useEffect(() => setCheck(null), [model]);
 
+  const choices = new Set(providers?.flatMap(p => p.reachable ? p.models : []));
+  const selectedChild = settings?.subagentModel;
+
   async function save() {
     if (!settings) return;
     setBusy(true);
@@ -64,6 +67,28 @@ export function ModelSources() {
         <h3 className="text-[13px] font-medium text-fg">{t("model.sources.title")}</h3>
         <p className="mt-1 text-[11.5px] text-muted">{t("model.sources.body")}</p>
       </div>
+      <label className="block text-[12px] text-fg">
+        {t("model.sources.subagent")}
+        <select aria-label={t("model.sources.subagent")} value={selectedChild ?? ""}
+          disabled={!settings || busy || checking}
+          className="mt-1 block w-full rounded-md border border-line bg-surface-2 px-2.5 py-1.5"
+          onChange={event => {
+            if (!settings) return;
+            const next = { ...settings };
+            if (event.target.value) next.subagentModel = event.target.value;
+            else delete next.subagentModel;
+            setSettings(next);
+            setSaved(false);
+          }}>
+          <option value="">{t("model.sources.sameModel")}</option>
+          <option value="auto-local">{t("model.sources.autoLocal")}</option>
+          {selectedChild && selectedChild!=="auto-local" && !choices.has(selectedChild) &&
+            <option value={selectedChild} disabled>{selectedChild} · {t("model.sources.notConnected")}</option>}
+          {[...choices].filter(spec => spec !== model || spec === selectedChild).map(spec =>
+            <option key={spec} value={spec}>{spec}</option>)}
+        </select>
+        <span className="mt-1 block text-[11.5px] text-muted">{t("model.sources.subagentHint")}</span>
+      </label>
       {SOURCES.map((source) => {
         const status = providers?.find((item) => item.kind === source.id);
         return (

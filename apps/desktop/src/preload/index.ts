@@ -54,6 +54,17 @@ const api: VunemiApi = {
   getContext: (model) => ipcRenderer.invoke(CH.contextGet, model),
   compactNow: (model, runId) => ipcRenderer.invoke(CH.contextCompact, model, runId),
   listSessions: () => ipcRenderer.invoke(CH.sessionsList),
+  previewChatImport: () => ipcRenderer.invoke(CH.chatImportPreview),
+  getPrivateMemory: () => ipcRenderer.invoke(CH.privateMemoryGet),
+  savePrivateProfile: (revision, owner, summary) => ipcRenderer.invoke(CH.privateMemorySaveProfile, revision, owner, summary),
+  choosePrivateMemoryFolder: () => ipcRenderer.invoke(CH.privateMemoryFolder),
+  previewPrivateMemory: (owner, model, summary, folderToken) => ipcRenderer.invoke(CH.privateMemoryPreview, owner, model, summary, folderToken),
+  commitPrivateMemory: (token, ids, summary) => ipcRenderer.invoke(CH.privateMemoryCommit, token, ids, summary),
+  cancelPrivateMemory: token => ipcRenderer.invoke(CH.privateMemoryCancel, token),
+  getPrivateMemoryDocument: id => ipcRenderer.invoke(CH.privateMemoryDocument, id),
+  updatePrivateMemoryDocument: (revision, id, text) => ipcRenderer.invoke(CH.privateMemoryUpdateDocument, revision, id, text),
+  commitChatImport: (token, ids) => ipcRenderer.invoke(CH.chatImportCommit, token, ids),
+  cancelChatImport: token => ipcRenderer.invoke(CH.chatImportCancel, token),
   listMentions: () => ipcRenderer.invoke(CH.mentionsList),
   newSession: (projectId) => ipcRenderer.invoke(CH.sessionsNew, projectId),
   addProject: () => ipcRenderer.invoke(CH.projectsAdd),
@@ -204,7 +215,11 @@ const api: VunemiApi = {
   getPolicy: () => ipcRenderer.invoke(CH.policyGet),
   setPolicy: (settings) => ipcRenderer.invoke(CH.policySet, settings),
   onEvent: (listener) => {
-    const handler = (_e: IpcRendererEvent, event: AgentEvent) => listener(event);
+    const handler = (_e: IpcRendererEvent, event: AgentEvent | AgentEvent[]) => {
+      if (Array.isArray(event)) {
+        for (const item of event) listener(item);
+      } else listener(event);
+    };
     ipcRenderer.on(CH.event, handler);
     return () => ipcRenderer.removeListener(CH.event, handler);
   },

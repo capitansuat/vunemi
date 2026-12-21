@@ -79,7 +79,20 @@ private history:ChatMessage[]=[];private bootTimer?:ReturnType<typeof setTimeout
   if(method==='load')this.history=structuredClone(args[0] as ChatMessage[]);if(method==='reset')this.history=[];
   if(method==='revokeTaskPermission'){const r=args[0] as TaskPermissionRevokeRequest,s=this.state.permissions;if(!r||!s||r.sessionId!==this.boundSession||r.runId!==this.currentRun||s.runId!==r.runId||s.sessionId!==r.sessionId||s.revision!==r.expectedRevision||!s.grants.some(g=>g.grantId===r.grantId))return Promise.reject(Error('Stale task permission revoke.'));}
   if(method==='stop'||method==='invalidateTaskPermissions'){if(this.currentRun)this.blockedRuns.add(this.currentRun);for(const s of this.services.values())s.abort.abort();}
-  if(method==='load'||method==='reset')this.boundSession=this.opts.sessionId();
+  if(method==='load'||method==='reset'){
+    const next=this.opts.sessionId();
+    // A booting worker can only acknowledge its original session. Never
+    // replay pending requests for that conversation under a different ID.
+    if(this.child && !this.ready && this.boundSession!==next){
+      const stale=this.child;
+      this.child=null;
+      clearTimeout(this.bootTimer);
+      for(const pending of this.commands.values())pending.reject(Error('Session changed during startup.'));
+      this.commands.clear();
+      stale.kill();
+    }
+    this.boundSession=next;
+  }
   return new Promise((resolve,reject)=>{const id=this.nextId++,message={kind:'command',id,method,args,config:this.broker.configuration()};this.commands.set(id,{resolve,reject,message});try{if(!this.child)this.startWorker();else if(this.ready)this.post(message);}catch(e){this.commands.delete(id);reject(e);}});
  }
  private quote(source:QuotedSource|undefined){return source?this.opts.options.validateQuotedSource?.(source)??(()=>{throw Error('Quote validation unavailable.');})():undefined;}

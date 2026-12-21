@@ -268,6 +268,11 @@ describe("isContextOverflow", () => {
     expect(isContextOverflow(http("the request exceeds the available context size"))).toBe(true);
     expect(isContextOverflow(http("Trying to keep the first 40000 tokens when context the overflows. However, the model is loaded with context length of only 32768"))).toBe(true);
     expect(isContextOverflow(http("input is too long for n_ctx"))).toBe(true);
+    const ipc=Object.assign(new Error("request (9002 tokens) exceeds the available context size (8192 tokens)"),{
+      name:"ProviderError",code:"http",baseUrl:"http://localhost:1234",
+    });
+    expect(isContextOverflow(ipc)).toBe(true);
+    expect(isContextOverflow(Object.assign(ipc,{name:"Error"}))).toBe(false);
     expect(isContextOverflow(http("model not found"))).toBe(false);
     expect(isContextOverflow(new ProviderError("unreachable", "context", "x"))).toBe(false);
     expect(isContextOverflow(new Error("context exceeded"))).toBe(false);

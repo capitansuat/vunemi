@@ -291,7 +291,9 @@ export interface CompactOptions {
   keepRecentTools: number;
   /** Old tool results are trimmed to this many characters. */
   pruneChars: number;
-  /** False inside a run: trimming only, no model call. */
+  /** Skip the model call if cheap pruning leaves sufficient headroom. */
+  summaryThreshold?: number;
+  /** False for trimming only. */
   allowSummary: boolean;
   /** Summarise even below the target — the user asked. */
   force?: boolean;
@@ -335,7 +337,8 @@ export async function compact(history: readonly ChatMessage[], o: CompactOptions
   const pruned = prune(history);
   const afterPrune = tokens(pruned);
   const trimmed: Compacted = { history: pruned, kind: afterPrune < before ? "pruned" : "none", before, after: afterPrune };
-  if ((afterPrune <= limit && !o.force) || !o.allowSummary) return trimmed;
+  const summaryLimit = o.summaryThreshold === undefined ? limit : o.window * o.summaryThreshold;
+  if ((afterPrune <= summaryLimit && !o.force) || !o.allowSummary) return trimmed;
 
   const start = recentTurnsStart(history, o.keepTurns);
   if (start === 0) return checkpointSteps(history, trimmed, o, fixedChars, tokens, prune);
@@ -409,7 +412,10 @@ async function checkpointSteps(
 /** A server saying the request doesn't fit its window. */
 export function isContextOverflow(err: unknown): boolean {
   return (
-    err instanceof ProviderError &&
+    // The desktop coordinator preserves provider fields across IPC, but
+    // reconstructs Error without the original class prototype.
+    (err instanceof ProviderError || (err instanceof Error && err.name==="ProviderError" &&
+      "baseUrl" in err && typeof err.baseUrl==="string" && "code" in err)) &&
     err.code === "http" &&
     /context (size|length|window)|exceeds? the (available )?context|n_ctx|too long|context the overflows/i.test(err.message)
   );

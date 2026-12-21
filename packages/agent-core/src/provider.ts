@@ -53,6 +53,8 @@ export interface ChatResult {
 export interface ChatRequest {
   /** Optional local planning hint; ignored by other providers. */
   thinking?: boolean;
+  /** Constrain built-in, tool-free analysis to one JSON object. */
+  jsonObject?: boolean;
   messages: ChatMessage[];
   tools: ToolSpec[];
   /** Require one advertised function; does not authorize its execution. */
@@ -61,6 +63,8 @@ export interface ChatRequest {
 }
 
 export interface ChatModel {
+  /** Optional live resource gate for independent reads. No permission is granted here. */
+  canOverlap?: () => Promise<boolean>;
   /** Built-in engine benefits from unchanged tool schemas across workflow stages. */
   readonly cacheStableTools?: boolean;
   /** Stable spec string, e.g. `lmstudio:qwen/qwen3.6-35b-a3b`. */
@@ -299,6 +303,8 @@ class OpenAICompatibleModel implements ChatModel {
       stream_options: { include_usage: true },
       ...(req.toolChoice && { tool_choice: {type: "function", function: {name: req.toolChoice.name}} }),
       messages: req.messages.map(toOpenAIMessage),
+      ...(this.config.kind === "vunemi" && req.jsonObject && req.tools.length===0 &&
+        {response_format:{type:"json_object"}, max_tokens:1024}),
       ...(this.config.kind === "vunemi" && req.thinking !== undefined && {chat_template_kwargs:{enable_thinking:req.thinking}}),
       ...(req.tools.length > 0 && {
         tools: req.tools.map((t) => ({

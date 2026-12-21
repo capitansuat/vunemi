@@ -43,7 +43,7 @@ export interface MentionRef {
 export type AgentEvent =
   | { type: "task.progress"; runId: string; step: number; status: "pending" | "working" | "completed"; evidenceCallIds: string[]; note?: string; at: number }
   | { type: "run.started"; runId: string; taskId?: string; quotedSource?: QuotedSource; goal: string; attachments?: string[]; mentions?: MentionRef[]; model: string; at: number; preparationMs?: number; executionMode?: "simple-file" | "file-task" | "native-recipe" }
-  | { type: "step.started"; runId: string; stepId: string; index: number; at: number }
+  | { type: "step.started"; runId: string; stepId: string; index: number; segment?: number; at: number }
   /** Model reasoning, streamed. UIs should render it demoted and collapsible. */
   | { type: "thought.delta"; runId: string; stepId: string; text: string }
   /** User-facing answer text, streamed. */
@@ -55,6 +55,7 @@ export type AgentEvent =
       callId: string;
       tool: string;
       args: unknown;
+      batchSourceRead?: true;
       outcomeRequestHash?: string;
       actionClass: ActionClass;
       /** Canonical intended file path; not an execution or completion receipt. */
@@ -122,7 +123,7 @@ export type AgentEvent =
   | { type: "run.resumed"; runId: string; at: number }
   | { type:"desktop.append-intent";runId:string;callId:string;at:number }
   | { type:"desktop.receipt";runId:string;callId:string;receiptId:string;evidence:import('./desktop-progress.js').DesktopEvidence;at:number }
-  | { type: "tool.started"; runId: string; callId: string; at: number }
+  | { type: "tool.started"; runId: string; callId: string; at: number; subagent?: { model:string; parallel:boolean } }
   | {
       type: "tool.finished";
       runId: string;
@@ -132,6 +133,9 @@ export type AgentEvent =
       retryable?: boolean;
       /** Native input may have landed. Never infer a safe retry from a failed call. */
       deliveryUnknown?:true;
+      archiveId?: string;
+      nextCursorHash?: string | null;
+      subtask?: import("./subtask.js").SubtaskResult;
       /** Text handed back to the model (already truncated / wrapped). */
       output: string;
       /** The whole output for the UI, when the model was given less (ToolDef.forModel). */
@@ -152,6 +156,9 @@ export type AgentEvent =
     }
   | {
       type: "usage";
+      subtaskCallId?: string;
+      analysisModel?:string;
+      rangeReview?: {model:string;mentioned:number;expected:number;hasSpread:boolean};
       runId: string;
       stepId: string;
       promptTokens: number | null;
@@ -191,6 +198,7 @@ export type AgentEvent =
   | {
       type: "run.finished";
       /** Bounded generation diagnostics; never arguments, model text, or target values. */
+      gridPlan?: { direct: boolean; rejected: GridRejection[] };
       toolChoiceFailure?: { reason: "no-call" | "wrong-tool" | "multiple-calls"; returnedCalls: number; tools: string[] };
       runId: string;
       status: RunStatus;
@@ -264,3 +272,9 @@ export interface MemoryProposal {
   /** The note it would replace. */
   updates?: { id: string; text: string };
 }
+
+
+/** Fixed codes only. Never include source or model-provided values. */
+export type GridRejection =
+  | "schema" | "json" | "shape" | "group" | "measure" | "sort" | "direction"
+  | "filter" | "value" | "limit" | "aggregate" | "operand" | "validation" | "provider";

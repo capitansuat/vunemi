@@ -121,6 +121,7 @@ export class SignInHandoff {
       const cookies = await this.deps.readCookies(open.browser.path, this.deps.profileDir);
       const domains = new Set<string>();
       let partitioned = 0;
+      let rejected = 0;
       for (const c of cookies) {
         // Electron can't set a partitioned cookie; it stays behind.
         if (c.partitionKey) {
@@ -132,10 +133,11 @@ export class SignInHandoff {
           carried++;
           domains.add(c.domain.replace(/^\./, ""));
         } catch {
+          rejected++;
           // Electron refused this one (an odd domain or prefix); the rest still go.
         }
       }
-      this.deps.log(`carried ${carried} cookies for ${domains.size} sites; skipped ${partitioned} partitioned`);
+      this.deps.log(`read ${cookies.length}; carried ${carried} cookies for ${domains.size} sites; skipped ${partitioned} partitioned; rejected ${rejected}`);
       if (domains.size) this.deps.onCarried?.([...domains]);
     } catch (err) {
       this.deps.log(`couldn't read the browser's cookies: ${err instanceof Error ? err.message : String(err)}`);

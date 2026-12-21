@@ -35,3 +35,30 @@ it('rejects an unsupported year on a generated file read even when its local mod
  await runAgent({emit:e=>events.push(e),resumeTask:task(),goal:'Continue',tools,maxSteps:1,model:{id:'local',chat:async()=>({text:'',toolCalls:[{name:'files_read',id:'read',argumentsText:'{"path":"report.md","checks":{"contains":["Rapor"]}}'}],usage:{promptTokens:1,completionTokens:1,ttftMs:1,tokensPerSec:1}})},requestApproval:async()=>({kind:'approve'})});
  expect(events.find(e=>e.type==='tool.finished'&&e.callId==='read')).toMatchObject({ok:false,retryable:true});
 });
+
+it("blocks replay of an uncertain mutation even if authorization would allow it", async () => {
+ const prior=task();
+ prior.operations[0]!.tool="apply_change";
+ prior.operations[0]!.status="unknown";
+ prior.outputs=[];
+ let writes=0;
+ const tools=new ToolRegistry().register({name:"apply_change",description:"change",actionClass:"write-local",parameters:{type:"object",properties:{}},run:async()=>{writes++;return "ok";}});
+ const result=await runAgent({emit:()=>{},resumeTask:prior,goal:"Continue",tools,maxSteps:1,
+  model:{id:"local",chat:async()=>({text:"",toolCalls:[{id:"again",name:"apply_change",argumentsText:"{}"}],usage:{promptTokens:1,completionTokens:1,ttftMs:1,tokensPerSec:1}})},
+  requestApproval:async()=>({kind:"approve"})});
+ expect(writes).toBe(0);
+ expect(result.messages.some(m=>m.role==="tool" && m.content.includes("unknown outcome"))).toBe(true);
+});
+
+it.each(["/tmp/report.md","/tmp/other.md"])("checks the target of an uncertain file write before replaying %s", async path => {
+ const prior=task();
+ prior.goal="Write /tmp/report.md and /tmp/other.md";
+ Object.assign(prior.operations[0]!,{status:"unknown",filePath:"/tmp/report.md"});
+ prior.outputs=[];
+ let writes=0;
+ const tools=new ToolRegistry().register({name:"files_write",description:"write",actionClass:"write-local",parameters:{type:"object",properties:{path:{type:"string"},content:{type:"string"}}},run:async()=>{writes++;return "saved";}});
+ const result=await runAgent({emit:()=>{},resumeTask:prior,goal:"Continue",tools,maxSteps:1,
+  model:{id:"local",chat:async()=>({text:"",toolCalls:[{id:"again",name:"files_write",argumentsText:JSON.stringify({path,content:"example"})}],usage:{promptTokens:1,completionTokens:1,ttftMs:1,tokensPerSec:1}})},
+  requestApproval:async()=>({kind:"approve"})});
+ expect(writes, result.messages.filter(m=>m.role==="tool").map(m=>m.content).join(" ")).toBe(path==="/tmp/report.md"?0:1);
+});

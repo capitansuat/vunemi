@@ -77,7 +77,7 @@ export function App() {
     const offNativeRecipes = useStore.getState().watchNativeRecipes();
     const offTaskPermissions = startTaskPermissionsWatch();
     const offEmbedded = window.vunemi.onEmbeddedState(setEmbedded);
-    const presentation = createEventBatcher(ingest, schedulePresentation);
+    const presentation = createEventBatcher(ingest, schedulePresentation, useStore.getState().ingestReads);
     const offEvents = window.vunemi.onEvent(presentation.push);
     let receivedArtefacts = false;
     const offArtefacts = window.vunemi.onArtefacts(rows => { receivedArtefacts = true; setArtefacts(rows); });

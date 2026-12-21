@@ -1,6 +1,6 @@
 import {sessionError,fromSessionError} from '../../src/shared/session-coordinator.js';
 import {expect,it,vi} from 'vitest';
-import {ToolRegistry,type ToolDef} from '@vunemi/agent-core';
+import {isContextOverflow,ProviderError,ToolRegistry,type ToolDef} from '@vunemi/agent-core';
 import {SessionServiceBroker,type SessionBrokerChannel} from '../../src/main/session-service-broker.js';
 const channel=():SessionBrokerChannel=>({guard:()=>{},signal:new AbortController().signal,stream:()=>{},context:vi.fn(async()=>undefined)});
 function fixture(tool:ToolDef,enabled=true){const tools=new ToolRegistry().register(tool,'fixture');if(!enabled)tools.setEnabled('fixture',false);const options={tools,grants:new Set<string>(),emit:()=>{},authorize:()=>({kind:'allow' as const}),onUntrustedOutput:()=>{},switchOn:()=>tools.setEnabled('fixture',true)};const broker=new SessionServiceBroker(options,()=> 'session',()=> 'en');let id=1;return{tools,broker,request:(op:any,args:unknown[],c=channel())=>broker.invoke({kind:'service',epoch:'e',sessionId:'session',runId:'run',id:id++,op,args},c)};}
@@ -57,4 +57,32 @@ it('an owner expiring during asynchronous early preview prevents metadata classi
  const classify=vi.fn(()=> 'read' as const),f=fixture({name:'fixture',description:'Synthetic',parameters:{type:'object',properties:{}},actionClass:'outbound',preview:async()=>{live=false;return'Card';},classify,run:async()=> 'output'});
  await expect(f.request('tool.prepare',['fixture','expired',{}],c)).rejects.toThrow('Owner expired.');
  expect(classify).not.toHaveBeenCalled();
+});
+
+it("recognises a local context overflow after the real coordinator round trip",()=>{
+  const message="HTTP 400 request (9002 tokens) exceeds the available context size (8192 tokens)";
+  const provider=new ProviderError("http",message,"http://localhost:1234");
+  expect(isContextOverflow(fromSessionError(structuredClone(sessionError(provider))))).toBe(true);
+  expect(isContextOverflow(fromSessionError(sessionError(Error(message))))).toBe(false);
+});
+
+it("limits automatic worker requests to the current task and installed candidates without tools", async () => {
+  const f = fixture({name:"test",description:"test",parameters:{type:"object",properties:{}},actionClass:"read",run:async()=>""});
+  const spec = "vunemi:gemma-3-4b-it-q4_k_m";
+  const chat = vi.fn(async () => ({text:"ok"}));
+  let activeRunId = "run";
+  Object.assign(f.broker.options, {
+    subagentSpec: () => "auto-local",
+    tableModels: () => [spec],
+    latestTask: () => ({goal:'"/tmp/test.csv" alanlarını listele.',activeRunId}),
+    subagentFactory: () => ({id:spec,chat}),
+  });
+  const request = (id = spec, tools: string[] = []) => f.request("subagent.chat", [id, {tools}]);
+  await expect(request()).resolves.toEqual({text:"ok"});
+  await expect(request("auto-local")).rejects.toThrow(/Invalid subagent/);
+  await expect(request("vunemi:other")).rejects.toThrow(/Invalid subagent/);
+  await expect(request(spec, ["files_read"])).rejects.toThrow(/Invalid subagent/);
+  activeRunId = "different";
+  await expect(request()).rejects.toThrow(/Invalid subagent/);
+  expect(chat).toHaveBeenCalledOnce();
 });

@@ -40,3 +40,14 @@ it('does not turn a new attachment into continuation of the old task',async()=>{
 it('does not implicitly resume in unattended runs',async()=>{
  await session().start('Devam et.','local',[],{unattended:true});expect(received[0]?.resumeTask).toBeUndefined();
 });
+
+it("continues a budget-limited task with the original ID and fresh approval", async () => {
+ const [task] = tasksFromEvents([
+  {type:"run.started",runId:"budget",goal:"Research sources",model:"local",at:1},
+  {type:"tool.proposed",runId:"budget",stepId:"s",callId:"a",tool:"search",actionClass:"read",args:{}},
+  {type:"tool.finished",runId:"budget",callId:"a",ok:true,output:"one",durationMs:1},
+  {type:"run.finished",runId:"budget",status:"max_steps",detail:"partial",at:2}
+ ]);
+ await session(task).start("devam et","local");
+ expect(received[0]).toMatchObject({resumeTask:{id:"budget",status:"stopped"},askBeyondRead:true});
+});

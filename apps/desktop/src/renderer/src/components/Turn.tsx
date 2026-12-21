@@ -4,7 +4,7 @@ import { BackgroundCapabilitiesCard } from "./BackgroundCapabilitiesCard.js";
 import { parseBackgroundCapabilities } from "../lib/background-capabilities.js";
 import { copyAnswer } from "../lib/coordinated-design.js";
 import { taskSummary } from "../lib/task-summary.js";
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, CircleStop, FileText, TriangleAlert } from "lucide-react";
 import { Mochi } from "./Mochi.js";
 import { activeTurnAction, draftText, runStats, type CompactionView, type RunView, type StepView } from "../lib/fold.js";
@@ -23,9 +23,32 @@ import { useStore } from "../store.js";
 import { t } from "@vunemi/i18n";
 import {attentionTaskAnchor,focusAttentionTarget} from '../lib/task-attention.js';
 
+// Render variable-height groups only near the viewport. Keep the measured
+// height when a group leaves it so the scroll anchor stays stable.
+export function HistoryWindow({children}:{children:ReactNode}) {
+  const ref=useRef<HTMLDivElement>(null);
+  const [visible,setVisible]=useState(typeof IntersectionObserver==="undefined");
+  const height=useRef(720);
+  useEffect(()=>{
+    const node=ref.current;
+    if(!node || typeof IntersectionObserver==="undefined")return;
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries){
+        if(!entry.isIntersecting && node.childElementCount && entry.boundingClientRect.height>0)
+          height.current=entry.boundingClientRect.height;
+        setVisible(entry.isIntersecting || node.contains(document.activeElement));
+      }
+    },{rootMargin:"800px"});
+    observer.observe(node);
+    return ()=>observer.disconnect();
+  },[]);
+  return <div ref={ref} className="space-y-3" style={visible?undefined:{height:height.current}}>{visible?children:null}</div>;
+}
+
 /** One exchange: what the user asked, and everything the agent did about it. */
 export const Turn = memo(function Turn({ run, replies, task, recovery = false, active = false }: { active?: boolean; run: RunView; replies?: string[]; task?: TaskRecord; recovery?: boolean }) {
   useStore(s => s.locale);
+  const [historyOpen,setHistoryOpen]=useState(false);
   const sessionId=useStore(s=>s.sessions.current);
   const attentionTarget=useStore(s=>s.attentionTarget);
   useEffect(()=>{
@@ -83,9 +106,13 @@ export const Turn = memo(function Turn({ run, replies, task, recovery = false, a
         {task && <TaskSummary task={task} recovery={recovery} anchor={!task.waitingPlan||action?.kind!=='plan'} />}
         {promoteCapabilities && latestCapabilities && <BackgroundCapabilitiesCard capabilities={latestCapabilities} />}
         {run.plan && action?.kind!=="plan" && (run.plan.status !== "accepted" || !task) && <PlanCard plan={run.plan} readOnly />}
-        {history.length > 0 && <details className="group rounded-lg px-1 py-1">
+        {history.length > 0 && <details onToggle={e=>setHistoryOpen(e.currentTarget.open)} className="group rounded-lg px-1 py-1">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded text-[12px] text-faint outline-none hover:text-muted focus-visible:ring-2 focus-visible:ring-ember"><ChevronRight size={12} aria-hidden="true" className="group-open:rotate-90" />{t("chatTask.history")}</summary>
-          <div className="mt-3 space-y-3">{history.map(step => <Step key={step.stepId} step={step} streaming={false} isAnswer={false} showFiles={showFiles} excludedCalls={excludedCalls} excludedChoices={excludedChoices} capabilityCallId={visibleCapabilityCallId} />)}</div>
+          {(history.length<=30 || historyOpen) && <div className="mt-3 space-y-3">
+            {history.length<=30 ? history.map(step => <Step key={step.stepId} step={step} streaming={false} isAnswer={false} showFiles={showFiles} excludedCalls={excludedCalls} excludedChoices={excludedChoices} capabilityCallId={visibleCapabilityCallId} />) :
+              Array.from({length:Math.ceil(history.length/12)},(_,i)=>
+                <HistoryWindow key={i}>{history.slice(i*12,i*12+12).map(step => <Step key={step.stepId} step={step} streaming={false} isAnswer={false} showFiles={showFiles} excludedCalls={excludedCalls} excludedChoices={excludedChoices} capabilityCallId={visibleCapabilityCallId} />)}</HistoryWindow>)}
+          </div>}
         </details>}
         {foreground.map((step) => (
           <Step key={step.stepId} step={step} streaming={live && step === last} isAnswer={step === answerStep} quoteOrigin={step===answerStep?{sessionId,runId:run.runId,stepId:step.stepId,raw:step.text}:undefined} showFiles={showFiles} excludedCalls={excludedCalls} excludedChoices={excludedChoices} capabilityCallId={visibleCapabilityCallId} />
@@ -308,7 +335,7 @@ function Footer({ run }: { run: RunView }) {
       <summary className="cursor-pointer rounded focus-visible:ring-2 focus-visible:ring-ember">{t("turn.details")}</summary>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
       <Mochi size={12} face={false} className="text-ember/70" />
-      <span className="font-medium text-muted">{shortModelName(run.model)}</span>
+      <span className="font-medium text-muted">{run.analysisModels?.map(id => shortModelName(id)).join(" → ") ?? shortModelName(run.model)}</span>
       <span>·</span>
       <span className="tabular-nums">{parts.join(" · ")}</span>
       </div>

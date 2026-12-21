@@ -3,10 +3,10 @@ import { createNativeRecipeSlice, type NativeRecipeState } from "./lib/native-re
 import { acceptsPermissionSnapshot, currentPermissionOffer } from "./lib/task-permissions.js";
 import type { TaskPermissionsSnapshot, TaskPermissionOfferView } from "@vunemi/agent-core";
 import { create } from "zustand";
-import { foldTasks, tasksFromEvents, type QuotedSource, type TaskRecord, type AgentEvent, type ApprovalDecision, type HandoffOutcome, type PlanDecision } from "@vunemi/agent-core";
+import { foldTaskReadBatch, foldTasks, tasksFromEvents, type QuotedSource, type TaskRecord, type AgentEvent, type ApprovalDecision, type HandoffOutcome, type PlanDecision } from "@vunemi/agent-core";
 import type { ArtefactView, ActivityEntry, AutomationLibraryView, ContextInfo, EmbeddedState, EngineView, MentionRef, VunemiApi, ProviderStatus, QueuedMessage, SessionList, VoiceStatus } from "../../shared/ipc.js";
 import { earcon, HeldButton, record, type Recorder } from "./lib/audio.js";
-import { foldEvent, replyText, type RunView } from "./lib/fold.js";
+import { foldReadBatch, foldEvent, replyText, type RunView } from "./lib/fold.js";
 import { lastWords, SentenceCutter, SpeechPlayer } from "./lib/speech.js";
 import { getLocale, setLocale as setI18nLocale, t, type Locale } from "@vunemi/i18n";
 
@@ -235,6 +235,7 @@ interface State extends NativeRecipeState {
   setLocale(locale: Locale): Promise<void>;
   /** Main says the language changed. */
   applyLocale(locale: Locale): void;
+  ingestReads(events: AgentEvent[]): void;
   ingest(event: AgentEvent): void;
   setEmbedded(state: EmbeddedState): void;
   setPaneOpen(open: boolean): void;
@@ -354,8 +355,8 @@ export const useStore = create<State>((set, get) => ({
     const model = current && all.includes(current) ? current : (all[0] ?? null);
     storeModel(model);
     set({ providers, model });
-    // A built-in model loads in the background, so the first message waits less.
-    if (model?.startsWith("vunemi:")) void window.vunemi.engineWarm(model);
+    // Provider discovery also runs at startup. Defer loading until an explicit
+    // selection or a turn that actually needs inference.
     void get().refreshContext();
   },
 
@@ -781,6 +782,11 @@ export const useStore = create<State>((set, get) => ({
     const text = get().dictated;
     if (text !== null) set({ dictated: null });
     return text;
+  },
+
+  ingestReads(events) {
+    // One render per frame. Controls and errors always use the regular path.
+    set(s=>({runs:foldReadBatch(s.runs,events),tasks:foldTaskReadBatch(s.tasks,events)}));
   },
 
   ingest(event) {

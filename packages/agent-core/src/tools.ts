@@ -74,6 +74,8 @@ export interface ToolContext {
   runId?: string;
   /** Engine-assigned identity of this exact tool invocation. */
   callId?:string;
+  /** Main-process only. Restricted to authorized source reads of a table task. */
+  tableRead?: (version:string, load:()=>Promise<Uint8Array>)=>Promise<Uint8Array>;
   /**
    * Pauses the run until the user has done something only they may do
    * (solve a CAPTCHA, log in). `reason` is shown to them, in their language.

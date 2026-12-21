@@ -9,6 +9,7 @@ import { t } from "@vunemi/i18n";
 export type CallStatus = "proposed" | "awaiting" | "running" | "ok" | "error" | "rejected" | "cancelled" | "interrupted";
 
 export interface CallView {
+  subagent?: {model:string; parallel:boolean; serialRetry?:boolean; needsReview?:boolean};
   requestId?:string;
   callId: string;
   tool: string;
@@ -106,6 +107,7 @@ export interface RunView {
   /** Conversations and meetings the user brought in with "@". */
   mentions?: MentionRef[];
   model: string;
+  analysisModels?: string[];
   status: "running" | RunStatus;
   detail?: string;
   startedAt: number;
@@ -203,6 +205,12 @@ function foldIntoRun(run: RunView, e: AgentEvent): RunView {
     case "message.delta":
       return updateStep(run, e.stepId, (s) => ({ ...s, text: s.text + e.text }));
     case "usage":
+      if (e.analysisModel && !run.analysisModels?.includes(e.analysisModel)) {
+        run = { ...run, analysisModels: [...(run.analysisModels ?? []), e.analysisModel] };
+      }
+      // Child requests use separate context windows. Their usage is metered in
+      // the event stream, but does not change the parent context indicator.
+      if (e.subtaskCallId) return run;
       return updateStep({...run,...(!e.stepId.includes(".preflight")&&run.firstTokenMs===undefined&&{firstTokenMs:e.ttftMs})}, e.stepId, (s) => ({
         ...s,
         usage: {
@@ -264,7 +272,8 @@ function foldIntoRun(run: RunView, e: AgentEvent): RunView {
     case "choice.answered":
       return { ...run, steps: run.steps.map((s) => ({ ...s, choices: s.choices.map((c) => c.callId === e.callId ? { ...c, status: "answered" as const, answer: e.text, ...(e.index !== undefined && { index: e.index }) } : c) })) };
     case "tool.started":
-      return updateCall(run, e.callId, (c) => ({ ...c, status: "running" }));
+      return updateCall(run, e.callId, (c) => ({ ...c, status: "running",
+        ...(c.tool==="task_delegate" && e.subagent && {subagent:e.subagent}) }));
     case "tool.finished":
       return updateCall(run, e.callId, (c) => ({
         ...c,
@@ -272,6 +281,8 @@ function foldIntoRun(run: RunView, e: AgentEvent): RunView {
         status: ['rejected','cancelled','interrupted'].includes(c.status) ? c.status : e.ok ? "ok" : "error",
         // What the model was given may be shorter; the user sees all of it.
         output: e.display ?? e.output,
+        ...(c.subagent && e.subtask && { subagent: { ...c.subagent,
+          serialRetry: e.subtask.serialRetry, needsReview: !!e.subtask.checkSources?.length } }),
         ...(e.flagged && { flagged: e.flagged }),
         ...(e.artifact && { artifact: e.artifact }),
         ...(e.gallery?.length && { gallery: e.gallery }),
@@ -351,21 +362,23 @@ function decisionStatus(d: ApprovalDecision): CallStatus {
 }
 
 function updateStep(run: RunView, stepId: string, f: (s: StepView) => StepView): RunView {
-  return { ...run, steps: run.steps.map((s) => (s.stepId === stepId ? f(s) : s)) };
+  const index=run.steps.findLastIndex(s=>s.stepId===stepId);
+  if(index<0)return run;
+  const steps=run.steps.slice();
+  steps[index]=f(steps[index]!);
+  return {...run,steps};
 }
 
 function updateCall(run: RunView, callId: string, f: (c: CallView) => CallView): RunView {
   let stepIndex=-1,callIndex=-1;
   for(let i=run.steps.length-1;i>=0;i--){const j=run.steps[i]!.calls.findLastIndex(c=>c.callId===callId);if(j>=0){stepIndex=i;callIndex=j;break;}}
   if(stepIndex<0)return run;
-  return {
-    ...run,
-    steps: run.steps.map((s,i) =>
-      i===stepIndex
-        ? { ...s, calls: s.calls.map((c,j) => (j===callIndex ? f(c) : c)) }
-        : s,
-    ),
-  };
+  const steps=run.steps.slice();
+  const step=steps[stepIndex]!;
+  const calls=step.calls.slice();
+  calls[callIndex]=f(calls[callIndex]!);
+  steps[stepIndex]={...step,calls};
+  return {...run,steps};
 }
 
 /** Aggregates for the run footer. */
@@ -458,4 +471,26 @@ function producedFiles(callId: string, produced: Produced[]): { id: string; name
   return produced.flatMap((item, n) =>
     item.kind === "file" || item.kind === "download" ? [{ id: `${callId}:${n}`, name: item.path.split("/").pop() || item.path }] : [],
   );
+}
+
+/** Only the active tail changes during a burst of concurrent file reads.
+ * Keep the prefix immutable and reattach it once per presentation frame.
+ * A late completion outside this window must still reach its original card. */
+export function foldReadBatch(runs:RunView[], events:AgentEvent[]):RunView[]{
+  const id=events[0]?.runId;
+  const run=runs.find(r=>r.runId===id);
+  const ordinary=()=>events.reduce(foldEvent,runs);
+  if(!run||run.steps.length<=64||events.length<2)return ordinary();
+  const start=run.steps.length-32;
+  let tail={...run,steps:run.steps.slice(start)};
+  for(const e of events){
+    if(e.runId!==id)return ordinary();
+    if(e.type==="tool.proposed"){
+      if(!e.batchSourceRead||!tail.steps.some(s=>s.stepId===e.stepId))return ordinary();
+    }else if(e.type==="tool.started"||e.type==="tool.finished"){
+      if(!tail.steps.some(s=>s.calls.some(c=>c.callId===e.callId)))return ordinary();
+    }else if(e.type!=="step.started")return ordinary();
+    tail=trackPending(foldIntoRun(tail,e),e);
+  }
+  return runs.map(r=>r===run?{...tail,steps:run.steps.slice(0,start).concat(tail.steps)}:r);
 }

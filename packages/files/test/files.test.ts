@@ -121,6 +121,24 @@ describe("file tools", () => {
     expect(await tool.check?.({path:join(root,"existing.md"),old_text:"old",new_text:"new"} as never)).toBeNull();
   });
 
+  it.skipIf(onWindows).each(["same", "stale", "permissions", "modified"])("revalidates a table read after metadata drift: %s", async kind => {
+    const path = join(root, "table.csv");
+    writeFileSync(path, "id,n\nA,5\n", { mode: 0o600 });
+    const result = tools.get("files_read")!.run({ path, checks: { nonempty: true } } as never, {
+      ...ctx(), callId: "r.table1.call",
+      tableRead: async (_, load) => {
+        const bytes = await load();
+        await new Promise(resolve => setTimeout(resolve, 10));
+        chmodSync(path, 0o400);
+        if (kind !== "permissions") chmodSync(path, 0o600);
+        if (kind === "modified") writeFileSync(path, "id,n\nB,6\n");
+        return kind === "stale" ? Buffer.from("id,n\nC,7\n") : bytes;
+      },
+    });
+    if (kind === "same") await expect(result).resolves.toContain("A,5");
+    else await expect(result).rejects.toThrow(/CSV changed during read/);
+  });
+
   it("rejects malformed CSV before changing the actual file and executes content checks on read", async () => {
     const path = join(root, "report.csv");
     await call("files_write", { path, content: "a,b\n1,33.33\n" });
@@ -403,6 +421,24 @@ describe("file tools", () => {
     const kind = String(await call("files_search", { query: "*.pdf" }));
     expect(kind).toContain("fatura-7429.pdf");
     expect(kind).not.toContain("not.md");
+  });
+
+  it.skipIf(!mac)("isolates a failed PDF read from a valid concurrent read", async () => {
+    writeFileSync(join(root, "ok.pdf"), minimalPdf("Valid report"));
+    writeFileSync(join(root, "broken.pdf"), "not a PDF");
+    const [ok, bad] = await Promise.allSettled(["ok.pdf", "broken.pdf"].map(path => call("files_read", {path})));
+    expect(ok).toMatchObject({status:"fulfilled", value:expect.stringContaining("Valid report")});
+    expect(bad?.status).toBe("rejected");
+  });
+
+  it.skipIf(!mac)("keeps concurrent PDF text attached to the requested file", async () => {
+    const labels = ["First shipment", "Second shipment", "Third shipment", "Fourth shipment"];
+    labels.forEach((label, i) => writeFileSync(join(root, i + ".pdf"), minimalPdf(label)));
+    const results = await Promise.all(labels.map((_, i) => call("files_read", { path: i + ".pdf" })));
+    results.forEach((result, i) => {
+      expect(result).toContain(labels[i]);
+      expect(result).not.toContain(labels[(i + 1) % labels.length]);
+    });
   });
 
   it.skipIf(!mac && !existsSync("/usr/bin/pdftotext"))("reads a PDF's text itself", async () => {

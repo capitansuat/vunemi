@@ -1,4 +1,5 @@
 import { currentPermissionOffer, permissionTarget } from "../lib/task-permissions.js";
+import { SubagentStatus } from "./SubagentStatus.js";
 import { BackgroundCapabilitiesCard } from "./BackgroundCapabilitiesCard.js";
 import { parseBackgroundCapabilities } from "../lib/background-capabilities.js";
 import { useEffect, useState } from "react";
@@ -72,7 +73,7 @@ function CallRow({ call, showFiles, showCapabilities }: { call: CallView; showFi
       >
         <Icon size={14} className={`shrink-0 ${CLASS_TONE[call.actionClass]}`} strokeWidth={2} />
         <span className="min-w-0 flex-1 truncate text-[13px]">
-          <span className="text-fg">{toolLabel(call.tool, call.status)}</span>
+          <span className="text-fg">{call.subagent ? t("model.sources.agentLabel") : toolLabel(call.tool, call.status)}</span>
           {detail && <span className="ml-2 text-faint">{detail}</span>}
         </span>
         <StatusGlyph call={call} />
@@ -83,6 +84,7 @@ function CallRow({ call, showFiles, showCapabilities }: { call: CallView; showFi
           <ChevronRight size={13} className={`shrink-0 text-faint transition-transform ${open ? "rotate-90" : ""}`} />
         )}
       </button>
+      {call.subagent && <SubagentStatus key={call.callId} agent={call.subagent} live={call.status==="running"} />}
       {capabilities && <div className="border-t border-line px-3 py-2"><BackgroundCapabilitiesCard capabilities={capabilities} /></div>}
       {call.status === "error" && call.output && (
         <p className="selectable border-t border-line px-3 py-2 text-[12px] leading-snug text-danger">
@@ -184,6 +186,18 @@ export function AutomationSetupCard({ call }: { call: CallView }) {
   );
 }
 
+function TableApprovalTiming({ call }: { call: CallView }) {
+  useEffect(()=>{
+    if(!/^.+\.table\d+\.call$/.test(call.callId) || call.tool!=="files_write" || typeof requestAnimationFrame==="undefined")return;
+    let second=0;
+    const first=requestAnimationFrame(()=>{second=requestAnimationFrame(()=>{
+      if(document.visibilityState==="visible")console.info("vunemi-table-painted "+Date.now());
+    });});
+    return ()=>{cancelAnimationFrame(first);cancelAnimationFrame(second);};
+  },[call.callId,call.tool]);
+  return null;
+}
+
 export function ApprovalCard({ call }: { call: CallView }) {
   const renderedOwner=currentActionOwner(useStore.getState(),'approval',call);
   const current=()=>renderedOwner?currentActionOwner(useStore.getState(),'approval',call,renderedOwner):undefined;
@@ -247,6 +261,7 @@ export function ApprovalCard({ call }: { call: CallView }) {
 
   return (
     <div role="alert" className="rounded-xl border border-warn-line bg-warn-soft p-3.5">
+      {call.tool === "files_write" && <TableApprovalTiming call={call} />}
       <div className="flex items-center gap-2 text-[12px] font-medium text-warn">
         <Hand size={14} strokeWidth={2.2} />
         {call.switchedOff ? t("call.switchedOffTitle") : t("call.approvalNeeded")}

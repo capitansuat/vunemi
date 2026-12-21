@@ -17,7 +17,7 @@ import type {AtomicMoveAdapter} from './safe-move.js';
  */
 
 import { execFile } from "node:child_process";
-import { closeSync, mkdirSync, openSync, readdirSync, rmdirSync, readFileSync, readSync, renameSync, statSync, writeFileSync, existsSync, rmSync, type Stats } from "node:fs";
+import { constants,fstatSync,lstatSync,read as readAsync, closeSync, mkdirSync, openSync, readdirSync, rmdirSync, readFileSync, readSync, renameSync, statSync, writeFileSync, existsSync, rmSync, type Stats } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, relative } from "node:path";
 import { promisify } from "node:util";
@@ -167,22 +167,23 @@ function modified(path: string): number {
 const DOCUMENT_KINDS = new Set(["pdf", "docx", "doc", "xlsx", "xls", "pptx", "ppt", "txt", "csv", "rtf", "pages", "numbers", "key", "jpg", "jpeg", "png", "heic"]);
 
 export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJournalPath, moveAdmission, moveGuard, archives, mdfind = "/usr/bin/mdfind", programs = ALLOWED }: FileToolOptions): ToolDef[] {
+  const readPdf = pdfBatches(roots);
   const shadow = new Shadow(shadowDir);
   const short = (path: string) => path.replace(homedir(), "~");
 
   const tools: ToolDef[] = [
     {
       name: "files_list",
-      description: "List a folder the user has opened to Vunemi. With no path, lists those folders themselves.",
+      description: "List an allowed folder. Omit path for allowed roots.",
       parameters: {
         type: "object",
-        properties: { path: { type: "string", description: "Folder to list. Omit to see the open folders." } },
+        properties: { tableListing:{type:"boolean"}, path: { type: "string" } },
       },
       actionClass: "read",
       async preview(args: { path?: string }) {
         return args.path ? t("files.preview.list", { path: short(String(args.path)) }) : t("files.preview.listRoots");
       },
-      async run(args: { path?: string }) {
+      async run(args: { path?: string; tableListing?: boolean }) {
         if (!args.path) {
           // Both names: the one on disk, and the one Finder shows the user.
           return `Folders open to Vunemi:\n${roots
@@ -200,7 +201,7 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
         // Newest first: in a big folder the first names on disk are rarely the
         // ones asked about, and a cut list has to say it was cut.
         const entries = all
-          .slice(0, MAX_LIST_LOOKED_AT)
+          .slice(0, args.tableListing===true ? 10000 : MAX_LIST_LOOKED_AT)
           .map((e) => {
             try {
               const { size, mtime } = statSync(join(dir, e.name));
@@ -210,7 +211,7 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
             }
           })
           .sort((a, b) => b.at - a.at)
-          .slice(0, MAX_LIST);
+          .slice(0, args.tableListing===true ? 10000 : MAX_LIST);
         const lines = entries.map(({ e, size, at }) => {
           if (e.isDirectory()) return `${e.name}/`;
           return size === null ? e.name : `${e.name}\t${bytes(size)}\t${new Date(at).toISOString().slice(0, 10)}`;
@@ -293,7 +294,7 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
       description: "Read files. checks: nonempty/contains/excludes; rows CSV only; lines omit final newline.",
       parameters: {
         type: "object",
-        properties: { path: { type: "string" }, checks: { type: "object", properties: { contains: { type: "array", items: { type: "string" } }, excludes: { type: "array", items: { type: "string" } }, rows: { type: "integer" }, lines: {type:"integer"}, nonempty: {type:"boolean"} } } },
+        properties: { path: { type: "string" }, flatSheet: {type:"boolean"}, checks: { type: "object", properties: { contains: { type: "array", items: { type: "string" } }, excludes: { type: "array", items: { type: "string" } }, rows: { type: "integer" }, lines: {type:"integer"}, nonempty: {type:"boolean"} } } },
         required: ["path"],
       },
       actionClass: "read",
@@ -302,7 +303,7 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
       async preview(args: { path: string }) {
         return t("files.preview.read", { path: short(String(args.path)) });
       },
-      async run(args: { path: string; checks?: TextChecks }, ctx) {
+      async run(args: { path: string; flatSheet?: boolean; checks?: TextChecks }, ctx) {
         // "read": a file the user attached is readable wherever it is.
         const file = roots.resolve(args.path, "read");
         const stat = statOrExplain(file, short, roots);
@@ -325,9 +326,11 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
         }
         let text: string;
         if (ext === ".xlsx" || ext === ".pptx" || (ext === ".docx" && platform.documentText === "portable")) {
-          text = await readOffice(file, ext, ctx.signal);
+          text = await readOffice(file, ext, ctx.signal, args.flatSheet===true);
         } else if (ext === ".pdf" || TEXTUTIL_READS.has(ext)) {
-          text = await documentText(file, ext, ctx.signal);
+          text = ext===".pdf" && platform.documentText!=="portable" && ctx.runId && ctx.signal && stat.size<2*1024*1024
+            ? await readPdf(ctx.runId,file,ctx.signal,ctx.assertToolActive)
+            : await documentText(file, ext, ctx.signal);
           if (text.trim() === "") {
             return ext === ".pdf"
               ? `${short(file)} has no selectable text; it may be a scanned document.`
@@ -337,7 +340,54 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
           // Only as much as can be shown: a large file isn't read whole to show its start.
           assertPreparedFileRead(args);
           ctx.assertToolActive?.();
-          const head = readPreparedFile(args,Math.min(stat.size,MAX_READ_CHARS*4)) ?? readStart(file, Math.min(stat.size, MAX_READ_CHARS * 4));
+          const limit=Math.min(stat.size,MAX_READ_CHARS*4);
+          const csv=ext===".csv" && args.checks?.nonempty;
+          const load=async()=>readPreparedFile(args,limit) ?? (csv ? readCsvStart(file,limit) : readStart(file,limit));
+          let head:Buffer;
+          if(csv && ctx.tableRead && ctx.callId?.match(/\.table\d+\.call$/) && limit===stat.size && limit<=65536){
+            // Even on a hit require current read access and an unchanged file identity.
+            const fd=openSync(file,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+            try{
+              const identity=(s:ReturnType<typeof fingerprint>)=>JSON.stringify([file,s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs],(_,v)=>typeof v==="bigint"?String(v):v);
+              function fingerprint(){return fstatSync(fd,{bigint:true});}
+              const before=fingerprint();
+              if(!before.isFile() || before.size!==BigInt(limit))throw Error("CSV changed before read");
+              const version=identity(before);
+              head=Buffer.from(await ctx.tableRead(version,load));
+              if(head.length!==limit)throw Error("CSV changed during read: incomplete bytes");
+              let after=fingerprint();
+              const pathState=lstatSync(file,{bigint:true});
+              if(!pathState.isFile() || pathState.ino!==before.ino || pathState.dev!==before.dev)
+                throw Error("CSV changed during read: path identity");
+              // A metadata-only update can arrive between fstat and lstat.
+              // Reconcile once, on the pinned file only. A second change fails.
+              if(identity(after)!==identity(pathState)){
+                after=fingerprint();
+                if(identity(after)!==identity(pathState))throw Error("CSV changed during read: unstable path");
+              }
+              const current=identity(after);
+              if(version!==current){
+                if(before.size!==after.size)throw Error("CSV changed during read: size");
+                if(before.mtimeNs!==after.mtimeNs)throw Error("CSV changed during read: mtime");
+                // A metadata update can race readback. Require unchanged access
+                // and the same bytes from a fresh, non-cached descriptor.
+                if(before.mode!==after.mode || before.uid!==after.uid || before.gid!==after.gid ||
+                   before.nlink!==after.nlink || before.dev!==after.dev || before.ino!==after.ino)
+                  throw Error("CSV changed during read: metadata");
+                ctx.assertToolActive?.();
+                assertPreparedFileRead(args);
+                const check=openSync(file,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+                try{
+                  const fresh=Buffer.alloc(limit);
+                  if(identity(fstatSync(check,{bigint:true}))!==current ||
+                     readSync(check,fresh,0,limit,0)!==limit || !fresh.equals(head) ||
+                     identity(fstatSync(check,{bigint:true}))!==current)
+                    throw Error("CSV changed during read: metadata recheck");
+                }finally{closeSync(check);}
+                if(current!==identity(lstatSync(file,{bigint:true})))throw Error("CSV changed during read: path identity");
+              }
+            }finally{closeSync(fd);}
+          }else head=await load();
           ctx.assertToolActive?.();
           assertPreparedFileRead(args);
           if (binary(head)) {
@@ -737,6 +787,22 @@ function archiveTools(archives: ArchiveTools, roots: Roots, short: (path: string
   ];
 }
 
+// Pin the resolved file before yielding. Scoped reads keep their own checked descriptor.
+async function readCsvStart(file:string,length:number):Promise<Buffer> {
+  const fd=openSync(file,"r");
+  try {
+    const data=Buffer.alloc(length);
+    let offset=0;
+    while(offset<length) {
+      const n=await new Promise<number>((resolve,reject)=>
+        readAsync(fd,data,offset,length-offset,offset,(err,count)=>err?reject(err):resolve(count)));
+      if(!n) throw Error("CSV changed during read");
+      offset+=n;
+    }
+    return data;
+  } finally { closeSync(fd); }
+}
+
 function readStart(file: string, length: number): Buffer {
   const buffer = Buffer.alloc(length);
   const fd = openSync(file, "r");
@@ -902,6 +968,64 @@ export function similarNames(wanted: string, names: string[], limit = 5): string
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((c) => c.name);
+}
+
+// Amortize PDFKit startup for up to four already authorized, concurrent reads.
+// Never share pending work across tool registries or runs, or cache file text.
+const PDF_BATCH = `function run(argv) {
+  ObjC.import("PDFKit");
+  return JSON.stringify(argv.map(function(path) {
+    const doc = $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(path));
+    if (doc.isNil()) throw new Error("PDF could not be opened");
+    const text = doc.string;
+    return text.isNil() ? "" : ObjC.unwrap(text);
+  }));
+}`;
+function pdfBatches(roots: Roots) {
+  type Item={file:string;signal:AbortSignal;guard:(()=>void)|undefined;resolve:(text:string|Promise<string>)=>void;reject:(e:unknown)=>void};
+  const waiting=new Map<string, Item[]>();
+  function check(item:Item) {
+    item.signal.throwIfAborted();
+    item.guard?.();
+    if(roots.resolve(item.file,"read")!==item.file)throw Error("PDF path changed");
+  }
+  function single(item:Item) {
+    try {check(item);item.resolve(documentText(item.file,".pdf",item.signal));}
+    catch(error){item.reject(error);}
+  }
+  async function batch(items:Item[]) {
+    try {
+      items.forEach(check);
+      const {stdout}=await exec("/usr/bin/osascript",["-l","JavaScript","-e",PDF_BATCH,...items.map(x=>x.file)],{
+        signal:AbortSignal.any(items.map(x=>x.signal)), timeout:READ_TIMEOUT_MS,maxBuffer:16*1024*1024,
+        env:{PATH:"/usr/bin:/bin",HOME:homedir(),LANG:process.env.LANG??"tr_TR.UTF-8"}
+      });
+      const out=JSON.parse(stdout);
+      if(!Array.isArray(out)||out.length!==items.length||out.some(v=>typeof v!=="string"))throw Error("Invalid PDF batch");
+      items.forEach(check);
+      items.forEach((item,i)=>item.resolve(out[i]));
+    } catch { items.forEach(single); }
+  }
+  return (id:string,file:string,signal:AbortSignal,guard?:()=>void)=>new Promise<string>((resolve,reject)=>{
+    const item={file,signal,guard,resolve,reject};
+    const pending=waiting.get(id);
+    if(pending){
+      pending.push(item);
+      if(pending.length===4){
+        waiting.delete(id);
+        void batch(pending);
+      }
+      return;
+    }
+    const items=[item];
+    waiting.set(id,items);
+    setTimeout(()=>{
+      if(waiting.get(id)!==items)return;
+      waiting.delete(id);
+      if(items.length===1)single(item);
+      else void batch(items);
+    },12);
+  });
 }
 
 /** A document's text, read without writing anything anywhere. */

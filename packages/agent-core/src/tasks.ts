@@ -15,6 +15,9 @@ export interface TaskOperation {
   runId: string; callId: string; tool: string; actionClass: ActionClass;
   fileEvidence?: { path: string; paths?:string[]; kind: "source-read" | "write" | "verified-read"; checks?: Record<string, unknown>; review?: {version:1; fingerprint:string; mode:"independent"|"reused"} };
   filePath?: string;
+  archiveId?: string;
+  nextCursorHash?: string | null;
+  subtask?: import("./subtask.js").SubtaskResult;
   outcomeEvidence?:OutcomeEvidence;
   outcomeBound?:boolean;
   outcomeRequestHash?:string;
@@ -36,7 +39,7 @@ export interface TaskProgressInput {
 }
 /** A projection of the existing local event stream, not a second source of truth. */
 export function tasksFromEvents(events: readonly AgentEvent[]): TaskRecord[] {
-  return events.reduce(foldTasks, [] as TaskRecord[]);
+  return foldTaskReadBatch([], events);
 }
 
 const TRACKED = new Set([
@@ -46,7 +49,26 @@ const TRACKED = new Set([
 ]);
 
 /** Deltas and model turns never imply that a planned user action was completed. */
+// Transfer the index along one immutable branch. Replays from older
+// snapshots rebuild their own index and retain duplicate detection.
+const readIndices=new WeakMap<TaskRecord,Map<string,number>>();
 export function foldTasks(tasks: TaskRecord[], event: AgentEvent): TaskRecord[] {
+  return foldTaskEvent(tasks,event);
+}
+
+// Only intermediate task records in this synchronous reduction own their
+// operations array. Never mutate a previously published snapshot or operation.
+export function foldTaskReadBatch(tasks: TaskRecord[], events: readonly AgentEvent[]): TaskRecord[] {
+  return events.reduce(createPrivateTaskReducer(), tasks);
+}
+
+// One reducer per run. Never publish intermediate states or reuse it across branches.
+export function createPrivateTaskReducer() {
+  const owned = new WeakSet<TaskRecord>();
+  return (tasks: TaskRecord[], event: AgentEvent) => foldTaskEvent(tasks, event, owned);
+}
+
+function foldTaskEvent(tasks: TaskRecord[], event: AgentEvent, owned?:WeakSet<TaskRecord>): TaskRecord[] {
   if (!TRACKED.has(event.type)) return tasks;
   if (event.type === "run.started") {
     const prior = event.taskId ? tasks.find(t => t.id === event.taskId) : undefined;
@@ -66,10 +88,27 @@ export function foldTasks(tasks: TaskRecord[], event: AgentEvent): TaskRecord[] 
   }
   const index = tasks.findIndex(t => t.activeRunId === event.runId);
   if (index < 0) return tasks;
-  const task = structuredClone(tasks[index]!);
+  const previous=tasks[index]!;
+  // A fresh table read only changes one operation. Resumed tasks still need
+  // the full copy because a reread can also reconcile earlier operations.
+  const batch=previous.runIds.length===1 && event.type==="tool.proposed" &&
+    event.batchSourceRead && event.tool==="files_read" && event.actionClass==="read";
+  const indices=batch ? readIndices.get(previous) ?? new Map(previous.operations.map((op,i)=>[op.callId,i])) : undefined;
+  const opIndex=indices && event.type==="tool.proposed" ? indices.get(event.callId) ?? -1 : "callId" in event ? previous.operations.findLastIndex(o=>o.runId===event.runId && o.callId===event.callId) : -1;
+  const priorOp=previous.operations[opIndex];
+  const simpleRead=previous.runIds.length===1 && (
+    (event.type==="tool.proposed" && event.batchSourceRead && event.tool==="files_read") ||
+    ((event.type==="tool.started" || event.type==="tool.finished") &&
+      priorOp?.tool==="files_read" && priorOp.actionClass==="read"));
+  const task = simpleRead && "callId" in event
+    ? {...previous,outputs:previous.outputs.slice(),operations:owned?.has(previous)?previous.operations:previous.operations.slice()}
+    : event.type==="task.progress" ? {...previous,steps:structuredClone(previous.steps)}
+    : structuredClone(previous);
   if (["completed", "finished", "needs_review", "interrupted", "stopped", "failed"].includes(task.status)) return tasks;
   if ("at" in event) task.updatedAt = event.at;
-  const operation = "callId" in event ? task.operations.find(o => o.runId === event.runId && o.callId === event.callId) : undefined;
+  if(simpleRead)owned?.add(task);
+  if(simpleRead && priorOp)task.operations[opIndex]={...priorOp};
+  const operation = task.operations[opIndex];
   switch (event.type) {
     case "plan.proposed":
       task.waitingPlan = true;
@@ -111,6 +150,10 @@ export function foldTasks(tasks: TaskRecord[], event: AgentEvent): TaskRecord[] 
       break;
     case "tool.finished":
       if (operation) operation.status = operation.status === "rejected" ? "rejected" : event.ok ? "completed" : event.deliveryUnknown ? "unknown" : "failed";
+      if (operation?.actionClass==="read" && event.ok && event.nextCursorHash!==undefined)
+        operation.nextCursorHash=event.nextCursorHash;
+      if (operation?.tool === "task_delegate" && event.ok && event.subtask) operation.subtask = structuredClone(event.subtask);
+      if (operation && event.ok && event.archiveId && /^o[0-9]+$/.test(event.archiveId)) operation.archiveId = event.archiveId;
       if (operation && event.ok && event.fileEvidence) operation.fileEvidence = structuredClone(event.fileEvidence);
       if(operation&&event.ok&&!operation.fileEvidence&&operation.filePath&&['document_make','sheet_make','slides_make','document_edit','document_convert','slides_edit'].includes(operation.tool)&&event.produced?.some(o=>o.kind==='file'&&o.path===operation.filePath))operation.fileEvidence={path:operation.filePath,kind:'write'};
       if(operation&&event.ok&&validOutcomeEvidence(event.outcomeEvidence,operation.tool))operation.outcomeEvidence=structuredClone(event.outcomeEvidence);
@@ -119,7 +162,7 @@ export function foldTasks(tasks: TaskRecord[], event: AgentEvent): TaskRecord[] 
         for(const prior of task.operations)if(prior.runId!==event.runId&&prior.status==='unknown'&&prior.tool==='desktop_background_describe'&&prior.actionClass==='read')
           prior.status='cancelled'; // Superseded read, never a fabricated successful receipt or an input retry.
       }
-      if(operation?.tool==="files_read" && operation.actionClass==="read" && event.ok && event.fileEvidence && event.fileEvidence.kind!=="write"){
+      if(task.runIds.length>1 && operation?.tool==="files_read" && operation.actionClass==="read" && event.ok && event.fileEvidence && event.fileEvidence.kind!=="write"){
         for(const prior of task.operations)if(prior.runId!==event.runId && prior.status==="unknown" && prior.tool==="files_read" && prior.actionClass==="read" && prior.filePath===event.fileEvidence.path)
           prior.status="cancelled"; // Superseded by a real reread, never a fake success receipt.
       }
@@ -136,7 +179,7 @@ export function foldTasks(tasks: TaskRecord[], event: AgentEvent): TaskRecord[] 
       const step = task.steps[event.step - 1]!;
       step.status = event.status;
       step.evidence = event.status === "completed" ? event.evidenceCallIds.length ? "tool_result" : "reported" : "none";
-      step.receipts = event.evidenceCallIds.map(callId => ({ runId: task.operations.find(o => o.callId === callId)!.runId, callId }));
+      step.receipts = event.evidenceCallIds.map(callId => ({ runId: resolveReceipt(task,callId)!.runId, callId }));
       if (event.note) step.note = event.note; else delete step.note;
       break;
     }
@@ -149,18 +192,51 @@ export function foldTasks(tasks: TaskRecord[], event: AgentEvent): TaskRecord[] 
         else if (op.status === "running" || op.status === "waiting_user") op.status = "unknown";
         else if (["proposed", "approved", "waiting_approval"].includes(op.status)) op.status = "cancelled";
       }
-      const uncertain = task.operations.some(o => o.status === "unknown" || o.status === "completed" && requiresOutcomeEvidence(o.tool) && !validOutcomeEvidence(o.outcomeEvidence,o.tool));
+      const assessment = assessRequirements(task);
+      const uncertain = assessment.uncertain.length > 0;
       if (event.status === "done") {
         if (!task.planAccepted && task.steps.every(s => s.status === "pending") && task.operations.length === 0) {
           task.steps[0]!.status = "completed"; task.steps[0]!.evidence = "reported";
           task.status = "finished";
-        } else task.status = !uncertain && task.steps.length > 0 && task.steps.every(s => s.status === "completed" && s.evidence === "tool_result") ? "completed" : "needs_review";
-      } else task.status = uncertain ? "interrupted" : event.status === "stopped" ? "stopped" : "failed";
+        } else task.status = !uncertain && task.steps.length > 0 && !assessment.remaining.length ? "completed" : "needs_review";
+      } else task.status = uncertain ? "interrupted" : (event.status === "stopped" || event.status === "max_steps") ? "stopped" : "failed";
       return tasks.map((t, i) => i === index ? task : t);
     }
   }
-  task.status = task.paused ? "paused" : task.waitingPlan ? "waiting_approval" : task.operations.some(o => o.runId === task.activeRunId && o.status === "waiting_approval") ? "waiting_approval" : task.operations.some(o => o.runId === task.activeRunId && o.status === "waiting_user") ? "waiting_user" : "running";
+  const indexCache=indices ?? readIndices.get(previous);
+  if(indexCache && (simpleRead || event.type==="task.progress")){
+    readIndices.delete(previous);
+    if(event.type==="tool.proposed" && !operation)indexCache.set(event.callId,task.operations.length-1);
+    readIndices.set(task,indexCache);
+  }
+  if ((!simpleRead && event.type!=="task.progress") || previous.status!=="running") task.status = task.paused ? "paused" : task.waitingPlan ? "waiting_approval" : task.operations.some(o => o.runId === task.activeRunId && o.status === "waiting_approval") ? "waiting_approval" : task.operations.some(o => o.runId === task.activeRunId && o.status === "waiting_user") ? "waiting_user" : "running";
   return tasks.map((t, i) => i === index ? task : t);
+}
+
+/** Assess each requirement against the recorded execution, independently of model prose. */
+export function assessRequirements(task:TaskRecord) {
+  const evidence = new Map(task.operations.map(op => [JSON.stringify([op.runId,op.callId]),op]));
+  const remaining = task.steps.flatMap((step,index) => {
+    const supported = step.status==="completed" && step.evidence==="tool_result" && step.receipts.length>0 &&
+      step.receipts.every(receipt => {
+        const op=evidence.get(JSON.stringify([receipt.runId,receipt.callId]));
+        return op && task.runIds.includes(op.runId) && op.status==="completed" && !isTrackingTool(op.tool) &&
+          (!requiresOutcomeEvidence(op.tool) || validOutcomeEvidence(op.outcomeEvidence,op.tool));
+      });
+    return supported ? [] : [{step:index+1,title:step.title}];
+  });
+  const uncertain = task.operations.filter(o => o.status==="unknown" ||
+    o.status==="completed" && requiresOutcomeEvidence(o.tool) && !validOutcomeEvidence(o.outcomeEvidence,o.tool));
+  return {remaining,uncertain};
+}
+
+// Providers can restart their ID counter on resume. Never bind a fresh
+// observation to an older receipt with the same short ID.
+function resolveReceipt(task:TaskRecord,id:string) {
+  const current=task.operations.findLast(o=>o.runId===task.activeRunId && o.callId===id);
+  if(current)return current;
+  const matches=task.operations.filter(o=>task.runIds.includes(o.runId)&&o.callId===id);
+  return matches.find(o=>o.runId===task.activeRunId) ?? (matches.length===1 ? matches[0] : undefined);
 }
 
 /** Completion receipts support a claim; they do not prove the output's properties. */
@@ -173,7 +249,7 @@ export function validateTaskProgress(task: TaskRecord, runId: string, input: Tas
   const workflow=outcomeWorkflow(task.goal);
   const owned=!!workflow;
   for (const id of input.evidenceCallIds ?? []) {
-    const op = task.operations.find(o => task.runIds.includes(o.runId) && o.callId === id);
+    const op = resolveReceipt(task,id);
     if (!op || op.status !== "completed" || isTrackingTool(op.tool)) throw new Error("Evidence must reference a successful work tool call in this task.");
     if(owned&&input.status=== "completed"&&(!op.outcomeBound||!validOutcomeEvidence(op.outcomeEvidence,op.tool)))throw new Error("This workflow requires independently verified evidence for its exact requested target.");
     if(requiresOutcomeEvidence(op.tool)&&!validOutcomeEvidence(op.outcomeEvidence,op.tool))throw new Error("This call only reports delivery; independently verified outcome evidence is required. Do not repeat the mutation.");
@@ -182,7 +258,7 @@ export function validateTaskProgress(task: TaskRecord, runId: string, input: Tas
 
 /** Internal guide/control calls cannot serve as work completion evidence. */
 export function isTrackingTool(name: string): boolean {
-  return ["task_update", "ask_choice", "present_options", "tools_open"].includes(name) || /(?:^guide_|_guide$)/.test(name);
+  return ["task_delegate", "task_update", "ask_choice", "present_options", "tools_open"].includes(name) || /(?:^guide_|_guide$)/.test(name);
 }
 
 export function taskProgressTool(): ToolDef<TaskProgressInput> {
@@ -208,14 +284,34 @@ export function taskProgressTool(): ToolDef<TaskProgressInput> {
 }
 
 export function taskResumeContext(task: TaskRecord): string {
+  // Retain all receipts in the event projection. Only the prompt is bounded.
+  const successful = task.operations.filter(o => o.status === "completed" && !isTrackingTool(o.tool)
+    && (!requiresOutcomeEvidence(o.tool) || validOutcomeEvidence(o.outcomeEvidence, o.tool)));
+  // Reserve space for mutations even when followed by many reads. Never truncate an ID.
+  const mutations = successful.filter(o => o.actionClass !== "read").slice(-8);
+  const recent = successful.slice(-20).reverse();
+  const selected = new Set<TaskOperation>();
+  let remaining = 4000;
+  for (const op of [...mutations.reverse(), ...recent]) {
+    if (selected.has(op) || selected.size === 20) continue;
+    const {tool, callId, runId} = op;
+    const size = JSON.stringify({tool, callId, runId}).length + 1;
+    if (size > remaining) continue;
+    remaining -= size;
+    selected.add(op);
+  }
   const snapshot = {
     goal: task.goal,
     steps: task.steps.map((s, i) => ({ step: i + 1, title: s.title, status: s.status, evidence: s.evidence })),
-    successful: task.operations.filter(o => o.status === "completed" && !isTrackingTool(o.tool)&&(!requiresOutcomeEvidence(o.tool)||validOutcomeEvidence(o.outcomeEvidence,o.tool))).map(o => ({ tool: o.tool, callId: o.callId, runId: o.runId })),
+    successful: successful.filter(op => selected.has(op)).map(({tool, callId, runId}) => ({tool, callId, runId})),
+    remainingSteps: assessRequirements(task).remaining.map(s=>s.step),
+    recheckBeforeActing: task.operations.filter(o=>o.status==="unknown" && o.actionClass!=="read")
+      .slice(-12).map(o=>({tool:o.tool,callId:o.callId,doNotRepeat:true})),
+    earlierSuccesses: successful.length - selected.size,
     acknowledgedUnverified: task.operations.filter(o=>o.status==="completed"&&requiresOutcomeEvidence(o.tool)&&!validOutcomeEvidence(o.outcomeEvidence,o.tool)).map(o=>({tool:o.tool,callId:o.callId,reviewNeeded:true,doNotRepeat:true})),
     uncertain: task.operations.filter(o => o.status === "unknown").map(o => ({ tool: o.tool, actionClass: o.actionClass, previousRun: o.runId, callId: o.callId })),
     // Produced metadata is for the user; paths/accounts do not enter the model.
-    outputKinds: task.outputs.map(o => o.kind),
+    outputKinds: [...new Set(task.outputs.map(o => o.kind))],
     planAccepted: task.planAccepted,
   };
   return JSON.stringify(snapshot);

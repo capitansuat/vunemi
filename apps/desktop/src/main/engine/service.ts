@@ -1,4 +1,4 @@
-import { cpus } from "node:os";
+import { cpus, loadavg } from "node:os";
 import { candidates, choose, confirmWinner, fingerprint, measure, TuningProfiles, type TuningProfile } from "./tuning.js";
 import type { RuntimeSettings, TuningScore, TuningView } from "../../shared/ipc.js";
 import { constants, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { isGguf, modelShape, type ModelShape } from "./gguf.js";
 import { ModelStore, projectorFile, type InstalledModel, type PendingDownload, type ToolTest } from "./models.js";
 import { HF, inspectRepo, pickProjector, popularModels, searchModels, type HubOptions, type RepoFile } from "./search.js";
 import type { FitRequest } from "../models/manager.js";
-import { need } from "../models/memory.js";
+import { linuxMemory, macMemory, need } from "../models/memory.js";
 
 /**
  * Everything the rest of main needs from the built-in engine, in one place:
@@ -71,9 +71,37 @@ export interface PreparedModel {
   announce: boolean;
 }
 
+/** Keep room for transient inference buffers alongside the estimated KV cache. */
+export function keepWorkerWarm(available:number|null,pressure:number|null,bytes:number){
+  return pressure===1 && available!==null && Number.isFinite(available) &&
+    bytes>0 && bytes<=4*1024**3 && available>=Math.max(8*1024**3,bytes*2);
+}
+
+export function overlapFits(available:number|null, pressure:number|null, load:number, cores:number, extra:number,
+  busy?:number):boolean {
+  if (available===null || !Number.isFinite(available) || available<extra+1024**3 ||
+      (pressure!==null && pressure!==1) || !Number.isFinite(load) || cores<1) return false;
+  if (busy!==undefined && (!Number.isFinite(busy) || busy<0 || busy>=0.9)) return false;
+  if (load<cores*1.25) return true;
+  // One-minute load lags after a burst. Require both idle CPU and an
+  // additional GiB of headroom before handling a moderate backlog.
+  return load<cores*2 && busy!==undefined && busy<0.65 && available>=extra+2*1024**3;
+}
+
+function cpuSnapshot() {
+  const list=cpus();
+  let idle=0,total=0;
+  for(const {times} of list){
+    idle+=times.idle;
+    total+=times.user+times.nice+times.sys+times.idle+times.irq;
+  }
+  return {idle,total,cores:list.length};
+}
+
 export class EngineService {
   private readonly store: ModelStore;
   private readonly engine: Engine;
+  private readonly subagent: Engine;
   private active: { ctrl: AbortController; view: DownloadView } | null = null;
   private popularRun: Promise<PopularView[]> | null = null;
   /** Trained context lengths read from the files' headers, by path. */
@@ -95,6 +123,13 @@ export class EngineService {
     mkdirSync(opts.dir, { recursive: true });
     this.store = new ModelStore(opts.dir);
     this.profiles = new TuningProfiles(join(opts.dir, "performance.json"));
+    this.subagent = new Engine({
+      binary: opts.binary,
+      isBusy: () => this.holds > 0,
+      pidFile: join(opts.dir, "subagent.pid"),
+      onChange: () => {},
+      idleMs: opts.idleMs ?? 120_000,
+    });
     this.engine = new Engine({
       binary: opts.binary,
       isBusy: () => opts.isBusy() || this.busy(),
@@ -409,6 +444,7 @@ export class EngineService {
 
   async remove(id: string): Promise<void> {
     this.assertNotTuning();
+    if (this.subagent.snapshot.model === id) await this.releaseSubagent();
     if (this.engine.snapshot.model === id) await this.engine.stop();
     this.assertNotTuning();
     this.store.remove(id);
@@ -420,13 +456,126 @@ export class EngineService {
    * need nothing. Only the conversation passes `announce`: a context lowered
    * by a warm-up or a check still reaches its next run.
    */
-  async prepare(spec: string, opts: { announce?: boolean } = {}): Promise<PreparedModel | null> {
+  async prepare(spec: string, opts: { announce?: boolean; compactGrid?:boolean } = {}): Promise<PreparedModel | null> {
     if (!spec.startsWith(PREFIX)) return null;
     while (this.tuning) await this.tuning.done;
-    return this.hold(() => this.load(spec, opts.announce === true));
+    if(this.retainedWorker && !this.busy())await this.releaseSubagent();
+    return this.hold(() => this.load(spec, opts.announce === true,opts.compactGrid===true));
   }
 
-  private async load(spec: string, announce: boolean): Promise<PreparedModel> {
+  // A dependent review cannot run until the draft has completed. Avoid
+  // mapping another model for a short verdict beside a large resident.
+  async allowReviewer(spec:string):Promise<boolean>{
+    if(this.mapped()>=16*1024**3)return false;
+    return this.canOverlap(spec);
+  }
+
+  async canOverlap(spec:string):Promise<boolean> {
+    if(this.tuning || this.holds || this.engine.snapshot.state==="starting")return false;
+    let extra=0;
+    if(spec.startsWith(PREFIX)){
+      const id=spec.slice(PREFIX.length);
+      const m=this.store.get(id);
+      if(!m || this.engine.endpoint(id))return false;
+      if(!this.subagent.endpoint(id))
+        extra=need(m.size,this.shapeOf(this.store.pathOf(m)).kvBytesPerToken,Math.min(16384,this.contextOf(m)));
+    }
+    const reader=process.platform==="darwin"?macMemory():linuxMemory();
+    const before=cpuSnapshot();
+    const [available,pressure]=await Promise.all([reader.available(),reader.pressure(),
+      new Promise<void>(resolve=>setTimeout(resolve,100))]);
+    const after=cpuSnapshot();
+    if (this.tuning || this.holds || after.cores!==before.cores) return false;
+    const delta=after.total-before.total;
+    const busy=delta>0 ? 1-(after.idle-before.idle)/delta : undefined;
+    // Reserve extra scratch space for a large parent during concurrent inference.
+    const reserve=this.mapped()>=16*1024**3 ? 3*1024**3 : 0;
+    return (process.platform!=="darwin" || pressure===1) && overlapFits(available,pressure,loadavg()[0]!,after.cores,extra+reserve,busy);
+  }
+
+  residentSpec() {
+    const current=this.engine.loaded();
+    return current ? PREFIX+current.id : undefined;
+  }
+
+  private lastColdStart?: {spec:string; ms:number};
+  subagentLoadMs(spec:string|undefined) {
+    if (!spec || this.lastColdStart?.spec!==spec || this.subagentResident()?.model===spec ||
+        this.engine.endpoint(spec.slice(PREFIX.length))) return 0;
+    return this.lastColdStart.ms;
+  }
+
+  subagentResident() {
+    const current=this.subagent.loaded();
+    const pid=this.subagent.pid();
+    const m=current && this.store.get(current.id);
+    return m && pid ? {pid,model:PREFIX+m.id,mapped:m.size} : null;
+  }
+
+  /** Only delegated inference launches this text-only server. Never replace the parent. */
+  async prepareSubagent(spec: string, signal: AbortSignal): Promise<Endpoint | null> {
+    signal.throwIfAborted();
+    if (!spec.startsWith(PREFIX)) return null;
+    this.assertNotTuning();
+    const id = spec.slice(PREFIX.length);
+    const m = this.store.get(id);
+    if (!m) throw new Error(t("engine.error.missing"));
+    const path = this.store.pathOf(m);
+    // A previous chat can still be resident when the main provider is external.
+    const resident = this.engine.endpoint(id);
+    if (resident) return resident;
+    if(this.retainedWorker){
+      const reader=process.platform==="darwin"?macMemory():linuxMemory();
+      const [available,pressure]=await Promise.all([reader.available(),reader.pressure()]).catch(()=>[null,null] as const);
+      signal.throwIfAborted();
+      if(this.subagent.loaded()?.id!==id || !keepWorkerWarm(available,pressure,m.size))await this.releaseSubagent();
+      this.retainedWorker=false;
+    }
+    const wanted = Math.min(16_384, this.contextOf(m));
+    const loaded = this.subagent.loaded();
+    if (loaded?.id === id && loaded.path === path) return this.subagent.ensure(loaded, signal);
+    const kv = this.shapeOf(path).kvBytesPerToken;
+    const fit = await this.opts.manager?.fit({ wanted, need: context => need(m.size, kv, context) });
+    signal.throwIfAborted();
+    // A platform may have no live pressure telemetry. Bound the combined
+    // allocation even then, without counting the parent's memory as free.
+    const parent = this.engine.loaded();
+    const parentModel = parent && this.store.get(parent.id);
+    const reserved = parent && parentModel
+      ? need(this.weightsOf(parentModel), this.shapeOf(parent.path).kvBytesPerToken, parent.context) : 0;
+    let context = fit?.context ?? wanted;
+    const fits = (length:number) => reserved + need(m.size, kv, length) <= this.opts.totalMemory;
+    if (!fits(context)) context = Math.min(context, 8192);
+    if (fit?.tight || !fits(context)) throw new Error(t("engine.failedHint"));
+    const start=performance.now();
+    const endpoint=await this.subagent.ensure({ id, path, context }, signal);
+    this.lastColdStart={spec,ms:performance.now()-start};
+    return endpoint;
+  }
+
+  private retainedWorker=false;
+
+  async settleWorker(reusable=false):Promise<void>{
+    const worker=this.subagentResident();
+    if(reusable && worker && !this.busy() && !this.engine.loaded()){
+      const reader=process.platform==="darwin"?macMemory():linuxMemory();
+      const [available,pressure]=await Promise.all([reader.available(),reader.pressure()]).catch(()=>[null,null] as const);
+      if(!this.busy() && !this.engine.loaded() && this.subagent.pid()===worker.pid &&
+          keepWorkerWarm(available,pressure,worker.mapped)){
+        this.retainedWorker=true;
+        this.subagent.touch(15_000);
+        return;
+      }
+    }
+    await this.releaseSubagent();
+  }
+
+  async releaseSubagent(): Promise<void> {
+    this.retainedWorker=false;
+    if (this.subagent.snapshot.state !== "idle") await this.subagent.stop();
+  }
+
+  private async load(spec: string, announce: boolean,compactGrid=false): Promise<PreparedModel> {
     const id = spec.slice(PREFIX.length);
     const m = this.store.get(id);
     if (!m) throw new Error(t("engine.error.missing"));
@@ -441,7 +590,8 @@ export class EngineService {
       // A context lowered because memory was short at launch stayed lowered for as long as the model
       // stayed loaded; on a 16 GB Mac that was 8K or 16K for the whole day. A task starting asks again,
       // when no one else is using the model, and opens it with the longer context memory now has room for.
-      if (announce && loaded.context < wanted && this.opts.manager && this.holds === 1) {
+      // Grid planning sends schema and question only. Preserve a usable warm context.
+      if (!(compactGrid && loaded.context>=8192) && announce && loaded.context < wanted && this.opts.manager && this.holds === 1) {
         const fit = await this.opts.manager.fit({ wanted, need: (context) => need(weights, kv, context), replacing: "chat" });
         if (fit.context > loaded.context) {
           this.launched = { wanted, tight: fit.tight, told: fit.context >= wanted && !fit.tight };
@@ -502,7 +652,7 @@ export class EngineService {
   /** Stops the chat model's server; the next task loads it again. */
   async unload(): Promise<void> {
     this.assertNotTuning();
-    await this.engine.stop();
+    await Promise.all([this.engine.stop(), this.releaseSubagent()]);
   }
 
   endpoint(spec: string): Endpoint | null {
@@ -527,7 +677,7 @@ export class EngineService {
     this.cancel();
     this.cancelTuning();
     await this.tuning?.done;
-    await this.engine.stop();
+    await Promise.all([this.engine.stop(), this.releaseSubagent()]);
   }
 
   private assertNotTuning(): void {

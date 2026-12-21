@@ -12,6 +12,7 @@ import { keyBroker } from "./unlock.js";
 import { isLocale, setLocale } from "@vunemi/i18n";
 import { KeyCrypto, LINUX_MAGIC, Vault, VaultServer, type Port } from "@vunemi/vault";
 import { mayRelease, serveMail } from "./mail.js";
+import { servePrivateMemory } from "./private-memory.js";
 import { serveMcp } from "./mcp.js";
 
 interface Init {
@@ -61,6 +62,7 @@ parent.on("message", (event) => {
     server.register("locale", (locale: unknown) => {
       if (typeof locale === "string" && isLocale(locale)) setLocale(locale);
     });
+    servePrivateMemory(server, init.userData!, crypto);
     serveMail(server);
     const mcp = serveMcp(server);
     // The servers it started go with it.
@@ -96,6 +98,7 @@ async function startWithKey(init: Init): Promise<void> {
   server.register("locale", (locale: unknown) => {
     if (typeof locale === "string" && isLocale(locale)) setLocale(locale);
   });
+  servePrivateMemory(server, init.userData, crypto);
   serveMail(server);
   const mcp = serveMcp(server);
   process.on("exit", () => mcp.dispose());

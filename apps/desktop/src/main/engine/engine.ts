@@ -159,10 +159,10 @@ export class Engine {
   }
 
   /** Something happened: the idle clock starts again. */
-  touch(): void {
+  touch(maxIdleMs = Infinity): void {
     this.touchedAt = Date.now();
     if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(() => this.onIdle(), this.opts.idleMs ?? IDLE_MS);
+    this.idleTimer = setTimeout(() => this.onIdle(), Math.min(maxIdleMs,this.opts.idleMs ?? IDLE_MS));
     this.idleTimer.unref();
   }
 

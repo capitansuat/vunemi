@@ -281,3 +281,15 @@ it.each(["vunemi","openai"])("uses the optional planner thinking hint only on th
  const body=JSON.parse(fetchMock.mock.calls[0]![1]!.body as string);
  expect(body.chat_template_kwargs).toEqual(provider==="vunemi"?{enable_thinking:false}:undefined);
 });
+
+it.each(["vunemi","openai"])("constrains only explicitly requested local JSON output (%s)",async provider=>{
+ const fetchMock=vi.fn<typeof fetch>(async()=>streamed(sse([{choices:[{delta:{content:"{}"}}]}])));
+ vi.stubGlobal("fetch",fetchMock);
+ const model=createModel(provider+":x");
+ await model.chat({...req(),tools:[],jsonObject:true},()=>{});
+ await model.chat({...req(),tools:[]},()=>{});
+ const bodies=fetchMock.mock.calls.map(call=>JSON.parse(call[1]!.body as string));
+ expect(bodies[0].max_tokens).toBe(provider==="vunemi"?1024:undefined);
+ expect(bodies[0].response_format).toEqual(provider==="vunemi"?{type:"json_object"}:undefined);
+ expect(bodies[1].response_format).toBeUndefined();
+});

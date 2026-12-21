@@ -5,6 +5,7 @@
  * spending a step (or a screenshot) to check.
  */
 
+import { boundedNavigation, ResearchTimeout } from "./research-navigation.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import {outcomeFingerprint,type ToolContext} from '@vunemi/agent-core';
@@ -282,7 +283,7 @@ export class BrowserController {
 
   // -- navigation ----------------------------------------------------------
 
-  async goto(url: string, newTab: boolean, capturedTarget?:(target:string)=>void): Promise<string> {
+  async goto(url: string, newTab: boolean, capturedTarget?:(target:string)=>void, research?: Pick<ToolContext,"signal"|"assertToolActive">, retry = true): Promise<string> {
     this.assertSiteAccess(url);
     const refusal = checkNavigation(url, this.trusted());
     if (refusal) throw new PageActionError(refusal);
@@ -308,8 +309,25 @@ export class BrowserController {
     const { driver, target } = await this.page(destination ?? undefined, true);
     capturedTarget?.(target);
     try {
-      await driver.navigate(url);
+      if (research && runId) {
+        research.assertToolActive?.();
+        await boundedNavigation(() => driver.navigate(url), research.signal);
+      } else await driver.navigate(url);
     } catch (err) {
+      if (err instanceof ResearchTimeout && research && runId && retry) {
+        research.signal.throwIfAborted();
+        research.assertToolActive?.();
+        const owners = this.runTabs.get(target);
+        if (!this.settledRuns.has(runId) && this.current === target &&
+            owners?.size === 1 && owners.has(runId) &&
+            (await b.listTabs()).some(t => t.targetId === target) &&
+            this.runTabs.get(target) === owners && owners.size === 1 &&
+            owners.has(runId) && this.current === target && !research.signal.aborted) {
+          // Reapply site policy on one fresh tab. Normal run cleanup retains
+          // any tab the user selected or another run adopted.
+          return this.goto(url, true, capturedTarget, research, false);
+        }
+      }
       // The network guard refused it; say why rather than Chromium's error code.
       const why = err instanceof PageActionError && err.message.includes("ERR_BLOCKED_BY_CLIENT") ? b.blockReason?.(target) : null;
       throw why ? new PageActionError(why) : err;
@@ -319,9 +337,9 @@ export class BrowserController {
   }
 
   /** Navigation proof describes the exact destination; redirects/challenges remain observations. */
-  async gotoWithOutcome(url:string,newTab:boolean,record:RecordOutcome,capturedTarget?:(target:string)=>void):Promise<string>{
+  async gotoWithOutcome(url:string,newTab:boolean,record:RecordOutcome,capturedTarget?:(target:string)=>void,research?:Pick<ToolContext,"signal"|"assertToolActive">):Promise<string>{
     let expectedTarget:string|undefined;
-    const output=await this.goto(url,newTab,target=>{expectedTarget=target;capturedTarget?.(target);});
+    const output=await this.goto(url,newTab,target=>{expectedTarget=target;capturedTarget?.(target);},research);
     if(!expectedTarget||this.seenChallenge)return output;
     try{
       const {driver,target}=await this.page();if(target!==expectedTarget)return output;

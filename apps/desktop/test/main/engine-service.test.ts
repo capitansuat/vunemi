@@ -141,6 +141,45 @@ describe("the engine service", () => {
   });
 
   // Windows: the fake server is a .mjs file, which Windows can't start as a program; plan 5 tests the real Windows build.
+  it.skipIf(onWindows)("reuses a resident model and limits the additional allocation without memory telemetry", async () => {
+    service = new EngineService({
+      dir, binary: FAKE, totalMemory: GiB, isBusy: () => false, testModel: async () => true,
+      onChange: () => {}, hub: { base }, allowUrl: () => true, freeBytes: async () => 1e12,
+    });
+    const spec = (await service.download({ repo: "org/tiny-GGUF" }))!;
+    await service.prepare(spec);
+    const parent = service.pid();
+    const signal = new AbortController().signal;
+    expect(await service.prepareSubagent(spec, signal)).toEqual(service.endpoint(spec));
+    const path = join(dir, "alternative.gguf");
+    writeFileSync(path, Buffer.concat([Buffer.from("GGUF"), BYTES]));
+    const { ModelStore } = await import("../../src/main/engine/models.js");
+    const second = new ModelStore(dir).add({ file:"alternative.gguf", size:BYTES.length+4,
+      repo:"test/alt", commit:COMMIT, sha256:SHA, name:"alt", license:"" });
+    await expect(service.prepareSubagent("vunemi:"+second.id, signal)).rejects.toThrow();
+    expect(existsSync(join(dir,"subagent.pid"))).toBe(false);
+    expect(service.pid()).toBe(parent);
+  });
+
+  it.skipIf(onWindows)("refuses a tight second launch without reclaiming the main model", async () => {
+    const fit = vi.fn(async (_req: FitRequest) => ({ context: 8192, tight: true }));
+    service = new EngineService({
+      dir, binary: FAKE, totalMemory: 64 * GiB, isBusy: () => false, testModel: async () => true,
+      onChange: () => {}, hub: { base }, allowUrl: () => true, freeBytes: async () => 1e12, manager: { fit },
+    });
+    const spec = (await service.download({ repo: "org/tiny-GGUF" }))!;
+    await service.unload();
+    fit.mockClear();
+    const signal = new AbortController().signal;
+    await expect(service.prepareSubagent("vunemi:missing", signal)).rejects.toThrow();
+    await expect(service.prepareSubagent(spec, AbortSignal.abort())).rejects.toThrow();
+    await expect(service.prepareSubagent("ollama:example", signal)).resolves.toBeNull();
+    expect(fit).not.toHaveBeenCalled();
+    await expect(service.prepareSubagent(spec, signal)).rejects.toThrow();
+    expect(fit.mock.calls[0]![0].replacing).toBeUndefined();
+    expect(existsSync(join(dir, "subagent.pid"))).toBe(false);
+  });
+
   it.skipIf(onWindows)("opens the model with the context the manager fits, and reuses it while it is loaded", async () => {
     const fit = vi.fn(async (_req: FitRequest) => ({ context: 8_192, tight: true }));
     service = new EngineService({
@@ -181,6 +220,25 @@ describe("the engine service", () => {
   });
 
   // Windows: the fake server is a .mjs file, which Windows can't start as a program; plan 5 tests the real Windows build.
+  it.skipIf(onWindows)("keeps an adequate grid context but still grows it for normal chat", async () => {
+    const fit = vi.fn(async (_req: FitRequest) => ({ context: 16_384, tight: false }));
+    service = new EngineService({
+      dir, binary: FAKE, totalMemory: 64 * GiB, isBusy: () => false, testModel: vi.fn(async () => true), onChange: () => {},
+      hub: { base }, allowUrl: () => true, freeBytes: async () => 1e12, manager: { fit },
+    });
+    const spec = (await service.download({ repo: "org/tiny-GGUF" }))!;
+    await service.unload();
+    expect(await service.prepare(spec, { announce: true })).toEqual({ context: 16_384, wanted: 65_536, tight: false, announce: true });
+
+    const pid=service.pid();
+    fit.mockImplementation(async () => ({ context: 65_536, tight: false }));
+    const grid=await service.prepare(spec,{announce:true,compactGrid:true});
+    expect(grid?.context).toBe(16_384);
+    expect(service.pid()).toBe(pid);
+    expect((await service.prepare(spec,{announce:true}))?.context).toBe(65_536);
+    expect(service.pid()).not.toBe(pid);
+  });
+
   it.skipIf(onWindows)("opens the model again with the whole context when a task starts and memory has room by then", async () => {
     const fit = vi.fn(async (_req: FitRequest) => ({ context: 16_384, tight: false }));
     service = new EngineService({

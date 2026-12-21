@@ -2855,3 +2855,46 @@ it('permits a freshly renewed scoped Always approval across desktop tools during
  await runAgent({goal:'continue desktop work',tools:registry,model,emit:()=>{},askBeyondRead:true,sessionGrants:grants,requestApproval:approval,authorize:()=>({kind:'ask',reason:'desktop'})});
  expect(approval).toHaveBeenCalledTimes(1);expect(executed).toEqual(['desktop_click','desktop_key']);
 });
+
+it("adds transient focus to long requests without inflating the saved conversation", async () => {
+ const {model,seen}=scripted([...Array.from({length:9},(_,i)=>({calls:[{name:"read_page",argumentsText:JSON.stringify({i})}]})),{text:"Finished"}]);
+ const {promise}=run({model,contextWindow:32768});
+ const result=await promise;
+ expect(seen[0]!.messages.some(m=>m.content.includes("[Vunemi task focus]"))).toBe(false);
+ expect(seen.at(-1)!.messages.filter(m=>m.content.includes("[Vunemi task focus]"))).toHaveLength(1);
+ expect(result.messages.some(m=>m.content.includes("[Vunemi task focus]"))).toBe(false);
+});
+
+it("stops a two-tool cycle after progressive reminders, without stopping a changing read", async () => {
+ const registry=new ToolRegistry();
+ for(const name of ["read_a","read_b"]) registry.register({name,description:name,parameters:{type:"object",properties:{}},actionClass:"read",run:async()=>"same"});
+ const calls=Array.from({length:16},(_,i)=>({calls:[{name:i%2?"read_a":"read_b",argumentsText:"{}"}]}));
+ const {model,seen}=scripted(calls);
+ const result=await run({model,tools:registry,maxSteps:20}).promise;
+ expect(result.status).toBe("stopped");
+ expect(result.detail).toBe(t("agent.noProgress"));
+ expect(seen).toHaveLength(14);
+ expect(seen.filter(req=>req.messages.some(m=>m.content.includes("[Vunemi progress check]")))).toHaveLength(3);
+});
+
+it.each([true,false])("proactively summarizes a long turn and limits retries (usable summary %s)", async usable => {
+ const tools=new ToolRegistry().register({name:"lookup",description:"read",actionClass:"read",parameters:{type:"object",properties:{page:{type:"number"}}},run:async()=> "x".repeat(1700)});
+ let turn=0, summaries=0, restored=false;
+ const model:ChatModel={id:"local",chat:async req=>{
+   const usage={promptTokens:Math.ceil(JSON.stringify(req.messages).length/3),completionTokens:10,ttftMs:1,tokensPerSec:1};
+   if(req.messages.at(-1)?.content.includes("context checkpoint")){
+     summaries++;
+     return {text:usable ? SUMMARY : "invalid",toolCalls:[],usage};
+   }
+   if(summaries && req.messages.some(m=>m.content.includes("[Vunemi task focus]") && m.content.includes("read only"))) restored=true;
+   turn++;
+   const finished=turn>(usable ? 100 : 25);
+   return {text:finished?"Done":"",toolCalls:finished?[]:[{id:"p"+turn,name:"lookup",argumentsText:JSON.stringify({page:turn})}],usage};
+ }};
+ const result=await run({model,tools,goal:"Compare pages, read only",contextWindow:10000,maxSteps:105}).promise;
+ expect(result.status).toBe("done");
+ if(usable){
+   expect(summaries).toBeGreaterThanOrEqual(10);
+   expect(restored).toBe(true);
+ } else expect(summaries).toBe(3);
+});

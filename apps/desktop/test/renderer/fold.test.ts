@@ -4,6 +4,7 @@ import {
   awaitingChoice,
   draftText,
   foldEvent,
+  foldReadBatch,
   openReplies,
   pendingApprovals,
   pendingHandoff,
@@ -400,4 +401,35 @@ it("shows a started call without a result as uncertain rather than user rejectio
 it("shows an unstarted approval wait as cancelled when the run ends", () => {
   const [run] = fold([...start, { type: "tool.proposed", runId: "r", stepId: "s0", callId: "c", tool: "write", args: {}, actionClass: "write-local" }, { type: "approval.required", runId: "r", stepId: "s0", callId: "c", tool: "write", args: {}, actionClass: "write-local", reason: "Approve" }, { type: "run.finished", runId: "r", status: "stopped", detail: "Stopped", at: 3 }]);
   expect(run?.steps[0]?.calls[0]?.status).toBe("cancelled");
+});
+
+it("keeps a separate child model request out of the parent context indicator",()=>{
+ const usage={type:"usage" as const,runId:"r",stepId:"s0",promptTokens:4000,completionTokens:20,ttftMs:30,tokensPerSec:5};
+ const [run]=fold([...start,usage,{...usage,subtaskCallId:"child",promptTokens:300}]);
+ expect(runStats(run!).lastPromptTokens).toBe(4000);
+});
+
+it("preserves the full read timeline across batches and late receipts",()=>{
+ const events:AgentEvent[]=[start[0]!];
+ for(let i=0;i<100;i++){
+  const stepId="r.table"+i,callId=stepId+".call";
+  events.push({type:"step.started",runId:"r",stepId,index:i,at:i+1},
+    {type:"tool.proposed",runId:"r",stepId,callId,tool:"files_read",args:{path:"test"},actionClass:"read",batchSourceRead:true},
+    {type:"tool.started",runId:"r",callId,at:i+2});
+  if(i!==2)events.push({type:"tool.finished",runId:"r",callId,ok:true,output:"ok",durationMs:3});
+ }
+ const before=fold(events.slice(0,311)),snapshot=structuredClone(before);
+ const next=foldReadBatch(before,events.slice(311));
+ expect(next).toEqual(fold(events));
+ expect(before).toEqual(snapshot);
+ const late:AgentEvent[]=[{type:"tool.finished",runId:"r",callId:"r.table2.call",ok:true,output:"late",durationMs:10},...start.slice(1)];
+ expect(foldReadBatch(next,late)).toEqual(fold([...events,...late]));
+});
+
+it("shows the analysis models in order while keeping worker usage separate", () => {
+  const usage = {type:"usage" as const, runId:"r", stepId:"s0", promptTokens:10, completionTokens:2, ttftMs:1, tokensPerSec:2};
+  const child = {...usage, analysisModel:"small", subtaskCallId:"worker"};
+  const [run] = fold([...start, child, child, {...usage, analysisModel:"m"}]);
+  expect(run!.analysisModels).toEqual(["small","m"]);
+  expect(run!.model).toBe("m");
 });

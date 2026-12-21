@@ -23,14 +23,16 @@
  * the model, and so before the history, ever sees them.
  */
 
-import { chmodSync, mkdirSync, readdirSync, readFileSync, statSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, readdirSync, readFileSync, statSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { sealInterrupted, tasksFromEvents, type TaskRecord, type AgentEvent, type ChatMessage } from "@vunemi/agent-core";
+import { foldTaskReadBatch, sealInterrupted, tasksFromEvents, type TaskRecord, type AgentEvent, type ChatMessage } from "@vunemi/agent-core";
 import {taskAttention} from "./task-attention.js";
 import type { AttentionItem, AttentionSnapshot, SessionSummary } from "../shared/ipc.js";
 import { t } from "@vunemi/i18n";
+import { importedSessionId, importedTranscript, type ImportedChat } from "./chat-import.js";
 
 interface StoredSession {
+  importedFrom?: { source: "chatgpt" | "claude"; externalId: string };
   version: 1;
   id: string;
   title: string;
@@ -86,6 +88,18 @@ export class SessionStore {
   private attentionSignature="";
   private attentionRevision=0;
   private current: StoredSession;
+  private readonly projections=new WeakMap<StoredSession,{offset:number; tasks:TaskRecord[]}>();
+  private project(session:StoredSession):TaskRecord[]{
+    const cached=this.projections.get(session) ?? {offset:0,tasks:[]};
+    if(cached.offset<session.events.length){
+      cached.tasks=foldTaskReadBatch(cached.tasks,session.events.slice(cached.offset));
+      cached.offset=session.events.length;
+    }
+    this.projections.set(session,cached);
+    return cached.tasks;
+  }
+
+  private tail?:{id:string; base:number; offset:number};
   private activeRun: string | null = null;
   private checkpointMessages: ChatMessage[] | null = null;
   private readonly summaries = new Map<string, SessionSummary>();
@@ -125,6 +139,18 @@ export class SessionStore {
     return [...this.summaries.values()].sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
+  /** Adds an inert transcript without switching or overwriting an existing conversation. */
+  importChat(chat: ImportedChat): boolean {
+    const id = importedSessionId(chat);
+    if (this.summaries.has(id)) return false;
+    const transcript = importedTranscript(chat, id);
+    this.write({ version: 1, id, title: chat.title, createdAt: chat.createdAt, updatedAt: chat.updatedAt,
+      ...transcript, importedFrom: { source: chat.source, externalId: chat.externalId } });
+    return true;
+  }
+
+  hasImportedChat(chat: ImportedChat): boolean { return this.summaries.has(importedSessionId(chat)); }
+
   /** Local display-only projection; reads each unchanged stored conversation at most once. `shown` drops what the user took off the list. */
   attention(shown:(item:AttentionItem)=>boolean=()=>true): AttentionSnapshot {
     const items=this.attentionItems().filter(shown);
@@ -150,7 +176,7 @@ export class SessionStore {
       const stored=current?this.current:this.read(id);
       if(!stored){this.attentionCache.delete(id);continue;}
       const recoveredRunId=stored.interrupted?stored.events.findLast(e=>e.type==='run.started')?.runId:undefined;
-      const projected=taskAttention({...stored,recoveredRunId},tasksFromEvents(stored.events));
+      const projected=taskAttention({...stored,recoveredRunId},this.project(stored));
       if(!current)this.attentionCache.set(id,{signature,items:projected});
       items.push(...projected);
     }
@@ -165,14 +191,18 @@ export class SessionStore {
   }
 
   /** Feeds on the same event stream as the UI. */
+  private readonly batchReads=new Set<string>();
+
   record(event: AgentEvent): void {
     const s = this.current;
     if (event.type === "run.started") {
       if (s.title === "") s.title = event.goal.trim().slice(0, TITLE_CHARS);
       delete s.interrupted;
+      delete this.tail;
       this.activeRun = event.runId;
       this.checkpointMessages = null;
     }
+    if(event.type==="run.started" || event.type==="run.finished") this.batchReads.clear();
     appendCompacted(s.events, event);
     s.updatedAt = this.now();
     // A finished task is the moment worth keeping; mid-run there is nothing
@@ -180,9 +210,31 @@ export class SessionStore {
     if (event.type === "run.finished") {
       this.activeRun = null;
       this.save();
+      rmSync(this.checkpointFile(s.id)+".reads",{force:true});
       rmSync(this.checkpointFile(s.id), { force: true });
     }
     if (this.activeRun && TASK_BOUNDARIES.has(event.type)) {
+      // Only controller-owned source reads can be replayed from the preceding
+      // batch. Approval, write and verification boundaries stay synchronous.
+      if(event.type==="tool.proposed" && event.batchSourceRead && event.actionClass==="read" && event.tool==="files_read"){
+        this.batchReads.add(event.callId);
+        return;
+      }
+      if(event.type==="tool.started" && this.batchReads.has(event.callId))return;
+      if(event.type==="tool.finished" && this.batchReads.delete(event.callId) && event.ok)return;
+      if(event.type==="task.progress" && event.status==="working" && this.tail?.id===s.id){
+        this.project(s);
+        const {base,offset}=this.tail;
+        const events=s.events.slice(offset);
+        if(readBatch(events,event.runId)){
+          try {
+            const line=JSON.stringify({base,offset,events,at:s.updatedAt});
+            appendFileSync(this.checkpointFile(s.id)+".reads",line+"\n",{mode:0o600});
+            this.tail.offset=s.events.length;
+            return;
+          } catch { /* Fall back to an atomic snapshot. */ }
+        }
+      }
       const messages = this.checkpointMessages ?? s.history;
       // A crash between tool.finished and the next core checkpoint must not
       // turn a known result into an unknown one in the model transcript.
@@ -208,6 +260,8 @@ export class SessionStore {
       ...(s.topic && { topic: s.topic }),
     };
     writeWhole(this.checkpointFile(s.id), JSON.stringify(point));
+    this.tail={id:s.id,base:s.events.length,offset:s.events.length};
+    rmSync(this.checkpointFile(s.id)+".reads",{force:true});
   }
 
   /** The user chose not to pick the cut-short task up again. */
@@ -303,7 +357,7 @@ export class SessionStore {
   /** Durable task records projected from the same events as the conversation. */
   tasks(id = this.current.id): TaskRecord[] {
     const s = id === this.current.id ? this.current : SESSION_ID.test(id) ? this.read(id) : null;
-    return s ? tasksFromEvents(s.events) : [];
+    return s ? structuredClone(this.project(s)) : [];
   }
 
   /** A stored conversation's name, date and timeline, without making it current. */
@@ -327,6 +381,7 @@ export class SessionStore {
   remove(id: string): void {
     if (!SESSION_ID.test(id)) return;
     rmSync(join(this.dir, `${id}.json`), { force: true });
+    rmSync(this.checkpointFile(id)+".reads",{force:true});
     rmSync(this.checkpointFile(id), { force: true });
     this.summaries.delete(id);
     if (id === this.current.id) this.current = this.blank();
@@ -378,6 +433,18 @@ export class SessionStore {
     }
     const kept = this.read(id);
     const runId = point.events.findLast((e) => e.type === "run.started")?.runId ?? "run_recovered";
+    // Only consume a contiguous prefix from this exact checkpoint and run.
+    try {
+      const base=point.events.length;
+      for(const line of readFileSync(this.checkpointFile(id)+".reads","utf8").split("\n")){
+        if(!line)break;
+        const part=JSON.parse(line);
+        if(part.base!==base || part.offset!==point.events.length || !Number.isFinite(part.at) ||
+           !Array.isArray(part.events) || !readBatch(part.events,runId))break;
+        point.events.push(...part.events);
+        point.at=part.at;
+      }
+    } catch { /* Absent or torn tail. Keep all complete batches. */ }
     const history = [...sealInterrupted(point.messages, CLOSED_MID_CALL), { role: "assistant" as const, content: CLOSED_MID_TASK }];
     this.write({
       version: 1,
@@ -390,9 +457,11 @@ export class SessionStore {
       interrupted: { steps: tasksFromEvents(point.events).find(t => t.activeRunId === runId)?.steps.filter(s => s.status === "completed" && s.evidence === "tool_result").length ?? 0, at: point.at },
       ...((point.projectId ?? kept?.projectId) && { projectId: point.projectId ?? kept?.projectId }),
       ...((point.topic ?? kept?.topic) && { topic: point.topic ?? kept?.topic }),
+      ...(kept?.importedFrom && { importedFrom: kept.importedFrom }),
       ...(kept?.topicAsked && { topicAsked: true as const }),
       ...(kept?.temporaryDeclined && { temporaryDeclined: true as const }),
     });
+    rmSync(this.checkpointFile(id)+".reads",{force:true});
     rmSync(this.checkpointFile(id), { force: true });
   }
 
@@ -419,7 +488,24 @@ function summaryOf(s: StoredSession): SessionSummary {
     ...(s.interrupted && { interrupted: s.interrupted }),
     ...(s.projectId && { projectId: s.projectId }),
     ...(s.topic && { topic: s.topic }),
+    ...(s.importedFrom && { importedFrom: s.importedFrom.source }),
   };
+}
+
+// The incremental log cannot introduce approvals, writes or model messages.
+function readBatch(events:AgentEvent[],runId:string):boolean {
+  const calls=new Map<string,"proposed"|"started"|"finished">();
+  for(const e of events){
+    if(!("runId" in e) || e.runId!==runId)return false;
+    if(e.type==="step.started")continue;
+    if(e.type==="tool.proposed" && e.batchSourceRead && e.tool==="files_read" && e.actionClass==="read" && !calls.has(e.callId))calls.set(e.callId,"proposed");
+    else if(e.type==="tool.started" && calls.get(e.callId)==="proposed")calls.set(e.callId,"started");
+    else if(e.type==="tool.finished" && e.ok && calls.get(e.callId)==="started")calls.set(e.callId,"finished");
+    else if(e===events.at(-1) && e.type==="task.progress" && e.status==="working")
+      return calls.size>0 && [...calls.values()].every(s=>s==="finished");
+    else return false;
+  }
+  return false;
 }
 
 /** Whole file, then a rename: a crash mid-write leaves the old one intact. */

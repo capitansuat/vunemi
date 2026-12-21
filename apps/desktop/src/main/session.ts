@@ -1,4 +1,6 @@
-import {copyQuotedSource,type QuotedSource} from '@vunemi/agent-core';
+import {availableParallelism,freemem} from "node:os";
+import {linuxMemory,macMemory} from "./models/memory.js";
+import {pairedMetrics,routeKey,localCandidates,sourceResearch,tableWidth,localTableJob,copyQuotedSource,type QuotedSource} from '@vunemi/agent-core';
 import { findingsOption } from "./work/findings-option.js";
 import type {StandingGrant,TaskPermissionStore,TaskPermissionEpoch,TaskPermissionOfferView,TaskPermissionRevokeRequest,TaskPermissionsSnapshot} from "@vunemi/agent-core";
 import {randomUUID} from 'node:crypto';
@@ -17,6 +19,7 @@ import {randomUUID} from 'node:crypto';
  */
 
 import {
+  DelegationHistory,
   compact,
   createModel,
   DEFAULT_CHARS_PER_TOKEN,
@@ -67,6 +70,14 @@ export interface SessionOptions {
   onStateChanged?:()=>void;
   /** Trusted process-local provider proxy; credentials stay with the service broker. */
   modelFactory?: (spec:string)=>ChatModel;
+  allowReviewer?: (spec:string)=>Promise<boolean>;
+  subagentLoadMs?: () => number;
+  pressureRoutes?:()=>string[];
+  skippedRoutes?:()=>string[];
+  largeResident?:()=>string|undefined;
+  tableModels?:()=>string[];
+  subagentSpec?: () => string | undefined;
+  subagentFactory?: (spec: string) => ChatModel;
   validateQuotedSource?:(source:unknown)=>QuotedSource;
   taskPermissions?:{store:TaskPermissionStore;sessionId:()=>string;epoch:()=>TaskPermissionEpoch};
   tools: ToolRegistry;
@@ -85,7 +96,7 @@ export interface SessionOptions {
   fileRoots?: () => RootsSnapshot;
   emit: (event: AgentEvent) => void;
   /** Close this emitted run owner only after its native RPC/child has settled. Stop alone never unlocks it. */
-  onRunSettled?: (runId: string) => Promise<void>;
+  onRunSettled?: (runId: string, reuseWorker?:boolean) => Promise<void>;
   /**
    * Extra guidance for the model, e.g. how to use the browser. Asked for at
    * the start of each run rather than fixed, so a connection the user
@@ -101,7 +112,7 @@ export interface SessionOptions {
    * unreachable, which says the rest. It says the context it opened with, so
    * a shorter one reaches the run.
    */
-  prepareModel?: (spec: string) => Promise<PreparedModel | null | void>;
+  prepareModel?: (spec: string, afterWorker?:boolean, compactGrid?:boolean) => Promise<PreparedModel | null | void>;
   /** The Sentinel: the only thing that may authorise an action. */
   authorize: RunOptions["authorize"];
   /** What the scheduled task now running was allowed at set-up; the worker asks it call by call. */
@@ -123,10 +134,12 @@ export interface SessionOptions {
   onHistory?: (history: ChatMessage[]) => void;
   /** Told the conversation so far after every step of a run, so a crash can't take it. */
   onCheckpoint?: RunOptions["onCheckpoint"];
+  saveSegment?: (messages: ChatMessage[]) => Promise<void>;
   /** Latest task of this conversation, projected from persisted work events. */
+  tableJournal?: import("./table-journal.js").TableJournal;
   latestTask?: () => TaskRecord | undefined;
   /** The notes from memory a request is given; an error only means none. */
-  recall?: (goal: string) => Promise<{ notes: MemoryNote[]; topic: string[] }>;
+  recall?: (goal: string) => Promise<{ notes: MemoryNote[]; topic: string[]; privateContext?: string }>;
   /**
    * Reads what the user brought in with "@", within this many characters
    * between them (see mentions.ts).
@@ -187,6 +200,7 @@ const AFTER_RUN_LIMIT = 0.6;
 const AFTER_RUN_TARGET = 0.5;
 
 export class AgentSession {
+  private delegationHistory = new DelegationHistory();
   private history: ChatMessage[] = [];
   /** Undone from the activity log since the last answer; told with the next request. */
   private undone: string[] = [];
@@ -418,6 +432,7 @@ export class AgentSession {
     const ctrl = new AbortController();
     this.active = ctrl;
     let status: RunStatus | null = null;
+    let reuseWorker=false;
     let ownerRunId: string | null = null;
     /** Waits for the user; past the limit, stops the run rather than act without them. */
     const waitFor = <T>(register: (resolve: (value: T) => void) => void): Promise<T> =>
@@ -429,21 +444,89 @@ export class AgentSession {
         });
       });
     try {
-      if (this.opts.prepareModel) {
+      const planEveryTask=this.opts.planBeforeRun?.()===true;
+      const candidate={...run,goal,attachments,tools:this.opts.tools,planEveryTask,automaticOutputChecks:true};
+      const table=localTableJob(candidate);
+      const research=table ? null : sourceResearch(candidate);
+      const report=["report","energy","papers","indicator"].includes(research?.kind??"");
+      const extraction=research?.kind==="analysis" && research.mode!=="grid" &&
+        research.sources.length>1 && !this.opts.openPage?.();
+      const pageBefore=table || report ? this.opts.openPage?.() : null;
+      const eligible=pageBefore ? null : table;
+      const local=eligible?.mixed ? null : eligible || (report && !pageBefore);
+      let readWidth:number|undefined;
+      let pressure:number|null=null;
+      let availableBytes:number|undefined;
+      const selection=this.opts.subagentSpec?.();
+      const automatic=selection==="auto-local";
+      if(eligible || (automatic && research?.kind==="analysis" && modelSpec.startsWith("vunemi:"))){
+        const monitor=process.platform==="darwin" ? macMemory() : linuxMemory();
+        const [available,level]=await Promise.all([monitor.available(),monitor.pressure()]);
+        pressure=level;
+        availableBytes=available??undefined;
+        if(eligible)readWidth=tableWidth(eligible.ext,availableParallelism(),available??freemem(),level);
+      }
+      const mainOnly=eligible?.strategy==="main" || (eligible?.strategy==="auto" && ((pressure??1)>1 || (availableBytes??Infinity)<2*1024**3));
+      const constrained=(pressure??1)>1 || (availableBytes??Infinity)<6*1024**3;
+      // A prior fallback can leave a large parent resident. Use that
+      // selected parent rather than starting a second server for a grid.
+      const reuseParent=automatic && research?.kind==="analysis" && research.mode==="grid" &&
+        modelSpec.startsWith("vunemi:") && this.opts.largeResident?.()===modelSpec;
+      const candidates=automatic && !reuseParent && !local && !mainOnly && (eligible?.mixed || research?.kind==="analysis")
+        ? localCandidates(goal,this.opts.tableModels?.()??[],modelSpec) : [];
+      // Under limited headroom, prefer the installed 1B reviewer for the
+      // bounded numeric review. Never substitute it for a grid planner.
+      if (automatic && constrained && !mainOnly && eligible?.mixed &&
+          eligible.strategy==="auto" && modelSpec.startsWith("vunemi:") && !local) {
+        const compact=this.opts.tableModels?.().find(id=>id!==modelSpec && /^vunemi:gemma[-._]3[-._]1b[-._]/i.test(id));
+        if(compact) candidates.splice(0,candidates.length,compact);
+      }
+      const key=candidates[0] && routeKey(goal,modelSpec,candidates[0]);
+      const skip=!!key && (this.opts.skippedRoutes?.().includes(key) ||
+        (constrained && this.opts.pressureRoutes?.().includes(key)));
+      let childSpec = local || mainOnly || skip ? undefined : automatic ? candidates[0] : selection;
+      if(!automatic && eligible?.strategy==="auto" && childSpec?.startsWith("vunemi:") && modelSpec.startsWith("vunemi:")){
+        const size=eligible.count<=100 || (availableBytes??Infinity)<6*1024**3 ? "1b" : "4b";
+        childSpec=this.opts.tableModels?.().find(id=>id.toLowerCase().includes(size))??childSpec;
+      }
+      const backupSpec=automatic ? (constrained || skip ? undefined : candidates[1]) : (availableBytes??Infinity)>=6*1024**3 && eligible?.mixed && eligible.strategy==="auto" && childSpec?.toLowerCase().includes("1b") && childSpec.startsWith("vunemi:")
+        ? this.opts.tableModels?.().find(id=>id.startsWith("vunemi:") && id.toLowerCase().includes("4b") && id!==modelSpec) : undefined;
+      // A bounded range review needs no parent inference before CSV verification.
+      // Under pressure defer parent loading until sources are ready. A failed
+      // read must not bring a large model into memory unnecessarily.
+      const directCandidate=research?.kind==="analysis" && research.mode==="grid" &&
+        research.sources.length===1 && !!pairedMetrics(research.question);
+      const deferred = automatic && research?.kind==="analysis" && (constrained || directCandidate) &&
+        !this.opts.openPage?.() && modelSpec.startsWith("vunemi:") && !!this.opts.prepareModel;
+      const staged = deferred || (eligible?.mixed || extraction || (automatic && research?.kind==="analysis" && research.mode==="grid")) && childSpec?.startsWith("vunemi:") &&
+        modelSpec.startsWith("vunemi:") && childSpec!==modelSpec && !!this.opts.prepareModel;
+      if (!local && !staged && this.opts.prepareModel) {
         // Loading can take a while; Stop must still work during it.
         await Promise.race([
-          this.prepare(modelSpec),
+          this.prepare(modelSpec,reuseParent),
           new Promise<void>((resolve) => ctrl.signal.addEventListener("abort", () => resolve(), { once: true })),
         ]);
       }
-      const model = this.model(modelSpec);
-      const { window } = await this.windowOf(modelSpec, model);
+      // No provider, vision probe or summary call on the local path. If the
+      // tool registry changes before dispatch, never run an unprepared model.
+      let model:ChatModel = local ? {id:modelSpec,chat:async()=>{throw Error("Table tools changed. Retry the task.");}} : this.model(modelSpec);
+      if(staged) {
+        let ready:Promise<void>|undefined;
+        const parentChat=model.chat.bind(model);
+        model={id:modelSpec,chat:async (req,stream)=>{
+          req.signal.throwIfAborted();
+          await (ready ??= (reuseParent ? this.opts.prepareModel!(modelSpec,true,true) : this.opts.prepareModel!(modelSpec,true)).then(()=>{this.forgetWindow(modelSpec);}));
+          req.signal.throwIfAborted();
+          return parentChat(req,stream);
+        }};
+      }
+      const { window } = local || staged ? {window:FALLBACK_WINDOW} : await this.windowOf(modelSpec, model);
       const undone = this.undone.splice(0);
       this.words = [...this.words, goal].slice(-WORDS_KEPT);
       const recalled = await this.opts.recall?.(goal).catch(() => null);
       const memory = recalled?.topic.filter((text) => !this.remembered.has(text)) ?? [];
       this.given = recalled?.notes.length ? recalled.notes : null;
-      const openPage = this.opts.openPage?.() ?? null;
+      const openPage = local ? null : this.opts.openPage?.() ?? null;
       // Read now, not when picked: a queued message brings the item as it is when its turn comes.
       const mentions = run.mentions?.length
         ? await this.opts.readMentions?.([...run.mentions], Math.floor(window * this.charsPerToken * MENTION_SHARE))
@@ -480,13 +563,31 @@ export class AgentSession {
           this.emit(event);
         },
         history: this.history,
-        ...(this.opts.instructions && { instructions: this.opts.instructions() }),
+        ...((this.opts.instructions || recalled?.privateContext) && { instructions: [this.opts.instructions?.(), recalled?.privateContext].filter(Boolean).join("\n\n") }),
         lightChat: true,
         compactTaskTools: true,
         automaticOutputChecks: true,
-        ...(this.opts.chatInstructions && { chatInstructions: this.opts.chatInstructions() }),
-        planEveryTask: this.opts.planBeforeRun?.() === true,
-        maxSteps: 30,
+        ...((this.opts.chatInstructions || recalled?.privateContext) && { chatInstructions: [this.opts.chatInstructions?.(), recalled?.privateContext].filter(Boolean).join("\n\n") }),
+        planEveryTask,
+        ...(readWidth && {tableReadWidth:readWidth}),
+        maxSteps: eligible ? eligible.count+4 : 30,
+        ...(automatic && (research?.kind==="analysis" || research?.kind==="web" || eligible?.mixed) && modelSpec.startsWith("vunemi:") && {automaticLocal:true}),
+        ...(childSpec && childSpec !== modelSpec && {
+          subagentModel: this.opts.subagentFactory?.(childSpec) ?? this.model(childSpec),
+          ...(backupSpec && {rangeFallbackModel:this.opts.subagentFactory?.(backupSpec) ?? this.model(backupSpec)}),
+        }),
+        ...(automatic && this.opts.allowReviewer && {allowReviewer:this.opts.allowReviewer}),
+        subagentLoadMs: this.opts.subagentLoadMs?.() ?? 0,
+        delegationHistory: this.delegationHistory,
+        subtasks: !run.unattended && !quotedSource && !run.standingGrant ? "auto" : false,
+        ...(this.opts.onCheckpoint && !run.unattended && !run.standingGrant && !quotedSource && {
+          continuation: {
+            save: async messages => { await (this.opts.saveSegment ?? this.opts.onCheckpoint!)(messages); },
+            current: () => this.active === ctrl && !ctrl.signal.aborted && !this.pauseGate &&
+              this.queue.length === 0 && this.pending.size === 0 && this.handoffs.size === 0 &&
+              this.choices.size === 0 && !this.pendingPlan && permissionSessionId === this.opts.taskPermissions?.sessionId(),
+          },
+        }),
         sessionGrants: this.opts.grants,
         approvedAll: this.approvedAll,
         openedTools: this.openedTools,
@@ -516,6 +617,7 @@ export class AgentSession {
             this.pendingPlan = {owner:this.takeRequest('plan.proposed'),resolve};
           }),
       });
+      reuseWorker=automatic && !constrained && !!childSpec && research?.kind==="analysis" && result.status==="done";
       status = result.status;
       this.lastDetail = result.detail;
       // A finished turn is kept as it is. A stopped one is kept sealed: the
@@ -536,16 +638,16 @@ export class AgentSession {
         // The run is over: nothing may pause it now, and the queue waits on compaction instead.
         this.runId = null;
         // A stopped task usually has a correction queued behind it; don't make it wait for a summary.
-        await this.compactHistory(result.runId, model, window, { allowSummary: result.status !== "stopped", force: false });
+        await this.compactHistory(result.runId, model, window, { allowSummary: !local && result.status !== "stopped", force: false });
       }
       // Nobody watches a scheduled task to answer a card under it.
-      if ((result.status === "done" || result.status === "max_steps") && !run.unattended) this.opts.afterRun?.({ runId: result.runId, model, words: [...this.words], status: result.status, answer: endAnswer(result.messages) });
+      if (!local && (result.status === "done" || result.status === "max_steps") && !run.unattended) this.opts.afterRun?.({ runId: result.runId, model, words: [...this.words], status: result.status, answer: endAnswer(result.messages) });
     } finally {
       this.opts.taskPermissions?.store.expire("run-ended");
       try {
         // run.finished (and Stop) can precede a native child exiting. Keep the
         // session busy and its queue waiting until the owner boundary settles.
-        if (ownerRunId) await this.opts.onRunSettled?.(ownerRunId);
+        if (ownerRunId) await this.opts.onRunSettled?.(ownerRunId, reuseWorker && !ctrl.signal.aborted);
       } finally {
         this.given = null;
         this.pending.clear();
@@ -594,8 +696,8 @@ export class AgentSession {
   }
 
   /** Loads the model; a context other than the cached one is asked for again, and a lowered one is told to the run. */
-  private async prepare(spec: string): Promise<void> {
-    const prepared = await this.opts.prepareModel?.(spec).catch(() => null);
+  private async prepare(spec: string, compactGrid=false): Promise<void> {
+    const prepared = await (compactGrid ? this.opts.prepareModel?.(spec,false,true) : this.opts.prepareModel?.(spec))?.catch(() => null);
     if (!prepared) return;
     if (this.windows.get(spec)?.window !== prepared.context) this.windows.delete(spec);
     if (prepared.announce) this.lowered = { context: prepared.context, wanted: prepared.wanted, tight: prepared.tight };
@@ -813,6 +915,7 @@ export class AgentSession {
     if (this.active) throw new Error(t("main.stopFirst"));
     this.clearQueue();
     this.history = [...history];
+    this.delegationHistory = new DelegationHistory();
     this.undone = [];
     this.openedTools.clear();
     this.shownTools.clear();

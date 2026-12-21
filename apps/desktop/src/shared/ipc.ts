@@ -170,6 +170,7 @@ export interface NewMcpServer {
 
 /** A kept conversation, as the sidebar lists it. */
 export interface SessionSummary {
+  importedFrom?: "chatgpt" | "claude";
   id: string;
   /** The first task, in the user's words. */
   title: string;
@@ -183,6 +184,23 @@ export interface SessionSummary {
   /** The topic it is in, if any. */
   topic?: string;
 }
+
+export interface PrivateMemorySnapshot {
+  revision: number; owner: string; summary: string; profileMax: number;
+  documents: { id: string; title: string; chars: number; updatedAt: number }[];
+}
+export interface PrivateMemoryDocument { revision: number; id: string; title: string; text: string }
+export interface PrivateMemoryPreview {
+  token: string; revision: number; owner: string; summary: string; warning: string | null;
+  documents: { id: string; title: string; chars: number; exists: boolean; otherPerson: boolean }[];
+}
+
+export interface ChatImportPreview {
+  token: string;
+  skipped: number;
+  chats: { id: string; title: string; source: "chatgpt" | "claude"; messages: number; updatedAt: number; exists: boolean }[];
+}
+export interface ChatImportResult { imported: number; duplicates: number; sessions: SessionList }
 
 /** A project as the sidebar shows it. */
 export interface ProjectView {
@@ -389,6 +407,8 @@ export interface SearchLocation {
 }
 
 export interface LocalModelSettings {
+  /** Absent means follow the main model, including future changes. */
+  subagentModel?: string;
   endpoints: { lmstudio: string; ollama: string; llamacpp: string };
   ollamaContextLength: number;
 }
@@ -634,6 +654,8 @@ export type ModelsDecision =
 
 /** "Now in memory" on the models page. Bytes are null when they could not be measured. */
 export interface ModelsMemoryView {
+  subagent?: { model: string; bytes: number | null };
+  chatModel?: string;
   total: number;
   available: number | null;
   residents: { id: ResidentId; loaded: boolean; bytes: number | null }[];
@@ -853,6 +875,17 @@ export interface VunemiApi {
   /** Condenses the earlier part of the conversation now; `runId` is the run the row goes under. */
   compactNow(model: string, runId: string): Promise<void>;
   listSessions(): Promise<SessionList>;
+  previewChatImport(): Promise<ChatImportPreview | null>;
+  getPrivateMemory(): Promise<PrivateMemorySnapshot>;
+  savePrivateProfile(revision: number, owner: string, summary: string): Promise<PrivateMemorySnapshot>;
+  choosePrivateMemoryFolder(): Promise<{ token: string; name: string; count: number } | null>;
+  previewPrivateMemory(owner: string, model: string, summary: string, folderToken?: string): Promise<PrivateMemoryPreview | null>;
+  commitPrivateMemory(token: string, ids: string[], summary: string): Promise<{ snapshot: PrivateMemorySnapshot; imported: number; skipped: number }>;
+  cancelPrivateMemory(token: string): Promise<void>;
+  getPrivateMemoryDocument(id: string): Promise<PrivateMemoryDocument>;
+  updatePrivateMemoryDocument(revision: number, id: string, text: string): Promise<PrivateMemorySnapshot>;
+  commitChatImport(token: string, ids: string[]): Promise<ChatImportResult>;
+  cancelChatImport(token: string): Promise<void>;
   /** What "@" can bring into a message: earlier conversations and meetings, newest first. */
   listMentions(): Promise<MentionItem[]>;
   /** A fresh conversation, in a project if one is given; the current one stays in the list. */
@@ -1214,6 +1247,17 @@ export const CH = {
   contextGet: "context:get",
   contextCompact: "context:compact",
   sessionsList: "sessions:list",
+  chatImportPreview: "chat-import:preview",
+  privateMemoryGet: "private-memory:get",
+  privateMemorySaveProfile: "private-memory:profile",
+  privateMemoryFolder: "private-memory:folder",
+  privateMemoryPreview: "private-memory:preview",
+  privateMemoryCommit: "private-memory:commit",
+  privateMemoryCancel: "private-memory:cancel",
+  privateMemoryDocument: "private-memory:document",
+  privateMemoryUpdateDocument: "private-memory:update-document",
+  chatImportCommit: "chat-import:commit",
+  chatImportCancel: "chat-import:cancel",
   mentionsList: "mentions:list",
   sessionsNew: "sessions:new",
   projectsAdd: "projects:add",

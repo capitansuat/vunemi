@@ -1,3 +1,5 @@
+import { PrivateMemory } from "./PrivateMemory.js";
+import { ChatImport } from "./ChatImport.js";
 import { TaskPermissions } from "./TaskPermissions.js";
 import { useEffect, useState, useRef, type ComponentType } from "react";
 import { Check, X } from "lucide-react";
@@ -166,6 +168,10 @@ export function SettingsView() {
               <button type="button" onClick={() => setSection("activity")} className="rounded-lg border border-line px-3 py-2 text-[12px] text-fg">{t("app.nav.activity")}</button>
               <button type="button" onClick={() => setSection("vault")} className="rounded-lg border border-line px-3 py-2 text-[12px] text-fg">{t("settings.data.openVault")}</button>
               <button type="button" onClick={() => useStore.getState().openMemory({ kind: "general" })} className="rounded-lg border border-line px-3 py-2 text-[12px] text-fg">{t("memory.title")}</button>
+            </div>
+            <PrivateMemory />
+            <div className="mt-6 rounded-xl border border-line bg-surface p-4">
+              <ChatImport />
             </div>
             <div className="mt-8 rounded-xl border border-danger/40 bg-danger/5 p-4">
               <h3 className="text-[13px] font-medium text-fg">{t("settings.data.forgetAll")}</h3>

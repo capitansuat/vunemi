@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getLocale, t } from "@vunemi/i18n";
 import type { ModelsMemoryView } from "../../../shared/ipc.js";
 import { formatGB } from "../lib/format.js";
-import { formatTokens } from "../lib/labels.js";
+import { formatTokens, shortModelName } from "../lib/labels.js";
 
 /** The page asks again this often, and only while it is on screen. */
 const REFRESH_MS = 5_000;
@@ -43,6 +43,10 @@ export function MemoryInUse() {
             <span className="tabular-nums">{r.loaded ? size(r.bytes) : t("modelsMemory.notLoaded")}</span>
           </li>
         ))}
+        {view.subagent && <li className="flex justify-between gap-3">
+          <span>{t("model.sources.agentLabel")} · {shortModelName(view.subagent.model)}</span>
+          <span className="tabular-nums">{size(view.subagent.bytes)}</span>
+        </li>}
       </ul>
       <p className="mt-2 text-[11.5px] text-faint">
         {t("modelsMemory.summary", { total: formatGB(view.total, locale), available: size(view.available) })}

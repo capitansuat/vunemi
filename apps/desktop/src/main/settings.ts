@@ -221,7 +221,7 @@ export class SettingsStore {
   }
 
   get modelSettings(): LocalModelSettings {
-    return { endpoints: { ...this.current.modelSettings.endpoints }, ollamaContextLength: this.current.modelSettings.ollamaContextLength };
+    return { ...this.current.modelSettings, endpoints: { ...this.current.modelSettings.endpoints } };
   }
 
   setModelSettings(input: LocalModelSettings): LocalModelSettings {

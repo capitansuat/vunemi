@@ -206,9 +206,10 @@ export function createBrowserTools(
       const key = ctx.runId ?? "";
       opened.set(key, new Set([...(opened.get(key) ?? []), site]));
     }
+    const research = a.purpose === "research" && !site && ctx.runId && /^https:\/\/[^?#]+$/i.test(url) ? ctx : undefined;
     return guard(ctx, () => ctx.recordOutcomeEvidence
-      ? browser.gotoWithOutcome(url,a.new_tab===true,e=>{ctx.assertToolActive?.();ctx.recordOutcomeEvidence!(e);},capturedTarget)
-      : browser.goto(url, a.new_tab === true, capturedTarget));
+      ? browser.gotoWithOutcome(url,a.new_tab===true,e=>{ctx.assertToolActive?.();ctx.recordOutcomeEvidence!(e);},capturedTarget,research)
+      : browser.goto(url, a.new_tab === true, capturedTarget,research));
   };
 
   const tools: ToolDef[] = [

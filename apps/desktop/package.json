@@ -1,6 +1,6 @@
 {
   "name": "@vunemi/desktop",
-  "version": "0.6.11",
+  "version": "0.6.12",
   "private": true,
   "license": "GPL-3.0-only",
   "homepage": "https://vunemi.com",
@@ -44,7 +44,7 @@
     "electron-builder": "^26.15.3",
     "electron-vite": "5.0.0",
     "tailwindcss": "4.3.3",
-    "vite": "7.3.6",
+    "vite": "7.3.8",
     "vitest": "5.0.3"
   },
   "build": {

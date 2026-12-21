@@ -94,3 +94,27 @@ it.each([false,true])('keeps an uncertain read unresolved after a failed or unre
   {type:'tool.finished',runId:'r2',callId:'c2',ok,output:'read',fileEvidence:{path:ok?'/tmp/b.md':'/tmp/a.md',kind:'verified-read'},durationMs:1}];
  expect(tasksFromEvents(events)[0]!.operations[0]!.status).toBe('unknown');
 });
+
+it("preserves every receipt but bounds successful history across step budgets", () => {
+  const task = tasksFromEvents([...plan, proposed, success,
+    {type:"run.finished",runId:"r1",status:"max_steps",detail:"partial",at:4}])[0]!;
+  expect(task.status).toBe("stopped");
+  const op = task.operations[0]!;
+  task.operations = Array.from({length:300}, (_,i)=>({...op,callId:"read"+i}));
+  const snapshot = JSON.parse(taskResumeContext(task));
+  expect(snapshot.successful).toHaveLength(20);
+  expect(snapshot.successful.at(-1).callId).toBe("read299");
+  expect(snapshot.earlierSuccesses).toBe(280);
+  expect(task.operations).toHaveLength(300);
+});
+
+it("retains earlier writes in a read-heavy task and never splits a receipt", () => {
+  const t=tasksFromEvents([start,proposed,success])[0]!;
+  const read=t.operations[0]!;
+  t.operations=[{...read,tool:"files_write",actionClass:"write-local",callId:"written"},
+    ...Array.from({length:40},(_,i)=>({...read,callId:"page"+i})),{...read,callId:"x".repeat(8000)}];
+  const snapshot=JSON.parse(taskResumeContext(t));
+  expect(snapshot.successful[0].callId).toBe("written");
+  expect(snapshot.successful.at(-1).callId).toBe("page39");
+  expect(JSON.stringify(snapshot.successful).length).toBeLessThan(4100);
+});

@@ -191,3 +191,18 @@ describe('search location preferences',()=>{
   expect(new SettingsStore(dir).searchLocation).toEqual({country:null,city:null});
  });
 });
+
+it("persists a local subagent selection and can return to following the parent", () => {
+  const { dir, settings } = store();
+  const initial = settings.modelSettings;
+  expect(initial.subagentModel).toBeUndefined();
+  for (const subagentModel of ["auto-local", "vunemi:small", "ollama:qwen:4b", "lmstudio:test/model", "llamacpp:small"]) {
+    settings.setModelSettings({ ...initial, subagentModel });
+    expect(new SettingsStore(dir).modelSettings).toEqual({ ...initial, subagentModel });
+  }
+  for (const subagentModel of ["openai:model", "ollama:", "vunemi:embed", "lmstudio:a\nb"]) {
+    expect(() => settings.setModelSettings({ ...initial, subagentModel })).toThrow();
+  }
+  settings.setModelSettings(initial);
+  expect(new SettingsStore(dir).modelSettings).toEqual(initial);
+});

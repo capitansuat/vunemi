@@ -55,3 +55,23 @@ it.each(['cleared', 'host-restarted'])('an invalid browser receipt (%s) fails on
  f.child.send({kind:'result',id:nextCommand.id,ok:true,value:null,state:empty()});await expect(next).resolves.toBeNull();
  expect(f.child.kill).not.toHaveBeenCalled();
 });
+
+it("opens a recovered conversation during startup without replaying old commands",async()=>{
+  const first=new Child(),next=new Child();
+  let id="old";
+  const host=new SessionCoordinatorHost({spawn:()=>id==="old"?first:next,
+    options:{tools:new ToolRegistry(),grants:new Set(),authorize:()=>({kind:"allow" as const}),emit:()=>{},onUntrustedOutput:()=>{}},
+    sessionId:()=>id,locale:()=>"en"});
+  hosts.push(host);
+  const stale=host.load([]).catch(e=>e);
+  id="session";
+  const restored=host.load([]);
+  expect(await stale).toBeInstanceOf(Error);
+  expect(first.kill).toHaveBeenCalledOnce();
+  first.ready();
+  next.ready();
+  const commands=next.messages.filter(m=>m.kind==="command");
+  expect(commands.map(c=>c.method)).toEqual(["load"]);
+  next.send({kind:"result",id:commands[0].id,ok:true,state:empty()});
+  await restored;
+});

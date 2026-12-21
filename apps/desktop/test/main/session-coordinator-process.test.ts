@@ -146,3 +146,89 @@ it('real child: a refusal that quotes a page arrives fenced and taints the conve
  expect(done.ok).toBe(false);expect(done.output).toContain('<untrusted_content source="probe_watch">');expect(done.output.match(/<\/untrusted_content>/g)).toHaveLength(1);
  await vi.waitFor(()=>expect(tainted).toEqual([['probe_watch',expect.stringContaining('x.example')]]));
 },15000);
+
+it("routes only isolated analysis through the configured subagent across the worker boundary", async () => {
+ const tools = new ToolRegistry().register({ name:"lookup", description:"read", actionClass:"read",
+   parameters:{type:"object",properties:{page:{type:"number"}}},run:async({page}:{page:number})=>"source-"+page });
+ let turn=0;
+ const f=setup(async req=>{
+   const n=++turn;
+   if(n>9) return result("Final report");
+   const read=n<=8;
+   return {...result(""),toolCalls:[{
+     id:read?"r"+n:"analysis",name:read?"lookup":"task_delegate",
+     argumentsText:JSON.stringify(read?{page:n}:{id:"compare",role:"analyze",question:"Compare",sources:["r1","r3"]}),
+   }]};
+ },tools);
+ const chat=vi.fn<ChatModel["chat"]>(async()=>result("Isolated findings"));
+ Object.assign(f.options,{subagentSpec:()=>"vunemi:small",subagentFactory:(id:string)=>({id,chat})});
+ await f.host.start("Compare the sources","vunemi:large");
+ expect(chat).toHaveBeenCalledOnce();
+ const request=chat.mock.calls[0]![0];
+ expect(request.tools).toEqual([]);
+ expect(JSON.stringify(request.messages)).toContain("source-3");
+ expect(JSON.stringify(request.messages)).not.toContain("source-2");
+ expect(f.events).toContainEqual(expect.objectContaining({type:"tool.finished",subtask:expect.objectContaining({summary:"Isolated findings"})}));
+ expect(f.host.lastAnswer).toBe("Final report");
+},15000);
+
+it.each([false,true])("honors a live resource decision (%s) through the session worker",async allowed=>{
+ let reading=false,overlapped=false;
+ let release!:()=>void;
+ const started=new Promise<void>(resolve=>{release=resolve;});
+ const tools=new ToolRegistry().register({name:"lookup",description:"read",actionClass:"read",
+  parameters:{type:"object",properties:{page:{type:"number"}}},run:async({page}:{page:number})=>{
+   if(page===9 && allowed){reading=true;await started;reading=false;}
+   return "source-"+page;
+  }});
+ let turn=0;
+ const f=setup(async()=>{
+   const n=++turn;
+   if(n>9)return result("Done");
+   const calls=[{id:"r"+n,name:"lookup",argumentsText:JSON.stringify({page:n})}];
+   if(n===9)calls.push({id:"analysis",name:"task_delegate",argumentsText:JSON.stringify({id:"report",role:"analyze",question:"Compare",sources:["r1","r2"]})});
+   return {...result(""),toolCalls:calls};
+ },tools);
+ const canOverlap=vi.fn(async()=>allowed);
+ const chat=vi.fn(async()=>{overlapped=reading;release();return result("Compared");});
+ Object.assign(f.options,{subagentSpec:()=>"vunemi:small",subagentFactory:(id:string)=>({id,chat,canOverlap})});
+ await f.host.start("Compare the sources","vunemi:large");
+ expect(canOverlap).toHaveBeenCalledOnce();
+ expect(chat).toHaveBeenCalledOnce();
+ expect(overlapped).toBe(allowed);
+ expect(f.events).toContainEqual(expect.objectContaining({type:"tool.started",callId:"analysis",subagent:{model:"vunemi:small",parallel:allowed}}));
+},15000);
+
+it("schedules isolated parent and child analyses through the worker and joins before answering",async()=>{
+ const tools=new ToolRegistry().register({name:"lookup",description:"read",actionClass:"read",
+  parameters:{type:"object",properties:{page:{type:"number"}}},run:async({page}:{page:number})=>"source-"+page});
+ let n=0;
+ const completed:string[]=[];
+ let release!:()=>void;
+ const gate=new Promise<void>(resolve=>{release=resolve;});
+ const f=setup(async req=>{
+   if(!req.tools.length){
+     const ref=JSON.parse(req.messages[1]!.content.split("\n")[1]!).sources[0].id;
+     completed.push(ref);
+     if(ref==="r4")release();
+     return result(ref);
+   }
+   const turn=++n;
+   if(turn<=8)return {...result(""),toolCalls:[{id:"r"+turn,name:"lookup",argumentsText:JSON.stringify({page:turn})}]};
+   if(turn===9)return {...result(""),toolCalls:[{id:"batch",name:"task_delegate",argumentsText:JSON.stringify({
+     id:"summary",role:"analyze",question:"Analyze each source independently",sources:["r1","r2","r3","r4"]})}]};
+   return result("Joined "+completed.length);
+ },tools);
+ const child=vi.fn<ChatModel["chat"]>(async req=>{
+   const ref=JSON.parse(req.messages[1]!.content.split("\n")[1]!).sources[0].id;
+   await gate;
+   completed.push(ref);
+   return result(ref);
+ });
+ Object.assign(f.options,{subagentSpec:()=>"vunemi:small",subagentFactory:(id:string)=>({id,chat:child,canOverlap:async()=>true})});
+ await f.host.start("Analyze the sources","vunemi:large");
+ expect(completed).toEqual(["r2","r4","r1","r3"]);
+ expect(f.host.lastAnswer).toBe("Joined 4");
+ expect(f.events).toContainEqual(expect.objectContaining({type:"tool.finished",callId:"batch",
+   subtask:expect.objectContaining({parts:expect.arrayContaining([expect.objectContaining({source:"r1",model:"vunemi:small"})])})}));
+},15000);
