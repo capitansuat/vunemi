@@ -192,13 +192,9 @@ export default {
   downloadPage: {
     highlightsTitle: "Nouveautés de cette version",
     highlights: [
-      "Onglets, partage réglable avec le chat, historique et favoris locaux, onglets récemment fermés, espaces nommés, recherche dans la page, zoom, téléchargements et réglages par site.",
-      "Le texte sélectionné devient un brouillon de chat modifiable avec son lien source ; rien n’est envoyé automatiquement.",
-      "La connexion QR avec une clé d’accès sur téléphone dans Vunemi a été testée par un utilisateur avec le moteur adapté macOS ARM64. Ce test ne couvre pas les autres plateformes.",
-      "Une autorisation groupée explicite peut couvrir les liens ordinaires du même hôte dans une même tâche. Les autres hôtes, commandes scriptées, formulaires, envois, suppressions et paiements gardent leurs contrôles habituels.",
-      "Sept extensions Craft actualisées : téléchargements, signatures des éditeurs et tests de compatibilité représentatifs vérifiés. Anciennes versions conservées.",
-      "L’accord Apple Developer est en attente. Le QR téléphone ne promet ni clés d’accès Apple, ni Touch ID, ni accès aux trousseaux de clés d’accès iCloud ou Chrome.",
-    ],
+  "Suivez les tâches longues et reprenez les traitements de fichiers compatibles. La sélection automatique peut calculer les sommes et moyennes demandées sur deux colonnes sans charger de modèle.",
+  "Dans les réglages, consultez et sélectionnez des discussions ChatGPT ou Claude et des notes Markdown pour la mémoire privée."
+],
     title: "Télécharger Vunemi",
     intro: "Gratuit et open source. Pour les Mac avec puce Apple et macOS 14 ou ultérieur.",
     requirementsTitle: "Il vous faut",

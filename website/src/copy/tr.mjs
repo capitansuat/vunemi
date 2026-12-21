@@ -194,13 +194,9 @@ export default {
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
     highlights: [
-      "Tarayıcı sekmeleri, ayarlanabilir sohbet alanı, yerel geçmiş ve yer imleri, son kapatılan sekmeler, adlandırılmış çalışma alanları, sayfada arama, yakınlaştırma, indirmeler ve site ayarları.",
-      "Sayfada seçtiğin metin, kaynak bağlantısıyla birlikte düzenleyebileceğin bir sohbet taslağına dönüşür; kendiliğinden gönderilmez.",
-      "Vunemi içindeki telefon geçiş anahtarı QR girişi, özel macOS ARM64 çalışma zamanında kullanıcı tarafından denendi. Bu test diğer platformları kapsamıyor.",
-      "Açıkça verdiğin toplu onay, yalnız aynı görevde aynı ana makinedeki sıradan bağlantıları kapsayabilir. Diğer ana makineler, betikli kontroller, formlar, gönderme, silme ve ödemeler mevcut denetimlere tabidir.",
-      "Yedi Craft eklentisi yenilendi; indirmeler, yayıncı imzaları ve örnek uyumluluk testleri doğrulandı. Eski sürümler korunuyor.",
-      "Apple Developer onayı bekleniyor. Telefon QR desteği; Apple platform geçiş anahtarı, Touch ID veya iCloud/Chrome geçiş anahtarı deposuna erişim vaadi değildir.",
-    ],
+  "Uzun görevleri takip edin ve desteklenen dosya işlerine kaldığınız yerden devam edin. Otomatik seçimde açıkça belirtilen toplam ve ortalamalar iki sütunlu tablolarda model yüklenmeden hesaplanabilir.",
+  "Ayarlarda ChatGPT veya Claude sohbetlerini ve özel hafıza için Markdown notlarını önizleyip seçin."
+],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],
     installTitle: "Kurulum",

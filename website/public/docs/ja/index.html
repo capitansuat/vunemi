@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f3ec">
-  <meta name="description" content="Vunemiはローカルモデルを使うパーソナルアシスタントです。初回macOS版は公開され、開発は続いています。このガイドはバージョン0.6.11を説明します。今後の版で機能が変わる場合があります。 ブラウザーのタブ、調整できるチャット分割、ローカルの履歴とブックマーク、最近閉じたタブ、名前付きワークスペース、ページ内検索、ズーム、ダウンロード、サイト別設定を追加。">
-  <meta name="docs-reviewed-commit" content="d2db4c14d05f7e14fc80291917ac7c17a560cf4e">
-  <meta name="docs-reviewed-version" content="0.6.11">
+  <meta name="description" content="Vunemiはローカルモデルを使うパーソナルアシスタントです。初回macOS版は公開され、開発は続いています。このガイドはバージョン0.6.12を説明します。今後の版で機能が変わる場合があります。 ブラウザーのタブ、調整できるチャット分割、ローカルの履歴とブックマーク、最近閉じたタブ、名前付きワークスペース、ページ内検索、ズーム、ダウンロード、サイト別設定を追加。">
+  <meta name="docs-reviewed-commit" content="48077c963b10d37800e3d8004780b791c948fcba">
+  <meta name="docs-reviewed-version" content="0.6.12">
   <link rel="canonical" href="https://vunemi.com/docs/ja/">
   <link rel="alternate" hreflang="en" href="https://vunemi.com/docs/en/">
   <link rel="alternate" hreflang="de" href="https://vunemi.com/docs/de/">
@@ -59,8 +59,8 @@
     <main>
       <span class="eyebrow">ドキュメント</span>
       <h1>Vunemi ガイド</h1>
-      <p class="intro">Vunemiはローカルモデルを使うパーソナルアシスタントです。初回macOS版は公開され、開発は続いています。このガイドはバージョン0.6.11を説明します。今後の版で機能が変わる場合があります。 ブラウザーのタブ、調整できるチャット分割、ローカルの履歴とブックマーク、最近閉じたタブ、名前付きワークスペース、ページ内検索、ズーム、ダウンロード、サイト別設定を追加。</p>
-      <section class="status"><h2>公開状況</h2><p>Vunemi 0.6.11は、Apple Silicon搭載でmacOS 14以降のMac向けにGitHubで公開中です。アプリは署名済みですが、Appleの公証はまだ受けていません。インストール方法とSHA-256の値はリリースページにあります。 カスタムランタイムを使うmacOS ARM64版では、スマートフォンのパスキーでログインするQRウィンドウがVunemi内に開き、ユーザーによる動作確認が行われました。Apple Developerの承認は申請中です。Appleプラットフォームのパスキー、Touch ID、iCloudやChromeのパスキー保管先へのアクセスは約束していません。 7つのCraftアドオンを更新。ダウンロード、発行元の署名と代表的な互換性を検証し、旧版も残します。</p><p><a href="https://github.com/capitansuat/vunemi/releases/download/v0.6.11/Vunemi-0.6.11-arm64.dmg">Mac 版をダウンロード ↓</a> · <a href="/ja/download/">Vunemi 0.6.11</a></p></section>
+      <p class="intro">Vunemiはローカルモデルを使うパーソナルアシスタントです。初回macOS版は公開され、開発は続いています。このガイドはバージョン0.6.12を説明します。今後の版で機能が変わる場合があります。 ブラウザーのタブ、調整できるチャット分割、ローカルの履歴とブックマーク、最近閉じたタブ、名前付きワークスペース、ページ内検索、ズーム、ダウンロード、サイト別設定を追加。</p>
+      <section class="status"><h2>公開状況</h2><p>長時間のタスクの進捗を確認し、対応するファイル処理を再開できます。モデル自動選択時には、2 列の表で明示された合計と平均をモデルの読み込みなしで計算できます。 設定で ChatGPT や Claude のチャットと、プライベートメモリ用の Markdown ノートを確認して選択できます。 Vunemi 0.6.11は、Apple Silicon搭載でmacOS 14以降のMac向けにGitHubで公開中です。アプリは署名済みですが、Appleの公証はまだ受けていません。インストール方法とSHA-256の値はリリースページにあります。 カスタムランタイムを使うmacOS ARM64版では、スマートフォンのパスキーでログインするQRウィンドウがVunemi内に開き、ユーザーによる動作確認が行われました。Apple Developerの承認は申請中です。Appleプラットフォームのパスキー、Touch ID、iCloudやChromeのパスキー保管先へのアクセスは約束していません。 7つのCraftアドオンを更新。ダウンロード、発行元の署名と代表的な互換性を検証し、旧版も残します。</p><p><a href="https://github.com/capitansuat/vunemi/releases/download/v0.6.12/Vunemi-0.6.12-arm64.dmg">Mac 版をダウンロード ↓</a> · <a href="/ja/download/">Vunemi 0.6.12</a></p></section>
       <div class="grid">
         <section class="card"><h2>モデルを選ぶ</h2><p>アプリでモデルを選択します。対応するMacでは内蔵エンジン、またはLM Studio、Ollama、llama.cppで動くローカルモデルを利用できます。利用可否はMacとインストール済みモデルによります。応答速度や画像を理解する力、複雑な作業の結果は、選ぶモデルやパソコンの性能によって変わる場合があります。 ダウンロード済みローカルモデルの性能調整を追加。CPU スレッドとバッチ設定を測定し、モデルとデバイスごとに設定を保存します。</p></section>
         <section class="card"><h2>接続を有効にする</h2><p>接続は初期状態でオフです。設定 › 接続で必要なものだけを有効にしてください。読み取りと操作で別々の承認が必要な場合があり、macOSも許可を求めることがあります。判断はあなたが行います。 明示的な一括承認は、同じタスク内の同じホストにある通常のリンクに適用できます。別ホスト、スクリプト操作、フォーム、送信、削除、支払いには従来の確認が適用されます。</p></section>
@@ -73,7 +73,7 @@
 pnpm typecheck
 pnpm test
 bash scripts/package.sh</code></pre></section>
-      <p class="reviewed">最終確認: 2026年12月8日</p>
+      <p class="reviewed">最終確認: 2026年12月21日</p>
     </main>
     <footer>© 2026 Vunemi · このページはCookieや追跡スクリプトを使用しません。</footer>
   </div>

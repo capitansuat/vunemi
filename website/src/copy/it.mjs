@@ -192,13 +192,9 @@ export default {
   downloadPage: {
     highlightsTitle: "Novità di questa versione",
     highlights: [
-      "Schede, divisione regolabile con la chat, cronologia e preferiti locali, schede chiuse di recente, spazi con nome, ricerca nella pagina, zoom, download e controlli per sito.",
-      "Il testo selezionato diventa una bozza di chat modificabile con il collegamento alla fonte; nulla viene inviato automaticamente.",
-      "L’accesso QR con una passkey del telefono in Vunemi è stato provato da un utente con il runtime personalizzato macOS ARM64. Il test non copre altre piattaforme.",
-      "Un’approvazione cumulativa esplicita può coprire collegamenti ordinari dello stesso host nella stessa attività. Altri host, controlli con script, moduli, invii, eliminazioni e pagamenti mantengono le verifiche esistenti.",
-      "Sette estensioni Craft aggiornate con download, firme degli editori e prove di compatibilità rappresentative verificati. Le versioni precedenti vengono conservate.",
-      "Approvazione Apple Developer in attesa. Il QR del telefono non promette passkey Apple, Touch ID o accesso agli archivi di passkey iCloud e Chrome.",
-    ],
+  "Segui le attività lunghe e riprendi le operazioni sui file supportate. La selezione automatica può calcolare somme e medie esplicite in tabelle a due colonne senza caricare un modello.",
+  "Nelle impostazioni puoi visualizzare e scegliere chat di ChatGPT o Claude e note Markdown per la memoria privata."
+],
     title: "Scarica Vunemi",
     intro: "Gratuito e open source. Per Mac con Apple Silicon e macOS 14 o successivo.",
     requirementsTitle: "Ti serve",

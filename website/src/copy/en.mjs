@@ -196,13 +196,9 @@ export default {
     intro: "Free and open source. For Apple Silicon Macs with macOS 14 or later.",
     highlightsTitle: "What's new",
     highlights: [
-      "Browser tabs, an adjustable chat split, local history and bookmarks, recently closed tabs, named workspaces, find, zoom, downloads and per-site controls.",
-      "Selected page text becomes an editable chat draft with its source link; nothing is sent automatically.",
-      "Phone-passkey QR sign-in inside Vunemi was user-tested with the custom macOS ARM64 runtime. This test does not cover other platforms.",
-      "One explicit bulk approval can cover ordinary links on the same host in the same task. Other hosts, scripted controls, forms, sending, deletion and payments keep their existing checks.",
-      "Seven Craft add-ons refreshed with verified downloads, publisher signatures and representative compatibility checks. Older versions are retained.",
-      "Apple Developer approval is pending. Phone QR support does not promise Apple platform passkeys, Touch ID or iCloud/Chrome passkey-store access.",
-    ],
+  "Track long tasks and resume supported interrupted file jobs. Automatic local model selection can compute explicit totals and averages on two-column tables without loading a model.",
+  "Preview and select ChatGPT or Claude chats and Markdown notes for private memory in Settings."
+],
     requirementsTitle: "You need",
     requirements: ["A Mac with Apple Silicon (M1 or later)", "macOS 14 or later", "Space for a model: the app shows each model's size before downloading"],
     installTitle: "Install",
