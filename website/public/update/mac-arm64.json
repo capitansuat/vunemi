@@ -1,62 +1,51 @@
 {
-  "currentRelease": "0.6.13",
+  "currentRelease": "0.6.14",
   "releases": [
     {
-      "version": "0.6.13",
+      "version": "0.6.14",
       "updateTo": {
-        "version": "0.6.13",
-        "name": "Vunemi 0.6.13",
-        "pub_date": "2026-12-21T00:00:00Z",
+        "version": "0.6.14",
+        "name": "Vunemi 0.6.14",
+        "pub_date": "2026-12-29T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.13/Vunemi-0.6.13-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.14/Vunemi-0.6.14-arm64.zip"
       }
     }
   ],
   "sizeMb": 315,
   "notes": {
     "en": [
-      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
-      "After updating Vunemi, open Settings to update the add-ons you use."
+      "Fixes a macOS crash when opening the model menu. Improves checks when comparing files with web sources."
     ],
     "de": [
-      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
-      "Aktualisieren Sie nach dem Vunemi-Update die verwendeten Erweiterungen in den Einstellungen."
+      "Ein Absturz beim Öffnen des Modellmenüs unter macOS wurde behoben. Vergleiche von Dateien mit Webquellen werden besser geprüft."
     ],
     "es": [
-      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
-      "Tras actualizar Vunemi, actualiza los complementos que usas en Ajustes."
+      "Se corrigió un cierre inesperado al abrir el menú de modelos en macOS. Se mejoró la verificación al comparar archivos con fuentes web."
     ],
     "fr": [
-      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
-      "Après la mise à jour de Vunemi, mettez à jour vos extensions dans les réglages."
+      "Correction d’un plantage à l’ouverture du menu des modèles sur macOS. Les comparaisons entre fichiers et sources web sont mieux vérifiées."
     ],
     "it": [
-      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
-      "Dopo aver aggiornato Vunemi, aggiorna i componenti aggiuntivi che usi nelle impostazioni."
+      "Risolto un arresto anomalo all’apertura del menu dei modelli su macOS. Migliorati i controlli sul confronto tra file e fonti web."
     ],
     "tr": [
-      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
-      "Vunemi’yi güncelledikten sonra kullandığınız eklentileri Ayarlar’dan güncelleyin."
+      "macOS’te model menüsü açılırken oluşan çökme düzeltildi. Dosyaları web kaynaklarıyla karşılaştırırken yapılan kontroller iyileştirildi."
     ],
     "pt": [
-      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
-      "Depois de atualizar o Vunemi, atualize os suplementos que utiliza nas Definições."
+      "Corrigida uma falha ao abrir o menu de modelos no macOS. Melhoradas as verificações ao comparar ficheiros com fontes da Web."
     ],
     "ru": [
-      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
-      "После обновления Vunemi обновите используемые дополнения в настройках."
+      "Исправлен сбой при открытии меню моделей в macOS. Улучшена проверка при сравнении файлов с веб-источниками."
     ],
     "zh": [
-      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
-      "更新 Vunemi 后，请在设置中更新您使用的插件。"
+      "修复了在 macOS 上打开模型菜单时应用崩溃的问题。改进了文件与网络来源比对时的核验。"
     ],
     "ja": [
-      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
-      "Vunemi を更新してから、設定でお使いのアドオンを更新してください。"
+      "macOSでモデルメニューを開くとクラッシュする問題を修正しました。ファイルとウェブ上の情報を比較する際の検証を改善しました。"
     ],
     "ko": [
-      "WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6",
-      "Vunemi를 업데이트한 후 설정에서 사용 중인 추가 기능을 업데이트하세요."
+      "macOS에서 모델 메뉴를 열 때 발생하는 비정상 종료 문제를 수정했습니다. 파일을 웹 자료와 비교할 때 검증 절차를 개선했습니다."
     ]
   }
 }

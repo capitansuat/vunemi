@@ -193,7 +193,7 @@ export default {
     title: "Vunemi'yi indir",
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
-    highlights: ["WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6", "Vunemi’yi güncelledikten sonra kullandığınız eklentileri Ayarlar’dan güncelleyin."],
+    highlights: ["macOS’te model menüsü açılırken oluşan çökme düzeltildi. Dosyaları web kaynaklarıyla karşılaştırırken yapılan kontroller iyileştirildi."],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],
     installTitle: "Kurulum",

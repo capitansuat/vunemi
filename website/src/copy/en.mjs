@@ -195,7 +195,7 @@ export default {
     title: "Download Vunemi",
     intro: "Free and open source. For Apple Silicon Macs with macOS 14 or later.",
     highlightsTitle: "What's new",
-    highlights: ["WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6", "After updating Vunemi, open Settings to update the add-ons you use."],
+    highlights: ["Fixes a macOS crash when opening the model menu. Improves checks when comparing files with web sources."],
     requirementsTitle: "You need",
     requirements: ["A Mac with Apple Silicon (M1 or later)", "macOS 14 or later", "Space for a model: the app shows each model's size before downloading"],
     installTitle: "Install",

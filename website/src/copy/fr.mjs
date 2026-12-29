@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Nouveautés de cette version",
-    highlights: ["WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6", "Après la mise à jour de Vunemi, mettez à jour vos extensions dans les réglages."],
+    highlights: ["Correction d’un plantage à l’ouverture du menu des modèles sur macOS. Les comparaisons entre fichiers et sources web sont mieux vérifiées."],
     title: "Télécharger Vunemi",
     intro: "Gratuit et open source. Pour les Mac avec puce Apple et macOS 14 ou ultérieur.",
     requirementsTitle: "Il vous faut",

@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
-    highlights: ["WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6", "Vunemi를 업데이트한 후 설정에서 사용 중인 추가 기능을 업데이트하세요."],
+    highlights: ["macOS에서 모델 메뉴를 열 때 발생하는 비정상 종료 문제를 수정했습니다. 파일을 웹 자료와 비교할 때 검증 절차를 개선했습니다."],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",
     requirementsTitle: "필요한 것",

@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "このバージョンの新機能",
-    highlights: ["WordCraft 0.21.0 · VectorCraft 0.27.0 · PhotoCraft 0.24.6", "Vunemi を更新してから、設定でお使いのアドオンを更新してください。"],
+    highlights: ["macOSでモデルメニューを開くとクラッシュする問題を修正しました。ファイルとウェブ上の情報を比較する際の検証を改善しました。"],
     title: "Vunemi をダウンロード",
     intro: "無料でオープンソース。Apple シリコン搭載、macOS 14 以降の Mac 向けです。",
     requirementsTitle: "必要なもの",
