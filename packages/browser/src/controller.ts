@@ -432,9 +432,21 @@ export class BrowserController {
    * whole visible text, which the model is not shown but can search when
    * the content left something out.
    */
-  async read(maxChars: number): Promise<string> {
+  async read(maxChars: number, expectedResearchUrl?:string): Promise<string> {
     const { driver, target } = await this.page();
+    // Background research targets are distinct from the user's presented tab.
+    const checkSource=async()=>{
+      const runId=this.run.getStore();
+      if(!runId || !this.runTabs.get(target)?.has(runId) || this.current!==target ||
+         (await driver.location()).url!==expectedResearchUrl)
+        throw new PageActionError("The research tab changed before verification.");
+    };
+    if(expectedResearchUrl)await checkSource();
     const r = await driver.readContent(maxChars);
+    if(expectedResearchUrl){
+      await checkSource();
+      if(r.url!==expectedResearchUrl)throw new PageActionError("The research source changed.");
+    }
     const more = r.truncated > 0 ? `\n[… ${r.truncated} more characters not read.]` : "";
     const content = r.markdown || r.whole || "(no visible text)";
     return `${header(await this.tabNumber(target), r)}\n${content}\n[Read: ${r.reader}]${WHOLE_PAGE_MARK}${r.whole}${more}`;

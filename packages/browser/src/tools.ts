@@ -1,3 +1,6 @@
+import {briefRequest,mixedResearch} from "@vunemi/agent-core";
+import {researchSearch} from "./research-search.js";
+import { anonymousRead, publicURL } from "./public-read.js";
 /**
  * The browser as agent tools. Names are snake_case because OpenAI-style
  * function names can't contain dots. Descriptions are written for small
@@ -101,6 +104,8 @@ export function createBrowserTools(
   browser: BrowserController,
   opts: {
     shotDir?: string;
+    publicReader?:typeof anonymousRead | false;
+    briefSearch?:typeof researchSearch;
     trusted?: () => TrustedSites;
     /** Sites (cookie domains) the user signed in to through Chrome, their session carried into this browser. */
     signedIn?: () => ReadonlySet<string>;
@@ -182,6 +187,9 @@ export function createBrowserTools(
     return ref !== undefined && sendsOrDeletes(ref);
   };
 
+  const publicReader=opts.publicReader===false ? undefined : opts.publicReader ?? anonymousRead;
+  const canReadPublic=(url:string)=>!!publicReader && !!publicURL(url) && !signedInSite(urlHost(url)) &&
+    !trusted().has(new URL(url).hostname);
   const guardedReveal = async (ctx: ToolContext): Promise<void> => {
     const assertAllowed = (url: string) => {
       ctx.assertToolActive?.();
@@ -214,7 +222,7 @@ export function createBrowserTools(
 
   const tools: ToolDef[] = [
     {
-      name: "page_goto",
+      name: "page_goto",canReadPublic,
       description: "Open URL; default user shows/keeps success.",
       parameters: {
         type: "object",
@@ -252,7 +260,27 @@ export function createBrowserTools(
       async run(a, ctx) {
         const query = String(a.query ?? "").trim();
         if (!query) throw new PageActionError("A search needs something to search for.");
-        return guard(ctx, () => browser.goto(searchUrl(query), a.new_tab === true));
+        const comparison=mixedResearch(ctx.userGoal??"");
+        if(comparison){
+          if(!ctx.runId || !publicReader || query!==comparison.topic)throw new PageActionError("Unapproved research topic.");
+          ctx.assertToolActive?.();
+          const hits=await researchSearch(query,comparison.lang,ctx.signal,undefined,publicReader);
+          ctx.signal.throwIfAborted();
+          ctx.assertToolActive?.();
+          return JSON.stringify(hits);
+        }
+        const brief=briefRequest(ctx.userGoal??"");
+        if(brief&&brief.topic===query){
+          if(!ctx.runId||opts.publicReader===false)throw new PageActionError("Public research unavailable.");
+          ctx.signal.throwIfAborted();
+          ctx.assertToolActive?.();
+          const result=await (opts.briefSearch??researchSearch)(brief.topic,brief.lang,ctx.signal);
+          ctx.signal.throwIfAborted();
+          ctx.assertToolActive?.();
+          return JSON.stringify(result);
+        }
+        const bing=/^bing:\s+/i.test(ctx.userGoal?.trim()??"");
+        return guard(ctx, () => browser.goto(bing ? "https://www.bing.com/search?q="+encodeURIComponent(query) : searchUrl(query), a.new_tab === true));
       },
     },
     {
@@ -284,7 +312,7 @@ export function createBrowserTools(
         }),
     },
     {
-      name: "page_read",
+      name: "page_read",canReadPublic,
       description: "Read visible page text; long text includes continuation guidance.",
       parameters: { type: "object", properties: {} },
       actionClass: "read",
@@ -293,7 +321,7 @@ export function createBrowserTools(
       // The model sees the start of the main content; the rest, and the whole page text, is kept.
       firstPartChars: CONTENT_SHOWN,
       firstPartEnd: WHOLE_PAGE_MARK,
-      run: () => browser.read(PAGE_TEXT_CHARS),
+      run: (_,ctx) => browser.read(PAGE_TEXT_CHARS,ctx.expectedResearchUrl),
     },
     ...(opts.shotDir ? [pageScreenshot(browser, opts.shotDir)] : []),
     {
@@ -553,6 +581,34 @@ export function createBrowserTools(
     }
     const run = tool.run.bind(tool);
     tool.run = (a, ctx) => {
+      const probe=ctx.publicRead;
+      if (probe && (tool.name==="page_goto" || tool.name==="page_read")) {
+        return (async()=>{
+          ctx.signal.throwIfAborted();
+          ctx.assertToolActive?.();
+          if(!ctx.runId || !publicReader || !canReadPublic(probe.url))throw new PageActionError("Public source no longer available.");
+          if(tool.name==="page_goto") {
+            if(a.url!==probe.url || a.purpose!=="research")throw new PageActionError("Invalid research target.");
+            const url=probe.url;
+            probe.read=async signal=>{
+              ctx.assertToolActive?.();
+              if(!canReadPublic(url))throw new PageActionError("Public source changed.");
+              const text=await publicReader(url,signal);
+              ctx.assertToolActive?.();
+              return text;
+            };
+            return "Public research source selected: "+url;
+          }
+          if(!probe.read)throw new PageActionError("Missing source selection.");
+          const read=probe.read;
+          delete probe.read;
+          const body=await read(ctx.signal);
+          ctx.signal.throwIfAborted();
+          ctx.assertToolActive?.();
+          if(!canReadPublic(probe.url))throw new PageActionError("Public source changed.");
+          return body ? "[public] "+probe.url+"\n"+body : "Browser rendering required.";
+        })();
+      }
       const work = async () => {
         if (!LEAVE_A_PAGE.has(tool.name)) {
           const site = unapproved(ctx.runId);

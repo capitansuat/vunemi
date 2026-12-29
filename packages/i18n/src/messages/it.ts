@@ -230,6 +230,40 @@ export const messages: Catalogue = {
     }
   },
   chatTask: {
+    preferences: {
+      title: "Memoria delle preferenze",
+      description: "I voti sulle attività possono guidare la scelta automatica del modello ausiliario locale. I voti sulle risposte possono guidare un cambio di modello richiesto. Servono almeno tre voti per opzione. La scelta manuale ha la precedenza.",
+      empty: "Nessun voto.",
+      error: "Impossibile caricare i voti.",
+      chat: "Chat",
+      files: "File",
+      office: "Documenti Office",
+      research: "Ricerca",
+      general: "Altre attività",
+      mixed: "Attività miste",
+    },
+    feedback: {
+      work: "Risultato dell’attività",
+      answer: "Risposta",
+      up: "Utile",
+      down: "Non utile",
+      remove: "Rimuovi valutazione",
+      error: "Impossibile salvare la valutazione. Riprova.",
+    },
+    switchModel: { command: "Continua con un altro modello", unavailable: "Non è disponibile un altro modello locale adatto a questa attività.", label: "Cambio di modello" },
+    models: { primary: "Modello di conversazione", worker: "Modello per le attività", calls: "Chiamate" },
+    quality: {
+      format: "Formato della risposta",
+      completed: "Chiamate riuscite",
+      failed: "Fallite",
+      uncertain: "Incerte",
+      skipped: "Saltate",
+      plan: "Passaggi del piano verificati",
+      list: "Voci dell’elenco",
+      valid: "JSON valido",
+      invalid: "JSON non valido",
+      unrated: "Nessuna valutazione",
+    },
     target: "Destinazione",
     mode: {"background": "In background", "foreground": "In primo piano"},
     history: "Dettagli del lavoro",
@@ -1505,9 +1539,11 @@ export const messages: Catalogue = {
   agent: {
     requiredBackgroundUnavailable: "Lo strumento di osservazione in background richiesto non è disponibile. Nessun input è stato inviato.",
     requiredBackgroundMissing: "Il modello non ha prodotto la chiamata di osservazione in background richiesta. Nessun input proposto è stato eseguito.",
+    backgroundAmbiguousPress: "Più pulsanti hanno lo stesso nome. Non ho premuto nulla. Seleziona manualmente la destinazione.",
     backgroundSinglePressBlocked: "La singola pressione richiesta è già stata tentata. Nessun secondo input è stato inviato; leggi la destinazione per verificare il risultato.",
     backgroundOnlyBlocked: "Questa richiesta richiede il controllo in background. È stata bloccata un’alternativa che potrebbe cambiare il focus; nessun input è stato inviato.",
     backgroundAttemptStopped: "Il controllo in background non si è concluso in sicurezza. Nessuna ripetizione o passaggio in primo piano è stato eseguito. Controlla la destinazione prima di continuare.",
+    navigationSent: "Ho chiesto a {browser} di aprire {url}.",
     rejectionStopped: "L’azione è stata rifiutata. L’attività è stata interrotta.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {

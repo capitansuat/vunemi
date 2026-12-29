@@ -1,3 +1,4 @@
+import { independentSources } from "./task-intent.js";
 import { chatWithinBudget } from "./budget.js";
 import { defuseTags, trimMiddle } from "./context.js";
 import { conflictingClaims } from "./delegation.js";
@@ -8,9 +9,7 @@ type Finding = {source:string; model:string; status:"ok"|"review"|"failed"; text
 export type IndependentPlan = {parent:ChatModel; parallel:boolean};
 
 export function independentQuestion(question:unknown):boolean {
-  return typeof question==="string" &&
-    /\beach (?:source|file|document|table|record) (?:independently|separately)\b|her (?:kaynağı|dosyayı|belgeyi|tabloyu) (?:bağımsız|ayrı)/iu.test(question) &&
-    !/\b(?:compare|rank|combine|across|together|versus|synthesize|not|never)\b|karşılaştır|sırala|birleştir|birlikte/iu.test(question);
+  return typeof question==="string" && independentSources(question);
 }
 
 // Only score simple unquoted tables with a unique key, status column and

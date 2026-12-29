@@ -48,3 +48,18 @@ it('unknown refs, changed live host, and settled metadata never receive site cov
  await expect((f.click.preview as any)({ref:2},metadata)).rejects.toThrow(/settled/);
  expect(await (approveAllCover as any)(f.click,{ref:2},metadata)).toBeUndefined();
 });
+
+it.each(["before","during","unchanged"])("binds a research read to its owned tab and checks navigation %s",async phase=>{
+  const {browser,ctx,drivers,urls}=await fixture();
+  const expected=urls.B!;
+  const driver=drivers.get("B");
+  driver.readContent=vi.fn(async()=>{
+    if(phase==="during")urls.B="https://research.example/other";
+    return {url:expected,title:"Research",markdown:"Page evidence",whole:"Page evidence",reader:"main",truncated:0};
+  });
+  if(phase==="before")urls.B="https://research.example/other";
+  const result=browser.asRun(ctx.runId!,()=>browser.read(2000,expected));
+  if(phase==="unchanged")await expect(result).resolves.toContain("Page evidence");
+  else await expect(result).rejects.toThrow(/research tab changed/);
+  expect(driver.readContent).toHaveBeenCalledTimes(phase==="before"?0:1);
+});

@@ -25,7 +25,8 @@
 
 import { appendFileSync, chmodSync, mkdirSync, readdirSync, readFileSync, statSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { foldTaskReadBatch, sealInterrupted, tasksFromEvents, type TaskRecord, type AgentEvent, type ChatMessage } from "@vunemi/agent-core";
+import { PreferenceMemory } from "./preference-memory.js";
+import { isTrackingTool, foldTaskReadBatch, sealInterrupted, tasksFromEvents, type TaskRecord, type AgentEvent, type ChatMessage } from "@vunemi/agent-core";
 import {taskAttention} from "./task-attention.js";
 import type { AttentionItem, AttentionSnapshot, SessionSummary } from "../shared/ipc.js";
 import { t } from "@vunemi/i18n";
@@ -84,6 +85,9 @@ const MAX_STORED_OUTPUT = 20_000;
 const TITLE_CHARS = 80;
 
 export class SessionStore {
+  private readonly preferences = new PreferenceMemory();
+  preferenceMemory() { return this.preferences.snapshot(); }
+
   private attentionCache=new Map<string,{signature:string;items:AttentionItem[]}>();
   private attentionSignature="";
   private attentionRevision=0;
@@ -112,7 +116,10 @@ export class SessionStore {
     for (const name of readdirSync(dir)) {
       if (!name.endsWith(".json")) continue;
       const stored = this.read(name.slice(0, -".json".length));
-      if (stored) this.summaries.set(stored.id, summaryOf(stored));
+      if (stored) {
+        this.summaries.set(stored.id, summaryOf(stored));
+        this.preferences.update(stored.id, stored.events);
+      }
     }
     for (const name of readdirSync(dir)) {
       if (name.endsWith(CHECKPOINT)) this.recover(name.slice(0, -CHECKPOINT.length));
@@ -193,7 +200,42 @@ export class SessionStore {
   /** Feeds on the same event stream as the UI. */
   private readonly batchReads=new Set<string>();
 
+  /** Persist only the two votes alongside the existing terminal event. Do
+   * not add a model turn, advance the timeline, or save a partial run. */
+  rateRun(sessionId: unknown, runId: unknown, target: unknown, vote: unknown): void {
+    const session = this.current;
+    if (this.activeRun || sessionId !== session.id || typeof runId !== "string" ||
+        (target !== "work" && target !== "answer") ||
+        (vote !== null && vote !== "up" && vote !== "down")) throw Error("Invalid feedback request.");
+    const index = session.events.findLastIndex(e => e.type === "run.finished" && e.runId === runId);
+    const end = session.events[index];
+    if (end?.type !== "run.finished") throw Error("Run unavailable.");
+    const tasks = this.project(session);
+    const task = tasks.find(t => t.runIds.includes(runId));
+    if (!task) throw Error("Task unavailable.");
+    const eligible = target === "answer"
+      ? (end.status === "done" || end.status === "max_steps") &&
+        session.events.some(e => e.type === "message.delta" && e.runId === runId && e.text.trim())
+      : task.operations.some(op => op.runId === runId && !isTrackingTool(op.tool) &&
+          ["completed", "failed", "unknown"].includes(op.status));
+    if (!eligible) throw Error("Feedback target unavailable.");
+    const satisfaction = { ...(end.satisfaction ?? {work:null, answer:null}), [target]: vote };
+    const updated: typeof end = { ...end, satisfaction };
+    if (!satisfaction.work && !satisfaction.answer) delete updated.satisfaction;
+    const events = session.events.slice();
+    events[index] = updated;
+    this.write({ ...session, events });
+    session.events = events;
+    this.preferences.update(session.id, events);
+    if (task.quality?.runId === runId) task.quality.satisfaction = { ...satisfaction };
+  }
+
   record(event: AgentEvent): void {
+    // Only explicit UI feedback can annotate a stored result.
+    if (event.type === "run.finished" && event.satisfaction) {
+      event = { ...event };
+      delete event.satisfaction;
+    }
     const s = this.current;
     if (event.type === "run.started") {
       if (s.title === "") s.title = event.goal.trim().slice(0, TITLE_CHARS);
@@ -384,6 +426,7 @@ export class SessionStore {
     rmSync(this.checkpointFile(id)+".reads",{force:true});
     rmSync(this.checkpointFile(id), { force: true });
     this.summaries.delete(id);
+    this.preferences.remove(id);
     if (id === this.current.id) this.current = this.blank();
   }
 
@@ -392,6 +435,7 @@ export class SessionStore {
     rmSync(this.dir, { recursive: true, force: true });
     mkdirSync(this.dir, { recursive: true });
     this.summaries.clear();
+    this.preferences.clear();
     this.current = this.blank();
   }
 
@@ -461,6 +505,7 @@ export class SessionStore {
       ...(kept?.topicAsked && { topicAsked: true as const }),
       ...(kept?.temporaryDeclined && { temporaryDeclined: true as const }),
     });
+    this.preferences.update(id, point.events);
     rmSync(this.checkpointFile(id)+".reads",{force:true});
     rmSync(this.checkpointFile(id), { force: true });
   }

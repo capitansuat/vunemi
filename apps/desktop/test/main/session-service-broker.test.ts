@@ -86,3 +86,22 @@ it("limits automatic worker requests to the current task and installed candidate
   await expect(request()).rejects.toThrow(/Invalid subagent/);
   expect(chat).toHaveBeenCalledOnce();
 });
+
+it.each(["before","during","stable"])("checks the approved browser URL %s the read",async phase=>{
+  const expectedPageUrl="https://example.org/a";
+  let url=phase==="before"?"https://example.org/b":expectedPageUrl;
+  const run=vi.fn(async()=>{
+    if(phase==="during")url="https://example.org/b";
+    return "text";
+  });
+  const tools=new ToolRegistry().register({name:"page_read",description:"read",parameters:{type:"object",properties:{}},actionClass:"read",run},"browser:read");
+  const broker=new SessionServiceBroker({tools,grants:new Set<string>(),emit:()=>{},authorize:()=>({kind:"allow"}),
+    onUntrustedOutput:()=>{},openPage:()=>({title:"Tab",url})},()=>"session",()=>"en");
+  const request=(id:number,op:"tool.prepare"|"tool.run",args:unknown[])=>broker.invoke({
+    kind:"service",epoch:"e",sessionId:"session",runId:"run",id,op,args},channel());
+  await request(1,"tool.prepare",["page_read","handle",{}]);
+  const result=request(2,"tool.run",["page_read","handle",{},"goal","ctx",{expectedPageUrl},"call"]);
+  if(phase==="stable")await expect(result).resolves.toMatchObject({output:"text"});
+  else await expect(result).rejects.toThrow(/Active page changed/);
+  expect(run).toHaveBeenCalledTimes(phase==="before"?0:1);
+});

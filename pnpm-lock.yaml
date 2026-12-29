@@ -149,6 +149,9 @@ importers:
       '@vunemi/platform':
         specifier: workspace:*
         version: link:../platform
+      htmlparser2:
+        specifier: 10.1.0
+        version: 10.1.0
     devDependencies:
       vitest:
         specifier: 5.0.3

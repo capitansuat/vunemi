@@ -230,6 +230,40 @@ export const messages: Catalogue = {
     }
   },
   chatTask: {
+    preferences: {
+      title: "偏好记忆",
+      description: "任务评价可影响本地辅助模型的自动选择。回答评价可在你要求更换模型时提供参考。每个选项至少需要三次评价。手动选择优先。",
+      empty: "暂无评价。",
+      error: "无法加载评价。",
+      chat: "对话",
+      files: "文件",
+      office: "办公文档",
+      research: "研究",
+      general: "其他任务",
+      mixed: "混合任务",
+    },
+    feedback: {
+      work: "任务结果",
+      answer: "回答",
+      up: "有帮助",
+      down: "没有帮助",
+      remove: "取消评价",
+      error: "无法保存评价，请重试。",
+    },
+    switchModel: { command: "换一个模型继续", unavailable: "此任务没有其他可用的合适本地模型。", label: "切换模型" },
+    models: { primary: "对话模型", worker: "任务模型", calls: "调用次数" },
+    quality: {
+      format: "回复格式",
+      completed: "成功调用",
+      failed: "失败",
+      uncertain: "不确定",
+      skipped: "已跳过",
+      plan: "已验证的计划步骤",
+      list: "列表项",
+      valid: "有效的 JSON",
+      invalid: "无效的 JSON",
+      unrated: "用户尚未评价",
+    },
     target: "目标",
     mode: {"background": "后台", "foreground": "前台"},
     history: "工作详情",
@@ -1505,9 +1539,11 @@ export const messages: Catalogue = {
   agent: {
     requiredBackgroundUnavailable: "所需的后台观察工具不可用。未发送输入。",
     requiredBackgroundMissing: "模型未生成所需的后台观察调用。未执行任何提议的输入。",
+    backgroundAmbiguousPress: "有多个同名按钮。未点击任何按钮，请手动选择目标。",
     backgroundSinglePressBlocked: "已尝试请求的单次按钮输入。未发送第二次输入；请读取目标以验证结果。",
     backgroundOnlyBlocked: "此请求需要后台控制。已阻止可能改变焦点的替代操作；未发送输入。",
     backgroundAttemptStopped: "后台控制未能安全完成。未重复操作或切换到前台。继续前请检查目标。",
+    navigationSent: "已请求 {browser} 打开 {url}。",
     rejectionStopped: "操作已被拒绝。任务已停止。",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {

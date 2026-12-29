@@ -78,6 +78,7 @@ final class BackgroundControlTests: XCTestCase {
         XCTAssertFalse(backgroundCapability(bundle: "com.apple.calculator", role: "AXButton", action: "press", subrole: "AXFullScreenButton"))
     }
     func testReplacementRequiresUnchangedCompleteValueAndBoundedText() {
+        XCTAssertNoThrow(try requireBackgroundReplacement(expected: "", current: "", replacement: "K47"))
         XCTAssertNoThrow(try requireBackgroundReplacement(expected: "İstanbul 👩‍💻", current: "İstanbul 👩‍💻", replacement: "çağrı"))
         XCTAssertThrowsError(try requireBackgroundReplacement(expected: "", current: "user wrote", replacement: "new"))
         XCTAssertThrowsError(try requireBackgroundReplacement(expected: nil, current: "", replacement: "new"))

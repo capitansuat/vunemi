@@ -230,6 +230,40 @@ export const messages: Catalogue = {
     }
   },
   chatTask: {
+    preferences: {
+      title: "Memoria de preferencias",
+      description: "Los votos de tareas pueden orientar la selección automática del modelo auxiliar local. Los de respuestas pueden orientar un cambio de modelo solicitado. Se necesitan al menos tres votos por opción. La selección manual tiene prioridad.",
+      empty: "Aún no hay votos.",
+      error: "No se pudieron cargar los votos.",
+      chat: "Chat",
+      files: "Archivos",
+      office: "Documentos de oficina",
+      research: "Investigación",
+      general: "Otras tareas",
+      mixed: "Tareas mixtas",
+    },
+    feedback: {
+      work: "Resultado de la tarea",
+      answer: "Respuesta",
+      up: "Útil",
+      down: "No es útil",
+      remove: "Quitar valoración",
+      error: "No se pudo guardar tu valoración. Inténtalo de nuevo.",
+    },
+    switchModel: { command: "Continuar con otro modelo", unavailable: "No hay otro modelo local adecuado para esta tarea.", label: "Cambio de modelo" },
+    models: { primary: "Modelo de conversación", worker: "Modelo de tareas", calls: "Llamadas" },
+    quality: {
+      format: "Formato de respuesta",
+      completed: "Llamadas correctas",
+      failed: "Fallidas",
+      uncertain: "Inciertas",
+      skipped: "Omitidas",
+      plan: "Pasos del plan verificados",
+      list: "Elementos de lista",
+      valid: "JSON válido",
+      invalid: "JSON no válido",
+      unrated: "Sin valoración",
+    },
     target: "Destino",
     mode: {"background": "En segundo plano", "foreground": "En primer plano"},
     history: "Detalles del trabajo",
@@ -1505,9 +1539,11 @@ export const messages: Catalogue = {
   agent: {
     requiredBackgroundUnavailable: "La herramienta de observación en segundo plano requerida no está disponible. No se envió ninguna entrada.",
     requiredBackgroundMissing: "El modelo no generó la llamada de observación en segundo plano requerida. No se ejecutó ninguna entrada propuesta.",
+    backgroundAmbiguousPress: "Varios botones tienen el mismo nombre. No pulsé ninguno. Selecciona el destino manualmente.",
     backgroundSinglePressBlocked: "Ya se intentó la única pulsación solicitada. No se envió otra entrada; lea el destino para verificar el resultado.",
     backgroundOnlyBlocked: "Esta solicitud requiere control en segundo plano. Se bloqueó una alternativa que podría cambiar el foco; no se envió ninguna entrada.",
     backgroundAttemptStopped: "El control en segundo plano no terminó de forma segura. No se repitió la acción ni se cambió al primer plano. Revise el destino antes de continuar.",
+    navigationSent: "He pedido a {browser} que abra {url}.",
     rejectionStopped: "La acción fue rechazada. La tarea se detuvo.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {

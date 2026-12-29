@@ -146,6 +146,15 @@ func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
     return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
 }
 
+// Display labels skip empty strings. An editable field needs to distinguish
+// a readable empty string from an unavailable value at both validation gates.
+func backgroundFieldValue(_ element: AXUIElement) -> String? {
+    if string(element, "AXRole") == "AXTextField" {
+        return attribute(element, "AXValue") as? String
+    }
+    return string(element, "AXValue")
+}
+
 func string(_ element: AXUIElement, _ name: String) -> String? {
     guard let value = attribute(element, name) else { return nil }
     if let text = value as? String { return text.isEmpty ? nil : text }
@@ -368,7 +377,7 @@ func windowElement(of appElement: AXUIElement) -> AXUIElement? {
     return nil
 }
 
-func describe(pid: Int32, part: String, windowId: UInt32? = nil, background: Bool = false, taskPermissionIdentity: JSON? = nil) throws -> JSON {
+func describe(pid: Int32, part: String, windowId: UInt32? = nil, background: Bool = false, includeButtonBounds: Bool = false, taskPermissionIdentity: JSON? = nil) throws -> JSON {
     guard accessibilityTrusted(prompt: false) else {
         throw Failure("Erişilebilirlik izni yok. Sistem Ayarları › Gizlilik ve Güvenlik › Erişilebilirlik.")
     }
@@ -414,7 +423,8 @@ func describe(pid: Int32, part: String, windowId: UInt32? = nil, background: Boo
             }
             guard !actions.isEmpty else { return nil }
             var target:JSON=["ref":ref,"role":role,"label":label,"backgroundActions":actions]
-            if let value=string(element,"AXValue") { target["value"]=value }
+            if includeButtonBounds, actions.contains("press"), let frame=axBounds(element) { target["bounds"]=frame.json }
+            if let value=backgroundFieldValue(element) { target["value"]=value }
             return target
         }
     }
@@ -625,7 +635,7 @@ func handle(_ request: JSON) {
             guard let target = args["app"] as? String, let found = app(matching: target) else {
                 throw Failure("\"\(args["app"] as? String ?? "")\" diye açık bir uygulama yok.")
             }
-            var result = try describe(pid: found.processIdentifier, part: args["part"] as? String ?? "window", windowId:(args["windowId"] as? NSNumber)?.uint32Value, background:args["background"] as? Bool == true, taskPermissionIdentity:args["taskPermissionIdentity"] as? JSON)
+            var result = try describe(pid: found.processIdentifier, part: args["part"] as? String ?? "window", windowId:(args["windowId"] as? NSNumber)?.uint32Value, background:args["background"] as? Bool == true, includeButtonBounds:args["includeButtonBounds"] as? Bool == true, taskPermissionIdentity:args["taskPermissionIdentity"] as? JSON)
             result["app"] = found.localizedName ?? ""
             result["pid"] = Int(found.processIdentifier)
             respond(id: id, result: result)
@@ -671,7 +681,7 @@ func handle(_ request: JSON) {
                 var settable:DarwinBoolean = false
                 guard AXUIElementIsAttributeSettable(element,"AXValue" as CFString,&settable) == .success, settable.boolValue else { throw Failure("Background AXValue is not writable; no input sent.") }
                 guard let text=args["text"] as? String else { throw Failure("Replacement text is required.") }
-                try requireBackgroundReplacement(expected:args["expectedValue"] as? String,current:string(element,"AXValue"),replacement:text)
+                try requireBackgroundReplacement(expected:args["expectedValue"] as? String,current:backgroundFieldValue(element),replacement:text)
             }
             if op == "validate_background" {
                 var result=observed.json; result["controlMode"]="backgroundStrict"
@@ -689,7 +699,7 @@ func handle(_ request: JSON) {
             if action == "press" { delivery=AXUIElementPerformAction(element,"AXPress" as CFString) }
             else {
                 let text=args["text"] as! String
-                try requireBackgroundReplacement(expected:args["expectedValue"] as? String,current:string(element,"AXValue"),replacement:text)
+                try requireBackgroundReplacement(expected:args["expectedValue"] as? String,current:backgroundFieldValue(element),replacement:text)
                 delivery=AXUIElementSetAttributeValue(element,"AXValue" as CFString,text as CFString)
             }
             usleep(50_000)
@@ -707,7 +717,7 @@ func handle(_ request: JSON) {
             } else if result["status"] == nil {
                 if action == "set-value" {
                     // Read the exact target, not a matching caption elsewhere.
-                    result["status"] = string(element,"AXValue") == (args["text"] as? String) ? "verified" : "unknown"
+                    result["status"] = backgroundFieldValue(element) == (args["text"] as? String) ? "verified" : "unknown"
                 } else { result["status"] = result["changed"] as? String == "(değişiklik yok)" ? "ineffective" : "delivered" }
             }
             respond(id:id,result:result)

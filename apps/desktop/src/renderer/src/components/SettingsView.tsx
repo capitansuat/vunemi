@@ -11,6 +11,7 @@ import { ConnectionsView, Switch } from "./ConnectionsView.js";
 import { ModelPicker } from "./ModelPicker.js";
 import { ModelSources } from "./ModelSources.js";
 import { EngineSetup } from "./EngineSetup.js";
+import { PreferenceMemoryView } from "./PreferenceMemoryView.js";
 import { MemoryInUse } from "./MemoryInUse.js";
 import { AutomationsSection } from "./AutomationsSection.js";
 import { ActivityView } from "./ActivityView.js";
@@ -151,6 +152,7 @@ export function SettingsView() {
               <EngineSetup showInstalled />
             </div>
             <MemoryInUse />
+            <PreferenceMemoryView />
             <ModelSources />
           </div>
         )}

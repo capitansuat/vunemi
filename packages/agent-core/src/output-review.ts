@@ -1,3 +1,4 @@
+import { isResumeCommand } from "./task-intent.js";
 import {numericFacts} from './numeric-facts.js';
 import type {ChatModel,ChatResult,ChatMessage} from './provider.js';
 /** Preserve shared constraints and clauses naming this file. Ambiguous clauses
@@ -54,7 +55,7 @@ export function reviewRequirements(messages:readonly ChatMessage[],goal:string):
   }
   const end=message.content.lastIndexOf('\n</user_request>');if(end<0)return null;
   const request=message.content.slice('<user_request>\n'.length,end).replace(/\n\nSent:[\s\S]*$/,'').trim();
-  if(/^(?:devam et|continue|resume|continue where you left off|kaldığın yerden devam et)[.!]?$/iu.test(request))continue;
+  if(isResumeCommand(request))continue;
   extra.push(request);
  }
  return extra.join('\n');

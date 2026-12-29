@@ -232,3 +232,48 @@ it("schedules isolated parent and child analyses through the worker and joins be
  expect(f.events).toContainEqual(expect.objectContaining({type:"tool.finished",callId:"batch",
    subtask:expect.objectContaining({parts:expect.arrayContaining([expect.objectContaining({source:"r1",model:"vunemi:small"})])})}));
 },15000);
+
+it("resumes a restored task on a different local provider through the session broker",async()=>{
+ const {tasksFromEvents}=await import("@vunemi/agent-core");
+ const prior:AgentEvent[]=[
+   {type:"run.started",runId:"old",model:"vunemi:first",goal:"Read the report",at:1},
+   {type:"tool.proposed",runId:"old",callId:"r1",tool:"lookup",stepId:"s",actionClass:"read",args:{}},
+   {type:"tool.finished",runId:"old",callId:"r1",ok:true,output:"read",durationMs:2},
+   {type:"run.finished",runId:"old",status:"failed",detail:"",at:2},
+ ];
+ let prompt="";
+ const f=setup(async req=>{prompt=JSON.stringify(req.messages);return result("Recovered");});
+ Object.assign(f.options,{recoveryModels:()=>["vunemi:first","vunemi:second"],
+   latestTask:()=>tasksFromEvents([...prior,...f.events]).at(-1)});
+ expect(await f.host.start("Başka bir modelle devam et","vunemi:first")).toBe("done");
+ expect(f.events.find(e=>e.type==="run.started")).toMatchObject({taskId:"old",model:"vunemi:second"});
+ expect(prompt).toContain("r1");
+ expect(tasksFromEvents([...prior,...f.events])[0]?.modelHistory).toEqual(["vunemi:first","vunemi:second"]);
+},15000);
+
+it("applies saved answer preferences in the child and restores the default after undo",async()=>{
+ const {SessionStore}=await import("../../src/main/sessions.js");
+ const store=new SessionStore(mkdtempSync(join(dir,"votes-")));
+ const id=store.currentId;
+ for(const model of ["vunemi:a","vunemi:b"])for(let i=0;i<3;i++){
+   const runId=model+i;
+   store.record({type:"run.started",model,runId,goal:"test",at:1});
+   store.record({type:"tool.proposed",runId,tool:"files_read",stepId:"s",callId:"c",args:{},actionClass:"read"});
+   store.record({type:"tool.finished",runId,callId:"c",ok:true,output:"ok",durationMs:1});
+   store.record({type:"message.delta",runId,stepId:"s",text:"private answer"});
+   store.record({type:"run.finished",runId,status:"done",detail:"private answer",at:2});
+   store.rateRun(id,runId,"answer",model==="vunemi:a"?"down":"up");
+ }
+ store.record({type:"run.started",runId:"old",model:"vunemi:main",goal:"Read the report",at:3});
+ store.record({type:"tool.proposed",runId:"old",tool:"files_read",stepId:"s",callId:"c",args:{},actionClass:"read"});
+ store.record({type:"tool.finished",runId:"old",callId:"c",ok:true,output:"ok",durationMs:1});
+ store.record({type:"run.finished",runId:"old",status:"failed",detail:"",at:4});
+ for(const expected of ["vunemi:b","vunemi:a"]){
+   const f=setup(async()=>result("Recovered"));
+   Object.assign(f.options,{preferenceRows:()=>store.preferenceMemory(),latestTask:()=>store.tasks().at(-1),
+     recoveryModels:()=>["vunemi:main","vunemi:a","vunemi:b"]});
+   expect(await f.host.start("Continue with another model","vunemi:main")).toBe("done");
+   expect(f.events.find(e=>e.type==="run.started")).toMatchObject({taskId:"old",model:expected});
+   store.rateRun(id,"vunemi:b2","answer",null);
+ }
+},15000);

@@ -1,6 +1,7 @@
+import { preferenceChoice, prefersSoloResearch, recoveryCategory } from "./preference-memory.js";
 import {availableParallelism,freemem} from "node:os";
 import {linuxMemory,macMemory} from "./models/memory.js";
-import {pairedMetrics,routeKey,localCandidates,sourceResearch,tableWidth,localTableJob,copyQuotedSource,type QuotedSource} from '@vunemi/agent-core';
+import {pairedMetrics,routeKey,localCandidates,sourceResearch,tableWidth,supportsGrouping,composeReadPlan,directLocalAction,prefetchFolderQuery,directFolderQuery,directNavigation,directTableAnswer,localTableJob,copyQuotedSource,type QuotedSource} from '@vunemi/agent-core';
 import { findingsOption } from "./work/findings-option.js";
 import type {StandingGrant,TaskPermissionStore,TaskPermissionEpoch,TaskPermissionOfferView,TaskPermissionRevokeRequest,TaskPermissionsSnapshot} from "@vunemi/agent-core";
 import {randomUUID} from 'node:crypto';
@@ -20,6 +21,9 @@ import {randomUUID} from 'node:crypto';
 
 import {
   DelegationHistory,
+  isResumeCommand,
+  isModelSwitchCommand,
+  taskIntent,
   compact,
   createModel,
   DEFAULT_CHARS_PER_TOKEN,
@@ -33,7 +37,7 @@ import {
   sealInterrupted,
   type AgentEvent,
   type TaskRecord,
-  isTrackingTool,
+  canContinueTask,
   type ApprovalDecision,
   type ChoiceAnswer,
   type ChoiceCard,
@@ -75,6 +79,8 @@ export interface SessionOptions {
   pressureRoutes?:()=>string[];
   skippedRoutes?:()=>string[];
   largeResident?:()=>string|undefined;
+  preferenceRows?:()=>readonly import("../shared/ipc.js").PreferenceRow[];
+  recoveryModels?:()=>string[];
   tableModels?:()=>string[];
   subagentSpec?: () => string | undefined;
   subagentFactory?: (spec: string) => ChatModel;
@@ -315,6 +321,21 @@ export class AgentSession {
     return copyQuotedSource(this.opts.validateQuotedSource(copyQuotedSource(source)));
   }
 
+  private alternateModel(task: TaskRecord | undefined, selected: string): string {
+    if (!task || !canContinueTask(task) || task.executionMode === "native-recipe" ||
+        task.operations.some(op => op.tool === "native_recipe_textedit_append_save")) {
+      throw Error(t("chatTask.switchModel.unavailable"));
+    }
+    const tried = new Set(task.modelHistory?.length ? task.modelHistory : [selected]);
+    const candidates = (this.opts.recoveryModels?.() ?? []).filter(spec =>
+      spec.startsWith("vunemi:") && spec.length > 7 && !tried.has(spec));
+    const next = candidates.includes(selected) ? selected :
+      (candidates.length > 1 && this.opts.preferenceRows &&
+        preferenceChoice(this.opts.preferenceRows(), recoveryCategory(task), candidates)) || candidates[0];
+    if (!next) throw Error(t("chatTask.switchModel.unavailable"));
+    return next;
+  }
+
   /**
    * The ordinary way in. Starts straight away when the agent is idle, and
    * otherwise waits its turn — the caller never has to ask which.
@@ -329,6 +350,10 @@ export class AgentSession {
       if (waiting && this.runId && this.resolveChoice(this.runId, waiting[0], { text: goal },waiting[1].owner)) return null;
     }
     if (!this.active) {
+      // submit/steer return before start settles. Surface a missing alternative
+      // to the caller without adding a failed turn over the recovery point.
+      if (!quote && !attachments.length && !mentions.length && isModelSwitchCommand(goal))
+        this.alternateModel(this.opts.latestTask?.(), model);
       void this.start(goal, model, attachments, { mentions,...(quote&&{quotedSource:quote}) }).catch((err: unknown) => console.error("[vunemi] run failed to start:", err));
       return null;
     }
@@ -347,6 +372,10 @@ export class AgentSession {
     const goal = text.trim();
     if (!goal) return;
     if (!this.active) {
+      // submit/steer return before start settles. Surface a missing alternative
+      // to the caller without adding a failed turn over the recovery point.
+      if (!quote && !attachments.length && !mentions.length && isModelSwitchCommand(goal))
+        this.alternateModel(this.opts.latestTask?.(), model);
       void this.start(goal, model, attachments, { mentions,...(quote&&{quotedSource:quote}) }).catch((err: unknown) => console.error("[vunemi] run failed to start:", err));
       return;
     }
@@ -416,12 +445,13 @@ export class AgentSession {
     run={...run,...(quotedSource&&{quotedSource})};
     // Resolve at actual start, also for queued/steered messages after Stop.
     // A short continuation picks up work; added instructions/files are new work.
-    const continuation=goal.trim().toLocaleLowerCase("tr").replaceAll("ı","i").replaceAll("ğ","g").replace(/[.!?]+$/u,"").replace(/\s+/gu," ");
-    if(!run.quotedSource && !run.resumeTask && !run.unattended && !attachments.length && !run.mentions?.length &&
-       /^(?:devam et|kaldigin yerden devam et|continue|resume|continue where you left off)$/.test(continuation)){
+    const switchModel = !run.quotedSource && !run.resumeTask && !run.unattended && !run.standingGrant &&
+      !run.onlySources && !attachments.length && !run.mentions?.length && isModelSwitchCommand(goal);
+    if(switchModel || (!run.quotedSource && !run.resumeTask && !run.unattended && !attachments.length &&
+       !run.mentions?.length && isResumeCommand(goal))){
       const task=this.opts.latestTask?.();
-      if(task && ["stopped","interrupted"].includes(task.status) &&
-         (task.planAccepted || task.operations.some(o=>["completed","unknown"].includes(o.status)&&!isTrackingTool(o.tool))))
+      if(switchModel) modelSpec=this.alternateModel(task, modelSpec);
+      if(task && canContinueTask(task))
         run={...run,resumeTask:structuredClone(task),askBeyondRead:true};
     }
     if(run.resumeTask?.executionMode==='native-recipe'||run.resumeTask?.operations.some(o=>o.tool==='native_recipe_textedit_append_save'))throw Error(t('nativeRecipes.noResume'));
@@ -453,13 +483,27 @@ export class AgentSession {
         research.sources.length>1 && !this.opts.openPage?.();
       const pageBefore=table || report ? this.opts.openPage?.() : null;
       const eligible=pageBefore ? null : table;
-      const local=eligible?.mixed ? null : eligible || (report && !pageBefore);
+      const inlineCandidate=directTableAnswer(candidate);
+      const inline=!!inlineCandidate && !table && !research && !this.opts.openPage?.();
+      const navigation=!!directNavigation({...candidate,quotedSource}) && !this.opts.openPage?.();
+      const folder=!table && !research && !!directFolderQuery({...candidate,quotedSource}) && !this.opts.openPage?.();
+      const action=!table && !research && !!directLocalAction({...candidate,quotedSource}) && !this.opts.openPage?.();
+      const prefetch=!table && !research && !!prefetchFolderQuery({...candidate,quotedSource}) && !this.opts.openPage?.();
+      const composed=!table && !research && !action && !folder && !prefetch && !inline && !this.opts.openPage?.()
+        ? composeReadPlan({...candidate,quotedSource}) : undefined;
+      const directReads=!!composed && !composed.interpret;
+      const local=directReads || action || folder || navigation || inline || (eligible?.mixed ? null : eligible || (report && !pageBefore));
       let readWidth:number|undefined;
       let pressure:number|null=null;
       let availableBytes:number|undefined;
-      const selection=this.opts.subagentSpec?.();
+      const intent=taskIntent(run.resumeTask?.goal ?? goal);
+      const selection=intent.blocked ? undefined : this.opts.subagentSpec?.();
       const automatic=selection==="auto-local";
-      if(eligible || (automatic && research?.kind==="analysis" && modelSpec.startsWith("vunemi:"))){
+      const comparison=(research?.kind==="comparison"||research?.kind==="brief") && !this.opts.openPage?.() &&
+        /^vunemi:.*(?:[1-9]\d+b|[5-9]b)\b/i.test(modelSpec);
+      const grouping=!table && !research && !inline && !intent.blocked && modelSpec.startsWith("vunemi:") &&
+        supportsGrouping(candidate) && !this.opts.openPage?.();
+      if(eligible || (automatic && (grouping || comparison || research?.kind==="analysis") && modelSpec.startsWith("vunemi:"))){
         const monitor=process.platform==="darwin" ? macMemory() : linuxMemory();
         const [available,level]=await Promise.all([monitor.available(),monitor.pressure()]);
         pressure=level;
@@ -472,8 +516,8 @@ export class AgentSession {
       // selected parent rather than starting a second server for a grid.
       const reuseParent=automatic && research?.kind==="analysis" && research.mode==="grid" &&
         modelSpec.startsWith("vunemi:") && this.opts.largeResident?.()===modelSpec;
-      const candidates=automatic && !reuseParent && !local && !mainOnly && (eligible?.mixed || research?.kind==="analysis")
-        ? localCandidates(goal,this.opts.tableModels?.()??[],modelSpec) : [];
+      const candidates=automatic && !reuseParent && !local && !mainOnly && (eligible?.mixed || research?.kind==="analysis" || ((grouping || comparison) && !constrained && pressure===1 && availableBytes!==undefined))
+        ? localCandidates(goal,this.opts.tableModels?.()??[],modelSpec,grouping) : [];
       // Under limited headroom, prefer the installed 1B reviewer for the
       // bounded numeric review. Never substitute it for a grid planner.
       if (automatic && constrained && !mainOnly && eligible?.mixed &&
@@ -481,11 +525,22 @@ export class AgentSession {
         const compact=this.opts.tableModels?.().find(id=>id!==modelSpec && /^vunemi:gemma[-._]3[-._]1b[-._]/i.test(id));
         if(compact) candidates.splice(0,candidates.length,compact);
       }
-      const key=candidates[0] && routeKey(goal,modelSpec,candidates[0]);
+      const key=candidates[0] && routeKey(goal,modelSpec,candidates[0],grouping);
       const skip=!!key && (this.opts.skippedRoutes?.().includes(key) ||
         (constrained && this.opts.pressureRoutes?.().includes(key)));
+      // Preferences only reorder a pair already admitted by automatic routing.
+      // Never bypass a skipped route, missing telemetry or the compact-only path.
+      const alternateKey = candidates[1] && routeKey(goal, modelSpec, candidates[1],grouping);
+      if (alternateKey && this.opts.skippedRoutes?.().includes(alternateKey)) candidates.pop();
+      let preferredWorker: string | undefined;
+      if (automatic && !skip && !constrained && pressure === 1 && availableBytes !== undefined &&
+          candidates.length === 2 && this.opts.preferenceRows) {
+        const kind = comparison || (research?.kind === "analysis" && research.mode === "web") ? "research" : "files";
+        preferredWorker = preferenceChoice(this.opts.preferenceRows(), kind, candidates, modelSpec);
+        if (preferredWorker) candidates.reverse();
+      }
       let childSpec = local || mainOnly || skip ? undefined : automatic ? candidates[0] : selection;
-      if(!automatic && eligible?.strategy==="auto" && childSpec?.startsWith("vunemi:") && modelSpec.startsWith("vunemi:")){
+      if(!intent.blocked && !automatic && eligible?.strategy==="auto" && childSpec?.startsWith("vunemi:") && modelSpec.startsWith("vunemi:")){
         const size=eligible.count<=100 || (availableBytes??Infinity)<6*1024**3 ? "1b" : "4b";
         childSpec=this.opts.tableModels?.().find(id=>id.toLowerCase().includes(size))??childSpec;
       }
@@ -496,9 +551,9 @@ export class AgentSession {
       // read must not bring a large model into memory unnecessarily.
       const directCandidate=research?.kind==="analysis" && research.mode==="grid" &&
         research.sources.length===1 && !!pairedMetrics(research.question);
-      const deferred = automatic && research?.kind==="analysis" && (constrained || directCandidate) &&
+      const deferred = automatic && (comparison || research?.kind==="evidence" || (research?.kind==="analysis" && (constrained || directCandidate))) &&
         !this.opts.openPage?.() && modelSpec.startsWith("vunemi:") && !!this.opts.prepareModel;
-      const staged = deferred || (eligible?.mixed || extraction || (automatic && research?.kind==="analysis" && research.mode==="grid")) && childSpec?.startsWith("vunemi:") &&
+      const staged = deferred || (grouping || eligible?.mixed || extraction || (automatic && research?.kind==="analysis" && research.mode==="grid")) && childSpec?.startsWith("vunemi:") &&
         modelSpec.startsWith("vunemi:") && childSpec!==modelSpec && !!this.opts.prepareModel;
       if (!local && !staged && this.opts.prepareModel) {
         // Loading can take a while; Stop must still work during it.
@@ -523,7 +578,7 @@ export class AgentSession {
       const { window } = local || staged ? {window:FALLBACK_WINDOW} : await this.windowOf(modelSpec, model);
       const undone = this.undone.splice(0);
       this.words = [...this.words, goal].slice(-WORDS_KEPT);
-      const recalled = await this.opts.recall?.(goal).catch(() => null);
+      const recalled = directReads || action || folder || navigation ? null : await this.opts.recall?.(goal).catch(() => null);
       const memory = recalled?.topic.filter((text) => !this.remembered.has(text)) ?? [];
       this.given = recalled?.notes.length ? recalled.notes : null;
       const openPage = local ? null : this.opts.openPage?.() ?? null;
@@ -536,10 +591,12 @@ export class AgentSession {
       const topic = this.opts.topicIndex?.() ?? null;
       const notesIndex = [this.history.length === 0 ? this.opts.notesIndex?.() : null, topic && topic.topic !== this.topicGiven ? topic.text : null].filter(Boolean).join("\n\n") || null;
       // Not for a scheduled task (nobody asked it about the past), nor beside what the user brought in themselves.
-      const library = run.unattended || run.mentions?.length ? null : await this.opts.libraryIndex?.(goal, this.libraryGiven).catch(() => null) ?? null;
+      const library = directReads || action || folder || navigation || run.unattended || run.mentions?.length ? null : await this.opts.libraryIndex?.(goal, this.libraryGiven).catch(() => null) ?? null;
       // Model/library preparation can await: the conversation may have changed meanwhile.
       if(quotedSource)this.validateQuote(quotedSource);
       const result = await runAgent({
+        ...(process.env.VUNEMI_WINDOW_CONTROL === "1" && {windowControl:true}),
+        ...(process.env.VUNEMI_VENUS_CUA === "1" && {venusDesktop:true}),
         ...(this.opts.taskPermissions&&permissionSessionId&&{taskPermissions:{store:this.opts.taskPermissions.store,sessionId:permissionSessionId,epoch:this.opts.taskPermissions.epoch}}),
         goal,
         ...(quotedSource&&{quotedSource}),
@@ -559,27 +616,41 @@ export class AgentSession {
         ...(this.opts.keptOutputs && { keptOutputs: this.opts.keptOutputs }),
         ...(findingsOption(this.opts.tools) && { findings: findingsOption(this.opts.tools) }),
         emit: event => {
-          if (event.type === "run.started") { ownerRunId = event.runId; this.approvedAllRun = event.runId; }
+          if (event.type === "run.started") {
+            ownerRunId = event.runId;
+            this.approvedAllRun = event.runId;
+            if (preferredWorker) event = {...event, preferredWorker};
+          }
           this.emit(event);
         },
         history: this.history,
         ...((this.opts.instructions || recalled?.privateContext) && { instructions: [this.opts.instructions?.(), recalled?.privateContext].filter(Boolean).join("\n\n") }),
         lightChat: true,
+        // A resolved mention can disappear during preparation. Never reclassify its request.
+        directNavigation: navigation,
+        directFolder: folder,
+        directAction: action,
+        prefetchFolder: prefetch,
+        composeReads: !!composed,
+        directTables: inline || (!inlineCandidate && !run.mentions?.length && !openPage),
         compactTaskTools: true,
         automaticOutputChecks: true,
         ...((this.opts.chatInstructions || recalled?.privateContext) && { chatInstructions: [this.opts.chatInstructions?.(), recalled?.privateContext].filter(Boolean).join("\n\n") }),
         planEveryTask,
         ...(readWidth && {tableReadWidth:readWidth}),
         maxSteps: eligible ? eligible.count+4 : 30,
-        ...(automatic && (research?.kind==="analysis" || research?.kind==="web" || eligible?.mixed) && modelSpec.startsWith("vunemi:") && {automaticLocal:true}),
+        ...(automatic && (comparison || research?.kind==="analysis" || research?.kind==="web" || eligible?.mixed) && modelSpec.startsWith("vunemi:") && {automaticLocal:true}),
+        ...(automatic && research?.kind==="brief" && childSpec && this.opts.preferenceRows &&
+          prefersSoloResearch(this.opts.preferenceRows(),modelSpec,childSpec) && {preferPrimaryBrief:true}),
         ...(childSpec && childSpec !== modelSpec && {
           subagentModel: this.opts.subagentFactory?.(childSpec) ?? this.model(childSpec),
+          ...(automatic && backupSpec && {allowSubtaskFallback:true}),
           ...(backupSpec && {rangeFallbackModel:this.opts.subagentFactory?.(backupSpec) ?? this.model(backupSpec)}),
         }),
         ...(automatic && this.opts.allowReviewer && {allowReviewer:this.opts.allowReviewer}),
         subagentLoadMs: this.opts.subagentLoadMs?.() ?? 0,
         delegationHistory: this.delegationHistory,
-        subtasks: !run.unattended && !quotedSource && !run.standingGrant ? "auto" : false,
+        subtasks: !intent.blocked && !run.unattended && !quotedSource && !run.standingGrant ? "auto" : false,
         ...(this.opts.onCheckpoint && !run.unattended && !run.standingGrant && !quotedSource && {
           continuation: {
             save: async messages => { await (this.opts.saveSegment ?? this.opts.onCheckpoint!)(messages); },

@@ -372,7 +372,7 @@ export function buildConnectors(opts: CatalogueOptions): Connectors {
       get provides() { return [t("connectors.files.provides.read"), t("connectors.files.provides.write"), t("connectors.files.provides.convert")]; },
       capabilities: [
         part("connectors.files.read", { id: "read", tools: ["files_list", "files_search", "files_read"], defaultOn: true }),
-        part("connectors.files.write", { id: "write", tools: ["files_write", "files_edit", "files_move", "files_trash", "files_compress", "files_extract"], defaultOn: false }),
+        part("connectors.files.write", { id: "write", tools: ["files_create_text", "files_mkdir", "files_write", "files_edit", "files_move", "files_trash", "files_compress", "files_extract"], defaultOn: false }),
         part("connectors.files.convert", { id: "convert", tools: ["system_run"], defaultOn: false }),
       ],
       needs: { kind: "permission", get what() { return t("connectors.files.needs"); } },
@@ -397,7 +397,7 @@ export function buildConnectors(opts: CatalogueOptions): Connectors {
           tools: ["desktop_document_move_observe", "desktop_operation_status", "desktop_software_updates", "desktop_apps", "desktop_windows", "desktop_describe", "desktop_screenshot", "desktop_focus", "desktop_background_describe"],
           defaultOn: true,
         }),
-        part("connectors.desktop.act", { id: "act", tools: ["desktop_click", "desktop_type", "desktop_key", "calculator_multiply", "desktop_background_click", "desktop_background_set_text", "desktop_background_append_text", "desktop_background_document", "desktop_background_scroll_position", "desktop_background_menu_open", "desktop_background_menu_select", "desktop_background_drag", "desktop_document_move"], defaultOn: false }),
+        part("connectors.desktop.act", { id: "act", tools: ["desktop_launch", "desktop_click", "desktop_type", "desktop_key", "calculator_multiply", "desktop_background_click", "desktop_background_set_text", "desktop_background_append_text", "desktop_background_document", "desktop_background_scroll_position", "desktop_background_menu_open", "desktop_background_menu_select", "desktop_background_drag", "desktop_document_move"], defaultOn: false }),
       ],
       needs: { kind: "permission", what: "Accessibility" },
       // The widest privilege in the product. Off until asked for.

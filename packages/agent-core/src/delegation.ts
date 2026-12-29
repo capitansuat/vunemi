@@ -1,3 +1,5 @@
+import { taskIntent } from "./task-intent.js";
+
 /** Session-local measurements. No prompts, source text or answers are retained. */
 export class DelegationHistory {
   // Independent of ordinary delegation latency. After two bad range
@@ -49,11 +51,10 @@ export class DelegationHistory {
 
 export function worthDelegating(goal:string, reads:number, chars:number,
   stats:ReturnType<DelegationHistory["stats"]>, loadMs=0):boolean {
-  if (/\b(?:delegate|subagents?)\b|alt ajan/iu.test(goal)) return true;
-  const complex = /\b(?:analy[sz]e|compare|review|verify|cross-check|synthesi[sz]e)\b|analiz|karşılaştır|doğrula|sentez/iu.test(goal);
-  // A second server adds no independent work for a single lookup.
-  const lookup=/\b(?:only|just) (?:the )?(?:first|last|latest|single)\b|sadece (?:ilk|son|tek)\b/iu.test(goal);
-  if (lookup && !/\b(?:compare|cross-check|audit)\b|karşılaştır/iu.test(goal)) return false;
+  const {allowAnalysis, explicit, complex, lookup, comparison} = taskIntent(goal);
+  if (!allowAnalysis) return false;
+  if (explicit) return true;
+  if (lookup && !comparison) return false;
   // Limit speculative analysis when a pair is consistently expensive.
   if (!complex && stats.count>=2 && stats.meanMs>=4000 && chars<4800) return false;
   // Do not pay a measured cold start for small, optional analyses.

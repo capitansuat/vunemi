@@ -77,6 +77,8 @@ const api: VunemiApi = {
   resumeInterrupted: (model, sessionId) => ipcRenderer.invoke(CH.sessionsResume, model, sessionId),
   dismissInterrupted: (sessionId) => ipcRenderer.invoke(CH.sessionsDismiss, sessionId),
   deleteSession: (id) => ipcRenderer.invoke(CH.sessionsDelete, id),
+  preferenceMemory: () => ipcRenderer.invoke(CH.sessionsPreferences),
+  rateRun: (sessionId, runId, target, vote) => ipcRenderer.invoke(CH.sessionsRateRun, sessionId, runId, target, vote),
   renameSession: (id, title) => ipcRenderer.invoke(CH.sessionsRename, id, title),
   onSessions: (listener) => {
     const handler = (_e: IpcRendererEvent, list: SessionList) => listener(list);

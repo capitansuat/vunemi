@@ -19,6 +19,12 @@ afterEach(() => {
 const said = (quote: string) => ({ quote, sessionId: "s-1", at: 1 });
 
 describe("MemoryStore", () => {
+  it("skips a delayed vault check after shutdown", async () => {
+    const pending = Promise.resolve().then(() => store.check());
+    store.close();
+    await expect(pending).resolves.toBeUndefined();
+  });
+
   it("keeps notes with their evidence, owner-only, across restarts", async () => {
     const note = await store.add({ text: "  I want reports as PDF  ", kind: "general", evidence: said("reports as PDF please") });
     expect(note).toMatchObject({ text: "I want reports as PDF", kind: "general", confirmed: 1, givenAt: null });

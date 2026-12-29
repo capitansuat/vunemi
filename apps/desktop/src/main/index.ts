@@ -1285,6 +1285,9 @@ const sessionOptions: SessionOptions = {
   pressureRoutes: () => routeHistory.pressureRoutes(),
   skippedRoutes: () => routeHistory.skipped(),
   largeResident: () => engine.mapped()>=16*1024**3 ? engine.residentSpec() : undefined,
+  preferenceRows: () => conversations.preferenceMemory().filter(row =>
+    row.primary.startsWith("vunemi:") && row.workers.length <= 1 && row.workers.every(id => id.startsWith("vunemi:"))),
+  recoveryModels: () => engine.recoveryModels(),
   tableModels: () => engine.specs().filter(s=>/^vunemi:gemma[-._]3[-._](1|4)b[-._]/i.test(s)),
   subagentFactory: spec => createSubagentModel(spec, settings.modelSettings, engine),
   prepareModel: async (spec, afterWorker,compactGrid) => {
@@ -1952,6 +1955,9 @@ handle(CH.projectsReveal, async (_e, id: string) => {
   if (project) await shell.openPath(project.folder);
 });
 handle(CH.sessionsDelete, (_e, id: string) => forgetConversation(String(id)));
+handle(CH.sessionsPreferences, () => conversations.preferenceMemory());
+handle(CH.sessionsRateRun, (_e, sessionId: unknown, runId: unknown, target: unknown, vote: unknown) =>
+  conversations.rateRun(sessionId, runId, target, vote));
 handle(CH.sessionsRename, (_e, id: unknown, title: unknown) => {
   if (typeof id === "string" && typeof title === "string") conversations.rename(id, title);
   return sessionList();

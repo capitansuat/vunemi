@@ -237,3 +237,20 @@ it("isolates paired sum and average failures after a restart", () => {
   expect(f.pressure()).not.toContain(routeKey(mean, parent, worker));
   expect(f.skip()).not.toContain(routeKey(mean, parent, worker));
 });
+
+it("tracks fallback cost against the preferred worker instead of the original default",()=>{
+  const dir=mkdtempSync(join(tmpdir(),"vunemi-preferred-route-"));
+  dirs.push(dir);
+  const history=new RouteHistory(join(dir,"stats.json"));
+  const small="vunemi:gemma-3-1b-it";
+  const query='"/tmp/a.txt" ve "/tmp/b.txt" dosyalarını karşılaştır.';
+  const observe=(event:AgentEvent)=>history.observe(event,true,()=>[small,worker]);
+  const usage={promptTokens:10,completionTokens:2,ttftMs:1,tokensPerSec:1};
+  for(const runId of ["first","second"]){
+    observe({type:"run.started",runId,model:parent,goal:query,at:1,preferredWorker:worker});
+    observe({type:"usage",runId,stepId:"s",analysisModel:worker,subtaskCallId:"child",...usage});
+    observe({type:"usage",runId,stepId:"s",analysisModel:parent,...usage});
+    observe({type:"run.finished",runId,status:"done",detail:"ok",at:10});
+  }
+  expect(history.skipped()).toEqual([routeKey(query,parent,worker)]);
+});

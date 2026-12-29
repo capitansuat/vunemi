@@ -819,8 +819,19 @@ export interface UpdateStatus {
   downloadPage?: string;
 }
 
+export type PreferenceTask = "chat" | "files" | "office" | "research" | "general" | "mixed";
+export interface PreferenceRow {
+  task: PreferenceTask;
+  target: import("@vunemi/agent-core").FeedbackTarget;
+  primary: string;
+  workers: string[];
+  up: number;
+  down: number;
+}
+
 /** Exposed on `window.vunemi` by the preload script. */
 export interface VunemiApi {
+  preferenceMemory(): Promise<PreferenceRow[]>;
   nativeRecipeTargets():Promise<NativeRecipeTargetView[]>;
   beginNativeRecipeSetup(input:NativeRecipeSetupInput):Promise<NativeRecipeReadOffer|NativeRecipeOffsetChoice>;
   prepareNativeRecipe(req:PrepareNativeRecipeRequest):Promise<NativeRecipeOffer>;
@@ -903,6 +914,7 @@ export interface VunemiApi {
   dismissAttention(items:readonly Pick<AttentionItem,'sessionId'|'taskId'|'updatedAt'>[]):Promise<AttentionSnapshot>;
   openAttentionTask(target:AttentionTarget):Promise<{sessions:SessionList;target:AttentionTarget;events?:AgentEvent[]}>;
   deleteSession(id: string): Promise<SessionList>;
+  rateRun(sessionId: string, runId: string, target: import("@vunemi/agent-core").FeedbackTarget, vote: import("@vunemi/agent-core").Vote): Promise<void>;
   renameSession(id: string, title: string): Promise<SessionList>;
   /** Picks up the current conversation's cut-short task; every step beyond reading asks. */
   resumeInterrupted(model: string, sessionId: string): Promise<void>;
@@ -1268,6 +1280,8 @@ export const CH = {
   attentionOpen:"attention:open",
   attentionDismiss:"attention:dismiss",
   sessionsDelete: "sessions:delete",
+  sessionsPreferences: "sessions:preferences",
+  sessionsRateRun: "sessions:rate-run",
   sessionsRename: "sessions:rename",
   sessionsChanged: "sessions:changed",
   memoryList: "memory:list",

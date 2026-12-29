@@ -12,8 +12,9 @@ import { formatMs, formatTokens, runStatusLabel, shortModelName } from "../lib/l
 import { ApprovedAllRow, CallCard } from "./CallCard.js";
 import { MentionIcon } from "./MentionMenu.js";
 import { ChoiceCard } from "./ChoiceCard.js";
+import { ResultFeedback } from "./ResultFeedback.js";
 import { TaskSummary } from "./TaskSummary.js";
-import { isWatchQuote, isBrowserQuote, type TaskRecord } from "@vunemi/agent-core";
+import { isTrackingTool, isWatchQuote, isBrowserQuote, type TaskRecord } from "@vunemi/agent-core";
 import { PlanCard } from "./PlanCard.js";
 import { MemoryNotice, MemoryProposals } from "./MemoryNotes.js";
 import { TopicAsk } from "./TopicAsk.js";
@@ -64,6 +65,9 @@ export const Turn = memo(function Turn({ run, replies, task, recovery = false, a
   // The answer is the final step's text; earlier steps' text is narration.
   // A run that ran out of steps still answers, with what it found.
   const answerStep = !live && (run.status === "done" || (run.status === "max_steps" && answered(last))) ? last : undefined;
+  const hasWork = !live && (task
+    ? task.operations.some(op => op.runId === run.runId && !isTrackingTool(op.tool) && ["completed","failed","unknown"].includes(op.status))
+    : run.steps.some(step => step.calls.some(call => !isTrackingTool(call.tool) && ["ok","error","interrupted"].includes(call.status))));
   const currentStep = live ? last : answerStep ?? last;
   const foreground = task ? run.steps.filter(step => step === currentStep || step.calls.some(call => call.status === "awaiting" || call.handoff) || step.choices.some(choice => choice.status === "awaiting")) : run.steps;
   const history = task ? run.steps.filter(step => !foreground.includes(step)) : [];
@@ -129,7 +133,11 @@ export const Turn = memo(function Turn({ run, replies, task, recovery = false, a
           />
         )}
         {!live && run.status !== "done" && !(run.status === "stopped" && task && taskSummary(task).show) && <Ending run={run} />}
-        {answerStep && <AnswerActions text={answerStep.text} />}
+        {(answerStep || hasWork) && <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {answerStep && <AnswerActions text={answerStep.text} />}
+          {hasWork && <ResultFeedback sessionId={sessionId} runId={run.runId} target="work" vote={run.satisfaction?.work ?? null} />}
+          {answerStep?.text.trim() && <ResultFeedback sessionId={sessionId} runId={run.runId} target="answer" vote={run.satisfaction?.answer ?? null} />}
+        </div>}
         {replies && <Replies options={replies} />}
       </div>
 

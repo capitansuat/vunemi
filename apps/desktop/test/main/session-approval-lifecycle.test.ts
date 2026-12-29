@@ -1,5 +1,5 @@
 import {beforeEach,expect,it,vi} from 'vitest';
-import type {AgentEvent,RunOptions} from '@vunemi/agent-core';
+import {ToolRegistry,type AgentEvent,type RunOptions} from '@vunemi/agent-core';
 const state=vi.hoisted(()=>({serial:0,decisions:[] as unknown[]}));
 vi.mock('@vunemi/agent-core',async original=>({...await original<typeof import('@vunemi/agent-core')>(),
  createModel:(id:string)=>({id,contextWindow:async()=>20_000}),
@@ -26,7 +26,7 @@ vi.mock('@vunemi/agent-core',async original=>({...await original<typeof import('
 }));
 const {AgentSession}=await import('../../src/main/session.js');
 beforeEach(()=>{state.serial=0;state.decisions=[];});
-function fixture(){const events:AgentEvent[]=[];const session=new AgentSession({tools:{list:()=>[],get:()=>undefined} as any,emit:event=>events.push(event),authorize:async()=>({kind:'allow'}),onUntrustedOutput:()=>{},grants:new Set()});return {session,events};}
+function fixture(){const events:AgentEvent[]=[];const session=new AgentSession({tools:new ToolRegistry(),emit:event=>events.push(event),authorize:async()=>({kind:'allow'}),onUntrustedOutput:()=>{},grants:new Set()});return {session,events};}
 async function pending(f:ReturnType<typeof fixture>,kind:string){
  const job=f.session.start(kind,'test');await vi.waitFor(()=>expect(f.events.at(-1)?.type).toBe(kind==='plan'?'plan.proposed':kind==='handoff'?'handoff.required':'approval.required'));
  const event=f.events.at(-1)! as any;return {job,owner:{runId:event.runId,requestId:event.requestId}};

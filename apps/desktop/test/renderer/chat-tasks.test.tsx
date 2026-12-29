@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { tasksFromEvents, type AgentEvent } from "@vunemi/agent-core";
-import { setLocale } from "@vunemi/i18n";
+import { LOCALES, setLocale, t } from "@vunemi/i18n";
 import { useStore } from "../../src/renderer/src/store.js";
 import { Turn } from "../../src/renderer/src/components/Turn.js";
 import { foldEvent, type RunView } from "../../src/renderer/src/lib/fold.js";
@@ -72,4 +72,66 @@ it('browser source attribution in a completed turn is bounded plaintext, never a
  expect(source).toBeDefined();expect(source).toContain('&lt;b&gt;Page&lt;/b&gt;');expect(source).not.toContain('x'.repeat(301));
  expect(source).toContain(url.slice(0,2048));expect(source).not.toContain(url.slice(0,2049));expect(source).not.toContain('<a');
  expect(html).toContain('&lt;script&gt;selected&lt;/script&gt;');
+});
+
+for (const {code} of LOCALES) it(`renders evidence and response checks separately in ${code}`, () => {
+  setLocale(code);
+  const task = tasksFromEvents([
+    { type: "run.started", runId: "r", goal: "JSON only", at: 1, model: "local" },
+    ...events.slice(1),
+    { type: "tool.finished", runId: "r", callId: "c", ok: true, output: "ok", durationMs: 1 },
+    { type: "run.finished", runId: "r", status: "done", detail: "oops", at: 3 },
+  ])[0]!;
+  const html = renderToStaticMarkup(<TaskSummary task={task} artefacts={[]} />);
+  for (const key of ["completed", "plan", "invalid", "unrated"] as const) {
+    const label = t(`chatTask.quality.${key}`);
+    expect(label).not.toContain("chatTask.");
+    expect(html).toContain(label);
+  }
+  expect(html).toContain("0/2");
+  expect(renderToStaticMarkup(<TaskSummary task={{...task,quality:undefined}} artefacts={[]} />))
+    .not.toContain(t("chatTask.quality.unrated"));
+});
+
+it("shows a compact format check only for explicitly constrained chat", () => {
+  const render = (goal: string) => {
+    const task = tasksFromEvents([
+      {type:"run.started", runId:"chat", goal, model:"local", at:1},
+      {type:"run.finished", runId:"chat", status:"done", detail:"- A\n- B", at:2},
+    ])[0]!;
+    return renderToStaticMarkup(<TaskSummary task={task} artefacts={[]} />);
+  };
+  expect(render("3 maddeyle özetle")).toContain("2/3");
+  expect(render("Merhaba")).not.toContain("<details");
+});
+
+for (const {code} of LOCALES) it(`shows the conversation owner and actual worker calls in ${code}`, () => {
+  setLocale(code);
+  const task = tasksFromEvents([...events, {
+    type:"run.finished",runId:"r",status:"done",detail:"ok",at:5,
+    modelRoles:{primary:"large-model",workers:[{model:"small-model",calls:2}]},
+  }])[0]!;
+  const html = renderToStaticMarkup(<TaskSummary task={task} artefacts={[]} />);
+  for (const key of ["primary","worker","calls"] as const) {
+    const label=t(`chatTask.models.${key}`);
+    expect(label).not.toContain("chatTask.");
+    expect(html).toContain(label);
+  }
+  expect(html).toContain("large-model");
+  expect(html).toContain("small-model");
+  expect(html).toContain(t("chatTask.models.calls")+" 2");
+  expect(renderToStaticMarkup(<TaskSummary task={{...task,modelRoles:undefined}} artefacts={[]} />))
+    .not.toContain(t("chatTask.models.worker"));
+});
+
+for (const {code} of LOCALES) it(`shows the localized switch command and model change in ${code}`,()=>{
+  setLocale(code);
+  const prior:AgentEvent[]=[...events,{type:"run.finished",runId:"r",status:"failed",detail:"",at:3}];
+  const task=tasksFromEvents(prior)[0]!;
+  expect(renderToStaticMarkup(<TaskSummary task={task} artefacts={[]} />)).toContain(t("chatTask.switchModel.command"));
+  const next=tasksFromEvents([...prior,{type:"run.started",runId:"next",taskId:"r",model:"vunemi:other",at:4,goal:t("chatTask.switchModel.command")}])[0]!;
+  const html=renderToStaticMarkup(<TaskSummary task={next} artefacts={[]} />);
+  expect(html).toContain(t("chatTask.switchModel.label"));
+  expect(html).toContain("vunemi:other");
+  expect(html).not.toContain(t("chatTask.switchModel.command"));
 });

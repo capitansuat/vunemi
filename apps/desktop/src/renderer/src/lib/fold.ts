@@ -93,6 +93,7 @@ export type CompactionView =
   | { status: "done"; kind: "pruned" | "summarized"; before: number; after: number; summary?: string };
 
 export interface RunView {
+  satisfaction?: import("@vunemi/agent-core").Satisfaction;
   quotedSource?: QuotedSource;
   /** Latest actual user request; resolution never revives an older request. */
   pendingAction?: {kind:"plan"|"approval"|"handoff"|"choice";callId?:string;requestId?:string};
@@ -293,6 +294,7 @@ function foldIntoRun(run: RunView, e: AgentEvent): RunView {
       return {
         ...run,
         status: e.status,
+        ...(e.satisfaction && { satisfaction: { ...e.satisfaction } }),
         detail: e.detail,
         finishedAt: e.at,
         // A plan still on screen will never be answered now.

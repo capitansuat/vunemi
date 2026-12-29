@@ -1,3 +1,4 @@
+import {createOnlyTools} from "./create-only.js";
 import {createFileReadPermission,assertPreparedFileRead,readPreparedFile} from "./read-permission.js";
 import {safeMoveTool} from './safe-move-tool.js';
 import type {AtomicMoveAdapter} from './safe-move.js';
@@ -16,6 +17,7 @@ import type {AtomicMoveAdapter} from './safe-move.js';
  * work we actually need — convert this image, read this PDF — doesn't need one.
  */
 
+import { folderAnswer } from "./folder-answer.js";
 import { execFile } from "node:child_process";
 import { constants,fstatSync,lstatSync,read as readAsync, closeSync, mkdirSync, openSync, readdirSync, rmdirSync, readFileSync, readSync, renameSync, statSync, writeFileSync, existsSync, rmSync, type Stats } from "node:fs";
 import { homedir } from "node:os";
@@ -172,6 +174,7 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
   const short = (path: string) => path.replace(homedir(), "~");
 
   const tools: ToolDef[] = [
+    ...createOnlyTools(roots),
     {
       name: "files_list",
       description: "List an allowed folder. Omit path for allowed roots.",
@@ -183,7 +186,7 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
       async preview(args: { path?: string }) {
         return args.path ? t("files.preview.list", { path: short(String(args.path)) }) : t("files.preview.listRoots");
       },
-      async run(args: { path?: string; tableListing?: boolean }) {
+      async run(args: { path?: string; tableListing?: boolean }, ctx) {
         if (!args.path) {
           // Both names: the one on disk, and the one Finder shows the user.
           return `Folders open to Vunemi:\n${roots
@@ -196,6 +199,7 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
         }
         const dir = roots.resolve(args.path);
         const all = readdirSync(dir, { withFileTypes: true }).filter((e) => !e.name.startsWith("."));
+        if (ctx?.folderQuery) return folderAnswer(dir,all,ctx.folderQuery,ctx.signal);
         if (all.length === 0) return `${short(dir)} is empty.`;
 
         // Newest first: in a big folder the first names on disk are rarely the

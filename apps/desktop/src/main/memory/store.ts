@@ -104,7 +104,10 @@ export class MemoryStore {
 
   /** Checks saved notes against the Vault, once it can answer. */
   async check(): Promise<void> {
+    // The vault can finish starting after a quick quit has closed the store.
+    if (!this.db.isOpen) return;
     for (const note of this.rows("SELECT * FROM notes")) {
+      if (!this.db.isOpen) return;
       let masked: string;
       try { masked = await this.redact(note.text); } catch { return; }
       if (masked !== note.text) this.withheld.add(note.id);

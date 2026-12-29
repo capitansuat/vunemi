@@ -28,7 +28,12 @@ export function serveSessionCoordinator(port:SessionWorkerPort):()=>void{
  // Apply only the new event. Replaying the entire log for each read makes
  // the last file substantially more expensive than the first.
  let workTasks:TaskRecord[]=[];
- const emitted=(event:AgentEvent)=>{workTasks=foldTasks(workTasks,event);config.latestTask=workTasks.at(-1)??config.latestTask;if(event.type==='run.started')currentRun=event.runId;post({kind:'event',event,state:state()});if(event.type==='run.finished')currentRun=null;};
+ const emitted=(event:AgentEvent)=>{
+   // After a reload the child has no local projection yet. Seed only the
+   // matching task so a second continuation retains its earlier receipts.
+   if(event.type==="run.started" && event.taskId && config.latestTask?.id===event.taskId &&
+      !workTasks.some(t=>t.id===event.taskId))workTasks=[config.latestTask];
+   workTasks=foldTasks(workTasks,event);config.latestTask=workTasks.at(-1)??config.latestTask;if(event.type==='run.started')currentRun=event.runId;post({kind:'event',event,state:state()});if(event.type==='run.finished')currentRun=null;};
  function apply(next:SessionConfiguration,rebuild=true){config=next;fileRoots=next.fileRoots?Roots.from(next.fileRoots):null;sessionId=next.sessionId;if(isLocale(next.locale))setLocale(next.locale);if(rebuild){for(const s of tools.sources())tools.unregister(s.source);for(const meta of next.tools){const handles=new WeakMap<object,{id:string;prepared?:any;modelOutputs:Map<string,string>}>();
   const handle=(args:object)=>{let v=handles.get(args);if(!v){v={id:randomUUID(),modelOutputs:new Map()};handles.set(args,v);}return v;};
   const argsFor=(args:object,goal?:string)=>[meta.definition.name,handle(args).id,args,goal];
@@ -42,7 +47,7 @@ export function serveSessionCoordinator(port:SessionWorkerPort):()=>void{
      // Keep the evidence in the coordinator instead of cloning the growing list for each file.
      const tableRead=meta.definition.name==="files_read" && meta.definition.actionClass==="read" &&
        ctx.runId && ctx.callId?.startsWith(ctx.runId+".table") && /\.table\d+\.call$/.test(ctx.callId);
-     const contextState=tableRead ? {} : {taskReceipts:ctx.taskReceipts?.(),desktopDocumentState:ctx.desktopDocumentState?.()};
+     const contextState=tableRead ? {} : {...(ctx.expectedResearchUrl && {expectedResearchUrl:ctx.expectedResearchUrl}),...(ctx.expectedPageUrl && {expectedPageUrl:ctx.expectedPageUrl}),...(ctx.folderQuery && {folderProjection:true}),taskReceipts:ctx.taskReceipts?.(),desktopDocumentState:ctx.desktopDocumentState?.()};
      const result=await rpc('tool.run',[...argsFor(args,ctx.userGoal),id,contextState,ctx.callId],ctx.signal);
      handle(args).modelOutputs.set(result.output,result.modelOutput);return result.output;}finally{contexts.delete(id);}},
    forModel:raw=>raw,
@@ -61,6 +66,8 @@ export function serveSessionCoordinator(port:SessionWorkerPort):()=>void{
    pressureRoutes:()=>config.pressureRoutes??[],
    skippedRoutes:()=>config.skippedRoutes??[],
    largeResident:()=>config.largeResident,
+   preferenceRows:()=>config.preferenceRows??[],
+   recoveryModels:()=>config.recoveryModels??[],
    tableModels:()=>config.tableModels??[],
    subagentSpec:()=>config.subagentSpec,
    allowReviewer:id=>rpc('subagent.check',[id,'review']),

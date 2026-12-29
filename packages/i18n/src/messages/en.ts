@@ -230,6 +230,40 @@ export const messages: Catalogue = {
     }
   },
   chatTask: {
+    preferences: {
+      title: "Preference memory",
+      description: "Task votes can influence automatic local worker selection. Answer votes can guide a requested model switch. Each option needs at least three votes. Manual choices take priority.",
+      empty: "No votes yet.",
+      error: "Could not load votes.",
+      chat: "Chat",
+      files: "Files",
+      office: "Office documents",
+      research: "Research",
+      general: "Other tasks",
+      mixed: "Mixed tasks",
+    },
+    feedback: {
+      work: "Task result",
+      answer: "Answer",
+      up: "Helpful",
+      down: "Not helpful",
+      remove: "Remove rating",
+      error: "Could not save your rating. Please try again.",
+    },
+    switchModel: { command: "Continue with another model", unavailable: "No other eligible local model is available for this task.", label: "Model change" },
+    models: { primary: "Conversation model", worker: "Worker model", calls: "Calls" },
+    quality: {
+      format: "Response format",
+      completed: "Successful calls",
+      failed: "Failed",
+      uncertain: "Uncertain",
+      skipped: "Skipped",
+      plan: "Verified plan steps",
+      list: "List items",
+      valid: "Valid JSON",
+      invalid: "Invalid JSON",
+      unrated: "Not rated by the user",
+    },
     target: "Target",
     mode: {"background": "Background", "foreground": "Foreground"},
     history: "Work details",
@@ -1505,9 +1539,11 @@ export const messages: Catalogue = {
   agent: {
     requiredBackgroundUnavailable: "The required background observation tool is unavailable. No input was sent.",
     requiredBackgroundMissing: "The model did not produce the required background observation call. No proposed input was executed.",
+    backgroundAmbiguousPress: "Several buttons have the same name. No button was pressed. Please select the target manually.",
     backgroundSinglePressBlocked: "The requested single button input was already attempted. No second input was sent; read the target to verify the result.",
     backgroundOnlyBlocked: "This request requires background control. A fallback that could change focus was blocked; no input was sent.",
     backgroundAttemptStopped: "Background control did not complete safely. No repeat or foreground fallback was sent. Inspect the target before continuing.",
+    navigationSent: "Sent {browser} a request to open {url}.",
     rejectionStopped: "The user declined this action. The task was stopped.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {

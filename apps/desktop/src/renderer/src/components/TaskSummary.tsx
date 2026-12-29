@@ -4,7 +4,7 @@ import { outputState } from "../lib/output-state.js";
 import { RecoveryActions } from "./RecoveryActions.js";
 import { memo, useState } from "react";
 import { CalendarDays, Check, ChevronRight, Circle, FileText, FolderOpen, LoaderCircle, Mail, Package, TriangleAlert } from "lucide-react";
-import type { TaskRecord, TaskStep } from "@vunemi/agent-core";
+import { canContinueTask, type TaskRecord, type TaskStep } from "@vunemi/agent-core";
 import type { ArtefactView } from "../../../shared/ipc.js";
 import { t } from "@vunemi/i18n";
 import { outputArtefact, outputTitle, taskSummary } from "../lib/task-summary.js";
@@ -18,8 +18,18 @@ export const TaskSummary = memo(function TaskSummary({ task, artefacts, recovery
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const summary = taskSummary(task);
+  const previousModel = task.modelHistory?.at(-2);
+  const currentModel = task.modelHistory?.at(-1);
   const hasPermissions=useStore(s=>s.taskPermissions?.grants.some(g=>g.taskId===task.id));
   const hasNativeRecipe=useStore(s=>s.nativeRecipes?.recipes.some(r=>r.slots.some(slot=>slot.runId!==undefined&&task.runIds.includes(slot.runId))));
+  const checks = task.quality?.instructions;
+  if (!summary.show && !hasPermissions && !hasNativeRecipe && task.quality && (checks?.list || checks?.json !== undefined)) {
+    return <details id={anchor ? attentionTaskAnchor(task.id) : undefined} data-task-id={anchor ? task.id : undefined}
+      tabIndex={anchor ? -1 : undefined} className="text-[11.5px] text-muted">
+      <summary className="cursor-pointer">{t("chatTask.quality.format")}</summary>
+      <QualityDetails quality={task.quality} />
+    </details>;
+  }
   if (!summary.show&&!hasPermissions&&!hasNativeRecipe) return anchor?<div id={attentionTaskAnchor(task.id)} data-task-id={task.id} tabIndex={-1} aria-label={task.goal} />:null;
   const rows = artefacts ?? known;
   const desktop = [...task.operations].reverse().find(o => o.desktopEvidence);
@@ -41,6 +51,10 @@ export const TaskSummary = memo(function TaskSummary({ task, artefacts, recovery
       <NativeRecipePermissions runIds={task.runIds} />
       {desktop?.desktopEvidence && <p className="selectable border-t border-line px-3.5 py-2 text-[12px] text-muted">{t("chatTask.target")} · {desktop.desktopEvidence.bundleId} · {desktop.desktopEvidence.windowTitle}{desktop.tool.startsWith("desktop_background_") && <> · {t("chatTask.mode.background")}</>}</p>}
       {recovery && <RecoveryActions />}
+      {previousModel && currentModel && previousModel !== currentModel &&
+        <p className="selectable break-all border-t border-line px-3.5 py-2 text-[12px] text-muted">
+          {t("chatTask.switchModel.label")} · <bdi>{previousModel}</bdi> → <bdi>{currentModel}</bdi>
+        </p>}
       {task.runIds.length > 1 && <p className="selectable border-t border-line px-3.5 py-2 text-[12px] text-muted"><span className="text-faint">{t("chatTask.resumed")} · </span>{task.goal}</p>}
       {(summary.uncertain > 0 || task.status === "needs_review") && <p className="border-t border-line px-3.5 py-2 text-[12px] leading-relaxed text-muted">{t(summary.uncertain ? "chatTask.uncertain" : "chatTask.review")}</p>}
       {summary.remaining.length > 0 && <div className="border-t border-line px-3.5 py-2.5">
@@ -49,6 +63,15 @@ export const TaskSummary = memo(function TaskSummary({ task, artefacts, recovery
       </div>}
       <details className="group border-t border-line px-3.5 py-2">
         <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded text-[11.5px] text-muted outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-ember"><ChevronRight size={12} aria-hidden="true" className="group-open:rotate-90" />{t("chatTask.steps")}</summary>
+        {canContinueTask(task) && task.executionMode !== "native-recipe" &&
+          <p className="selectable mt-2 text-[11.5px] text-muted">{t("chatTask.switchModel.label")} · “{t("chatTask.switchModel.command")}”</p>}
+        {task.modelRoles && <div className="mt-2 space-y-1 break-all text-[11.5px] text-muted">
+          <p>{t("chatTask.models.primary")} · <bdi>{task.modelRoles.primary}</bdi></p>
+          {task.modelRoles.workers.map(({model, calls}) => <p key={model}>
+            {t("chatTask.models.worker")} · <bdi>{model}</bdi> · {t("chatTask.models.calls")} {calls}
+          </p>)}
+        </div>}
+        {task.quality && <QualityDetails quality={task.quality} />}
         <ol className="mt-2.5 space-y-2 pb-1">{task.steps.map((step, i) => <StepRow key={i} step={step} running={task.status === "running"} />)}</ol>
       </details>
       {task.outputs.length > 0 && <div className="border-t border-line px-3.5 py-2.5">
@@ -81,4 +104,24 @@ function StepRow({ step, running }: { step: TaskStep; running: boolean }) {
     <Icon size={13} aria-label={label} className={`mt-0.5 shrink-0 ${supported ? "text-ok" : reported ? "text-warn" : "text-faint"} ${working ? "motion-safe:animate-spin" : ""}`} />
     <span className="selectable min-w-0 break-words text-muted">{step.title}{reported && <span className="ml-1.5 text-[11px] text-faint">· {t("chatTask.reported")}</span>}</span>
   </li>;
+}
+
+function QualityDetails({ quality }: { quality: NonNullable<TaskRecord["quality"]> }) {
+  const { technical, instructions, satisfaction } = quality;
+  const calls = (["completed", "failed", "uncertain", "skipped"] as const)
+    .filter(key => technical[key] > 0)
+    .map(key => `${t(`chatTask.quality.${key}`)} ${technical[key]}`);
+  return <div className="mt-2 space-y-1 text-[11.5px] text-muted">
+    {calls.length > 0 && <p>{calls.join(" · ")}</p>}
+    {(["plan", "list"] as const).map(key => {
+      const count = instructions[key];
+      return count && <p key={key} className={count.actual !== count.expected ? "text-warn" : undefined}>
+        {t(`chatTask.quality.${key}`)} {count.actual}/{count.expected}
+      </p>;
+    })}
+    {instructions.json !== undefined && <p className={instructions.json ? undefined : "text-warn"}>
+      {t(instructions.json ? "chatTask.quality.valid" : "chatTask.quality.invalid")}
+    </p>}
+    {satisfaction.work === null && satisfaction.answer === null && <p>{t("chatTask.quality.unrated")}</p>}
+  </div>;
 }

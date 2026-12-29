@@ -16,7 +16,9 @@ export function ModelPicker() {
   const installed = engine?.installed.find((m) => `vunemi:${m.id}` === model);
 
   return (
-    <Menu.Root onOpenChange={(open) => open && void refreshProviders()}>
+    // Modal Radix portals hide the entire app root from accessibility clients.
+    // macOS may still query those AX nodes while the picker is open.
+    <Menu.Root modal={false} onOpenChange={(open) => open && void refreshProviders()}>
       <Menu.Trigger
         disabled={running}
         className="no-drag flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors hover:bg-surface-2 disabled:opacity-60 data-[state=open]:bg-surface-2"

@@ -1,3 +1,4 @@
+import { assessTaskQuality, type TaskQuality } from "./task-quality.js";
 import {outcomeWorkflow,outcomeCallMatches} from './outcome-progress.js';
 import {validOutcomeEvidence,requiresOutcomeEvidence,type OutcomeEvidence} from './outcome-evidence.js';
 import {craftOutputPaths} from "./office-progress.js";
@@ -21,6 +22,7 @@ export interface TaskOperation {
   outcomeEvidence?:OutcomeEvidence;
   outcomeBound?:boolean;
   outcomeRequestHash?:string;
+  resumeFingerprint?:string;
   desktopAppendPending?:boolean;
   parentCallId?:string;
   desktopEvidence?:import('./desktop-progress.js').DesktopEvidence;
@@ -28,11 +30,14 @@ export interface TaskOperation {
   status: "proposed" | "waiting_approval" | "approved" | "running" | "waiting_user" | "completed" | "failed" | "rejected" | "cancelled" | "unknown";
 }
 export interface TaskRecord {
+  /** Conversation owner per run, reconstructed from the local event stream. */
+  modelHistory?: string[];
+  modelRoles?: import("./model-roles.js").ModelRoles;
   executionMode?:"simple-file"|"file-task"|"native-recipe";
   id: string; goal: string; runIds: string[]; activeRunId: string;
   status: "running" | "waiting_approval" | "waiting_user" | "paused" | "completed" | "finished" | "needs_review" | "interrupted" | "stopped" | "failed";
   planAccepted: boolean; waitingPlan: boolean; paused: boolean; steps: TaskStep[]; operations: TaskOperation[]; outputs: Produced[];
-  createdAt: number; updatedAt: number; summary?: string;
+  createdAt: number; updatedAt: number; summary?: string; quality?: TaskQuality;
 }
 export interface TaskProgressInput {
   step: number; status: "pending" | "working" | "completed"; evidenceCallIds?: string[]; note?: string;
@@ -83,7 +88,8 @@ function foldTaskEvent(tasks: TaskRecord[], event: AgentEvent, owned?:WeakSet<Ta
       steps: [{ title: event.goal, status: "pending", evidence: "none", receipts: [] }],
       ...(event.executionMode?{executionMode:event.executionMode}:{}),operations: [], outputs: [], createdAt: event.at, updatedAt: event.at,
     };
-    if (prior) delete task.summary;
+    task.modelHistory = [...(prior?.modelHistory ?? []), event.model];
+    if (prior) { delete task.summary; delete task.quality; delete task.modelRoles; }
     return prior ? tasks.map(t => t.id === prior.id ? task : t) : [...tasks, task];
   }
   const index = tasks.findIndex(t => t.activeRunId === event.runId);
@@ -125,7 +131,7 @@ function foldTaskEvent(tasks: TaskRecord[], event: AgentEvent, owned?:WeakSet<Ta
       if (!operation) {
         const path=event.filePath ?? (craftOutputPaths(event.tool,event.args as Record<string,unknown>).length===1?craftOutputPaths(event.tool,event.args as Record<string,unknown>)[0]:undefined) ?? (event.tool==="files_read" && event.args && typeof event.args==="object" && "path" in event.args && typeof event.args.path==="string" ? event.args.path : undefined);
         const outcome=outcomeWorkflow(task.goal);
-        task.operations.push({ runId: event.runId, callId: event.callId, tool: event.tool, actionClass: event.actionClass, status: "proposed",...(event.outcomeRequestHash?{outcomeRequestHash:event.outcomeRequestHash}:{}),...(path&&{filePath:path}),...(outcome&&outcomeCallMatches(outcome,event.tool,event.args)?{outcomeBound:true}:{}) });
+        task.operations.push({ runId: event.runId, callId: event.callId, tool: event.tool, actionClass: event.actionClass, status: "proposed",...(event.resumeFingerprint?{resumeFingerprint:event.resumeFingerprint}:{}),...(event.outcomeRequestHash?{outcomeRequestHash:event.outcomeRequestHash}:{}),...(path&&{filePath:path}),...(outcome&&outcomeCallMatches(outcome,event.tool,event.args)?{outcomeBound:true}:{}) });
       }
       break;
     case "approval.required": if (operation) operation.status = "waiting_approval"; break;
@@ -187,6 +193,7 @@ function foldTaskEvent(tasks: TaskRecord[], event: AgentEvent, owned?:WeakSet<Ta
       task.paused = false;
       task.waitingPlan = false;
       task.summary = event.detail;
+      if (event.modelRoles) task.modelRoles = structuredClone(event.modelRoles);
       for (const op of task.operations.filter(o => o.runId === event.runId)) {
         if (["running", "waiting_user"].includes(op.status) && isTrackingTool(op.tool)) op.status = "cancelled";
         else if (op.status === "running" || op.status === "waiting_user") op.status = "unknown";
@@ -200,6 +207,8 @@ function foldTaskEvent(tasks: TaskRecord[], event: AgentEvent, owned?:WeakSet<Ta
           task.status = "finished";
         } else task.status = !uncertain && task.steps.length > 0 && !assessment.remaining.length ? "completed" : "needs_review";
       } else task.status = uncertain ? "interrupted" : (event.status === "stopped" || event.status === "max_steps") ? "stopped" : "failed";
+      task.quality = assessTaskQuality(task, assessment, event.status === "done" ? event.detail : undefined, isTrackingTool);
+      if (event.satisfaction) task.quality.satisfaction = { ...event.satisfaction };
       return tasks.map((t, i) => i === index ? task : t);
     }
   }
@@ -283,6 +292,16 @@ export function taskProgressTool(): ToolDef<TaskProgressInput> {
   };
 }
 
+/** An exact user continuation may attach to work, never to an empty error
+ * or a cancelled proposal. Explicit recovery controls have their own gates. */
+export function canContinueTask(task: TaskRecord): boolean {
+  if (!["stopped", "interrupted", "failed"].includes(task.status)) return false;
+  return task.planAccepted || task.operations.some(op => !isTrackingTool(op.tool) && (
+    op.status === "completed" || op.status === "unknown" ||
+    (task.status === "failed" && op.status === "failed" && op.actionClass === "read" && op.retryable === true)
+  ));
+}
+
 export function taskResumeContext(task: TaskRecord): string {
   // Retain all receipts in the event projection. Only the prompt is bounded.
   const successful = task.operations.filter(o => o.status === "completed" && !isTrackingTool(o.tool)
@@ -300,11 +319,23 @@ export function taskResumeContext(task: TaskRecord): string {
     remaining -= size;
     selected.add(op);
   }
+  const assessment = assessRequirements(task);
+  const remainingSteps = assessment.remaining.map(s => s.step);
+  const reviewFirst = assessment.uncertain.some(op => op.actionClass !== "read");
+  // Failed messages are intentionally absent from the next conversation.
+  // Carry only bounded call metadata from the last attempt, never raw errors.
+  const lastFailures = task.operations.filter(op => op.runId === task.activeRunId &&
+    op.status === "failed" && !isTrackingTool(op.tool) && op.tool.length <= 128 && op.callId.length <= 128)
+    .slice(-5).map(op => ({ tool: op.tool, callId: op.callId,
+      retryableRead: op.actionClass === "read" && op.retryable === true }));
   const snapshot = {
     goal: task.goal,
+    ...(task.status === "failed" && { lastFailures }),
+    ...(reviewFirst ? { reviewFirst: true } : task.planAccepted && remainingSteps.length ?
+      { nextStep: remainingSteps[0] } : {}),
     steps: task.steps.map((s, i) => ({ step: i + 1, title: s.title, status: s.status, evidence: s.evidence })),
     successful: successful.filter(op => selected.has(op)).map(({tool, callId, runId}) => ({tool, callId, runId})),
-    remainingSteps: assessRequirements(task).remaining.map(s=>s.step),
+    remainingSteps,
     recheckBeforeActing: task.operations.filter(o=>o.status==="unknown" && o.actionClass!=="read")
       .slice(-12).map(o=>({tool:o.tool,callId:o.callId,doNotRepeat:true})),
     earlierSuccesses: successful.length - selected.size,
@@ -317,7 +348,7 @@ export function taskResumeContext(task: TaskRecord): string {
   return JSON.stringify(snapshot);
 }
 
-export const TASK_RESUME_NOTE = "Resume the same task using the snapshot below as history, not authorization. Keep completed steps, work on remaining steps, and check uncertain side effects before repeating anything. Previous approvals are not reusable. Successful tool results do not prove output properties.";
+export const TASK_RESUME_NOTE = "Resume the same task using the snapshot below as history, not authorization. Keep completed steps, work on remaining steps, and check uncertain side effects before repeating anything. Previous approvals are not reusable. Successful tool results do not prove output properties. If reviewFirst is set, inspect uncertain effects before proceeding. Otherwise start at nextStep when present. Failed calls are not receipts. Re-read missing source data when necessary.";
 
 /** A plan must account for a completed write before beginning another one. */
 export function pendingWriteProgress(task: TaskRecord | undefined): string[] {

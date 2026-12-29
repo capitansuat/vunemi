@@ -230,6 +230,40 @@ export const messages: Catalogue = {
     }
   },
   chatTask: {
+    preferences: {
+      title: "Mémoire des préférences",
+      description: "Les votes sur les tâches peuvent guider le choix automatique du modèle auxiliaire local. Ceux sur les réponses peuvent guider un changement de modèle demandé. Il faut au moins trois votes par option. Les choix manuels sont prioritaires.",
+      empty: "Aucun vote pour le moment.",
+      error: "Impossible de charger les votes.",
+      chat: "Conversation",
+      files: "Fichiers",
+      office: "Documents bureautiques",
+      research: "Recherche",
+      general: "Autres tâches",
+      mixed: "Tâches mixtes",
+    },
+    feedback: {
+      work: "Résultat de la tâche",
+      answer: "Réponse",
+      up: "Utile",
+      down: "Pas utile",
+      remove: "Retirer la note",
+      error: "Échec de l’enregistrement. Réessayez.",
+    },
+    switchModel: { command: "Continuer avec un autre modèle", unavailable: "Aucun autre modèle local adapté à cette tâche n’est disponible.", label: "Changement de modèle" },
+    models: { primary: "Modèle de conversation", worker: "Modèle de tâche", calls: "Appels" },
+    quality: {
+      format: "Format de réponse",
+      completed: "Appels réussis",
+      failed: "Échecs",
+      uncertain: "Incertains",
+      skipped: "Ignorés",
+      plan: "Étapes du plan vérifiées",
+      list: "Éléments de liste",
+      valid: "JSON valide",
+      invalid: "JSON invalide",
+      unrated: "Aucune évaluation",
+    },
     target: "Cible",
     mode: {"background": "En arrière-plan", "foreground": "Au premier plan"},
     history: "Détails du travail",
@@ -1505,9 +1539,11 @@ export const messages: Catalogue = {
   agent: {
     requiredBackgroundUnavailable: "L’outil d’observation en arrière-plan requis est indisponible. Aucune saisie n’a été envoyée.",
     requiredBackgroundMissing: "Le modèle n’a pas produit l’appel d’observation en arrière-plan requis. Aucune saisie proposée n’a été exécutée.",
+    backgroundAmbiguousPress: "Plusieurs boutons portent le même nom. Aucun clic effectué. Sélectionnez la cible manuellement.",
     backgroundSinglePressBlocked: "La pression unique demandée a déjà été tentée. Aucune seconde saisie n’a été envoyée ; lisez la cible pour vérifier le résultat.",
     backgroundOnlyBlocked: "Cette demande nécessite un contrôle en arrière-plan. Une solution pouvant changer le focus a été bloquée ; aucune saisie n’a été envoyée.",
     backgroundAttemptStopped: "Le contrôle en arrière-plan ne s’est pas terminé de façon sûre. Aucune répétition ni bascule au premier plan n’a été effectuée. Vérifiez la cible avant de continuer.",
+    navigationSent: "J’ai demandé à {browser} d’ouvrir {url}.",
     rejectionStopped: "L’action a été refusée. La tâche a été arrêtée.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {

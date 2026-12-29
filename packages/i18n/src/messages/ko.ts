@@ -230,6 +230,40 @@ export const messages: Catalogue = {
     }
   },
   chatTask: {
+    preferences: {
+      title: "선호도 기록",
+      description: "작업 평가는 로컬 보조 모델 자동 선택에, 답변 평가는 요청한 모델 변경에 반영될 수 있습니다. 각 후보에 최소 3개의 평가가 필요합니다. 수동 선택이 우선합니다.",
+      empty: "아직 평가가 없습니다.",
+      error: "평가를 불러올 수 없습니다.",
+      chat: "대화",
+      files: "파일",
+      office: "오피스 문서",
+      research: "조사",
+      general: "기타 작업",
+      mixed: "복합 작업",
+    },
+    feedback: {
+      work: "작업 결과",
+      answer: "답변",
+      up: "도움이 됨",
+      down: "도움이 되지 않음",
+      remove: "평가 취소",
+      error: "평가를 저장하지 못했습니다. 다시 시도하세요.",
+    },
+    switchModel: { command: "다른 모델로 계속해", unavailable: "이 작업에 적합한 다른 로컬 모델이 없습니다.", label: "모델 변경" },
+    models: { primary: "대화 모델", worker: "작업 모델", calls: "호출 횟수" },
+    quality: {
+      format: "답변 형식",
+      completed: "성공한 호출",
+      failed: "실패",
+      uncertain: "불확실",
+      skipped: "건너뜀",
+      plan: "확인된 계획 단계",
+      list: "목록 항목",
+      valid: "유효한 JSON",
+      invalid: "잘못된 JSON",
+      unrated: "사용자 평가 없음",
+    },
     target: "대상",
     mode: {"background": "백그라운드", "foreground": "전면"},
     history: "작업 세부 정보",
@@ -1505,9 +1539,11 @@ export const messages: Catalogue = {
   agent: {
     requiredBackgroundUnavailable: "필요한 백그라운드 관찰 도구를 사용할 수 없습니다. 입력을 보내지 않았습니다.",
     requiredBackgroundMissing: "모델이 필요한 백그라운드 관찰 호출을 생성하지 않았습니다. 제안된 입력을 실행하지 않았습니다.",
+    backgroundAmbiguousPress: "이름이 같은 버튼이 여러 개입니다. 아무 버튼도 누르지 않았습니다. 직접 선택해 주세요.",
     backgroundSinglePressBlocked: "요청한 한 번의 버튼 입력을 이미 시도했습니다. 두 번째 입력은 보내지 않았습니다. 대상을 읽어 결과를 확인하세요.",
     backgroundOnlyBlocked: "이 요청에는 백그라운드 제어가 필요합니다. 포커스를 바꿀 수 있는 대체 작업을 차단했으며 입력을 보내지 않았습니다.",
     backgroundAttemptStopped: "백그라운드 제어를 안전하게 완료하지 못했습니다. 작업을 반복하거나 전경으로 전환하지 않았습니다. 계속하기 전에 대상을 확인하세요.",
+    navigationSent: "{browser}에 {url} 열기를 요청했습니다.",
     rejectionStopped: "작업이 거부되었습니다. 진행을 중단했습니다.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {

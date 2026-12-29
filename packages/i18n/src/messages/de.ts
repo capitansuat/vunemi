@@ -230,6 +230,40 @@ export const messages: Catalogue = {
     }
   },
   chatTask: {
+    preferences: {
+      title: "Gespeicherte Präferenzen",
+      description: "Aufgabenbewertungen können die automatische Wahl lokaler Hilfsmodelle beeinflussen, Antwortbewertungen einen angeforderten Modellwechsel. Jede Option benötigt mindestens drei Bewertungen. Manuelle Auswahl hat Vorrang.",
+      empty: "Noch keine Bewertungen.",
+      error: "Bewertungen konnten nicht geladen werden.",
+      chat: "Chat",
+      files: "Dateien",
+      office: "Office-Dokumente",
+      research: "Recherche",
+      general: "Sonstige Aufgaben",
+      mixed: "Gemischte Aufgaben",
+    },
+    feedback: {
+      work: "Aufgabenergebnis",
+      answer: "Antwort",
+      up: "Hilfreich",
+      down: "Nicht hilfreich",
+      remove: "Bewertung entfernen",
+      error: "Bewertung konnte nicht gespeichert werden. Bitte erneut versuchen.",
+    },
+    switchModel: { command: "Mit einem anderen Modell fortfahren", unavailable: "Für diese Aufgabe ist kein anderes geeignetes lokales Modell verfügbar.", label: "Modellwechsel" },
+    models: { primary: "Chatmodell", worker: "Aufgabenmodell", calls: "Aufrufe" },
+    quality: {
+      format: "Antwortformat",
+      completed: "Erfolgreiche Aufrufe",
+      failed: "Fehlgeschlagen",
+      uncertain: "Unklar",
+      skipped: "Übersprungen",
+      plan: "Belegte Planschritte",
+      list: "Listenpunkte",
+      valid: "Gültiges JSON",
+      invalid: "Ungültiges JSON",
+      unrated: "Keine Nutzerbewertung",
+    },
     target: "Ziel",
     mode: {"background": "Im Hintergrund", "foreground": "Im Vordergrund"},
     history: "Arbeitsdetails",
@@ -1505,9 +1539,11 @@ export const messages: Catalogue = {
   agent: {
     requiredBackgroundUnavailable: "Das erforderliche Hintergrund-Beobachtungswerkzeug ist nicht verfügbar. Es wurde keine Eingabe gesendet.",
     requiredBackgroundMissing: "Das Modell hat den erforderlichen Hintergrund-Beobachtungsaufruf nicht erzeugt. Keine vorgeschlagene Eingabe wurde ausgeführt.",
+    backgroundAmbiguousPress: "Mehrere Schaltflächen haben denselben Namen. Nichts wurde angeklickt. Bitte wählen Sie das Ziel manuell aus.",
     backgroundSinglePressBlocked: "Die angeforderte einzelne Tasteneingabe wurde bereits versucht. Es wurde keine zweite Eingabe gesendet; lesen Sie das Ziel, um das Ergebnis zu prüfen.",
     backgroundOnlyBlocked: "Diese Anfrage erfordert Hintergrundsteuerung. Eine Alternative, die den Fokus ändern könnte, wurde blockiert; es wurde keine Eingabe gesendet.",
     backgroundAttemptStopped: "Die Hintergrundsteuerung wurde nicht sicher abgeschlossen. Es gab keine Wiederholung und keinen Wechsel in den Vordergrund. Prüfen Sie das Ziel, bevor Sie fortfahren.",
+    navigationSent: "Ich habe {browser} gebeten, {url} zu öffnen.",
     rejectionStopped: "Die Aktion wurde abgelehnt. Die Aufgabe wurde gestoppt.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {

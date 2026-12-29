@@ -1,3 +1,4 @@
+import {launchTool} from "./launch.js";
 import {createWindowReadPermission,preparedWindowReadIdentity} from "./read-permission.js";
 import {createDocumentMoveTools} from './document-move.js';
 /**
@@ -130,13 +131,22 @@ export function createDesktopTools({ helper, onPermissionNeeded, onScreenPermiss
     if(!observed || typeof args.text!=="string" || args.text.length>2000)throw new Error("Observed append target unavailable; observe again. No input sent.");
     return {...observed,text:observed.expectedValue!+args.text};
   }
+  // An approval is bound to the same observed window even if another
+  // window has an identical label and the same application PID.
+  function backgroundIdentity(target:{bundleId:string;pid:number;processStartedAt:number;windowId:number}){
+    if (!target.bundleId || !Number.isSafeInteger(target.pid) || !(target.pid>0) ||
+        !Number.isFinite(target.processStartedAt) || !(target.processStartedAt>0) ||
+        !Number.isSafeInteger(target.windowId) || !(target.windowId>0))
+      throw Error("Incomplete background window identity. No input sent.");
+    return JSON.stringify([target.bundleId,target.pid,target.processStartedAt,target.windowId]);
+  }
   async function backgroundCheck(args:BackgroundArgs,action:"press"|"set-value") {
     backgroundScopes.delete(args);
     await ensurePermission();
     const app=await target(args.app);
     const result=await helper.call("validate_background",{app:String(app.pid),snapshotId:requireSnapshot(args.snapshotId),ref:args.ref,label:requireLabel(args.label),action,...(action==="set-value"?replacement(args):{})}) as {pid:number;bundleId:string;processStartedAt:number;windowId:number;controlMode:string};
     if(result.pid!==app.pid || result.bundleId!==app.bundleId || !result.processStartedAt || !result.windowId || result.controlMode!=="backgroundStrict") throw new Error("Background target identity unavailable; no input sent.");
-    backgroundScopes.set(args,`mac-background:${result.bundleId}:${result.pid}:${result.processStartedAt}:${result.windowId}`);
+    backgroundScopes.set(args,backgroundIdentity(result));
     await coverInput(args,app,args.label);
     return null;
   }
@@ -144,13 +154,16 @@ export function createDesktopTools({ helper, onPermissionNeeded, onScreenPermiss
     if(typeof args.expectedValue!=="string" || typeof args.text!=="string" || args.text.length>4000)throw new Error("An exact expectedValue and bounded replacement text are required; no input sent.");
     return {expectedValue:args.expectedValue,text:args.text};
   }
-  async function backgroundRun(args:BackgroundArgs,ctx:ToolContext,action:"press"|"set-value") {
+  async function backgroundRun(args:BackgroundArgs,ctx:ToolContext,action:"press"|"set-value", approved=backgroundScopes.get(args)) {
     const snapshotId=requireSnapshot(args.snapshotId),label=requireLabel(args.label);
     const payload=action==="set-value"?replacement(args):{};
     await ensurePermission();const app=await target(args.app);
     if(ctx.signal.aborted)throw new Error("Stopped; no input sent.");
     const validated=await helper.call('validate_background',{app:String(app.pid),snapshotId,ref:args.ref,label,action,...payload},{signal:ctx.signal,assertActive:ctx.assertToolActive,ownerRunId:ctx.runId}) as {bundleId:string;pid:number;processStartedAt:number;windowId:number;controlMode:string};
     if(validated.pid!==app.pid||validated.bundleId!==app.bundleId||validated.controlMode!=='backgroundStrict')throw Error('Current background target identity is unavailable; no input sent.');
+    const current=backgroundIdentity(validated);
+    if (approved !== undefined && approved !== current)
+      throw Error("Background window changed after approval. Observe the target again. No input sent.");
     let result:{status:string;foregroundChanged:boolean;cursorChanged?:boolean;deliveryUnknown?:boolean;text?:string};
     try {result=await helper.call(action==="press"?"background_press":"background_set_value",{app:String(app.pid),snapshotId,ref:args.ref,label,...payload},{signal:ctx.signal,assertActive:ctx.assertToolActive,ownerRunId:ctx.runId,target:{bundleId:validated.bundleId,pid:validated.pid,processStartedAt:validated.processStartedAt,windowId:validated.windowId}}) as typeof result;}
     catch(error){
@@ -264,7 +277,7 @@ export function createDesktopTools({ helper, onPermissionNeeded, onScreenPermiss
         }
         ctx.assertToolActive?.();
         const taskPermissionIdentity=preparedWindowReadIdentity(args);
-        const observed=await helper.call("describe",{app:String(app.pid),part:"window",...(windowId!==undefined?{windowId}:{}),background:true,...(taskPermissionIdentity&&{taskPermissionIdentity})},{signal:ctx.signal,assertActive:ctx.assertToolActive}) as NativeBackgroundObservation;
+        const observed=await helper.call("describe",{app:String(app.pid),part:"window",...(windowId!==undefined?{windowId}:{}),background:true,...(ctx.includeButtonBounds && {includeButtonBounds:true}),...(taskPermissionIdentity&&{taskPermissionIdentity})},{signal:ctx.signal,assertActive:ctx.assertToolActive}) as NativeBackgroundObservation;
         ctx.assertToolActive?.();
         if(observed.controlMode==="backgroundStrict" && observed.snapshotId)for(const entry of observed.targets??[]){
           if(!entry.backgroundActions.includes("set-value") || typeof entry.value!=="string")continue;
@@ -301,7 +314,7 @@ export function createDesktopTools({ helper, onPermissionNeeded, onScreenPermiss
       async preview(args:AppendArgs){const resolved=appendReplacement(args);return `Background append: ${resolved.app} — ${resolved.windowTitle??"observed window"} — ${args.text}`;},
       async run(args:AppendArgs,ctx:ToolContext){
         const resolved=appendReplacement(args);appendTargets.delete(args.targetId);
-        const output=await backgroundRun(resolved,ctx,"set-value");
+        const output=await backgroundRun(resolved,ctx,"set-value",backgroundScopes.get(args));
         const native=JSON.parse(output) as NativeBackgroundObservation;
         const proof=desktopFieldEvidence(native,resolved.ref);
         // Exact same-field readback, not a caption or a model's status string.
@@ -310,12 +323,18 @@ export function createDesktopTools({ helper, onPermissionNeeded, onScreenPermiss
         return output;
       }
     },
+    launchTool(()=>helper.apps(),onlyApps),
     calculatorMultiply(helper,ensurePermission,settleMs),
     {
       name:"desktop_windows", description:"List visible windows for selection by windowId.",
-      parameters:{type:"object",properties:{app:{type:"string"}},required:["app"]}, actionClass:"read",untrustedOutput:true,ephemeral:true,
+      parameters:{type:"object",properties:{app:{type:"string"},match:{type:"string",enum:["exact"]}},required:["app"]}, actionClass:"read",untrustedOutput:true,ephemeral:true,
       async preview(args:{app:string}) { return `List windows: ${String(args.app)}`; },
-      async run(args:{app:string}) { const app=await target(args.app); return JSON.stringify(await helper.call("windows",{app:String(app.pid)})); }
+      async run(args:{app:string;match?:string}) {
+        const app=await target(args.app);
+        if(args.match==="exact" && ![app.name,app.bundleId].some(v=>v.toLowerCase()===args.app.toLowerCase()))
+          throw Error("No exact application match.");
+        return JSON.stringify(await helper.call("windows",{app:String(app.pid),...(args.match==="exact" && {background:true})}));
+      }
     },
     {
       name: "desktop_apps",

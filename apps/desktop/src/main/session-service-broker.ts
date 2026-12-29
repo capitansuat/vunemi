@@ -1,4 +1,4 @@
-import {localCandidates,tableJob,approveAllCover,createModel,type ChatModel,type ChatRequest,type ToolContext,type ToolDef,type ActionClass,type ToolMetadataContext} from '@vunemi/agent-core';
+import {folderPlan,plannedId,folderQuestion,mixedFolderQuestion,localCandidates,tableJob,approveAllCover,createModel,type ChatModel,type ChatRequest,type ToolContext,type ToolDef,type ActionClass,type ToolMetadataContext} from '@vunemi/agent-core';
 import type {SessionOptions} from './session.js';
 import type {SessionConfiguration,SessionBrokerMessage,SessionContextMethod,SessionToolMetadata} from '../shared/session-coordinator.js';
 interface Handle {scoped?:boolean;tool:ToolDef;source:string;revision:number;args:Record<string,unknown>;serialized:string;runId:string;used:boolean;
@@ -13,7 +13,7 @@ export class SessionServiceBroker {
  /** "Just this once" for a switched-off tool: recorded by main from the card it showed and the user's click, never by the worker. */
  private once=new Map<string,{tool:string;serialized:string}>();
  constructor(readonly options:SessionOptions,private readonly sessionId:()=>string,private readonly locale:()=>string){}
- configuration():SessionConfiguration{const o=this.options,tools=o.tools.sources().flatMap(source=>[...o.tools.list(),...o.tools.listSwitchedOff()].filter(t=>o.tools.sourceOf(t.name)===source.source).map(t=>({source:source.source,enabled:source.enabled,revision:o.tools.revisionOf(source.source),definition:Object.fromEntries(['name','description','parameters','actionClass','takesForeground','alwaysAsk','allowSessionApproval','onDemand','untrustedOutput','record','ephemeral','stale','firstPartChars','firstPartEnd','saves','previewAfterCheck','untrustedRefusals'].filter(k=>(t as unknown as Record<string,unknown>)[k]!==undefined).map(k=>[k,(t as unknown as Record<string,unknown>)[k]])) as SessionToolMetadata['definition'],...(t.wantedFor&&{wantedFor:{source:t.wantedFor.source,flags:t.wantedFor.flags}}),...(t.avoidFor&&{avoidFor:{source:t.avoidFor.source,flags:t.avoidFor.flags}}),taskPermission:!!t.taskPermission})));return{pressureRoutes:o.pressureRoutes?.()??[],skippedRoutes:o.skippedRoutes?.()??[],largeResident:o.largeResident?.(),tableModels:o.tableModels?.()??[],subagentLoadMs:o.subagentLoadMs?.()??0,subagentSpec:o.subagentSpec?.(),sessionId:this.sessionId(),locale:this.locale(),tools,instructions:o.instructions?.()??'',chatInstructions:o.chatInstructions?.()??'',planBeforeRun:o.planBeforeRun?.()===true,areas:o.areas?.()??[],latestTask:o.latestTask?.(),openPage:o.openPage?.()??null,notesIndex:o.notesIndex?.()??null,topicIndex:o.topicIndex?.()??null,grants:[...o.grants],permissionEpoch:o.taskPermissions?.epoch(),hasTaskPermissions:!!o.taskPermissions,offers:Object.fromEntries(tools.flatMap(t=>{const v=o.switchedOff?.(t.definition.name);return v?[[t.definition.name,v]]:[];})),...(o.fileRoots&&{fileRoots:o.fileRoots()})};}
+ configuration():SessionConfiguration{const o=this.options,tools=o.tools.sources().flatMap(source=>[...o.tools.list(),...o.tools.listSwitchedOff()].filter(t=>o.tools.sourceOf(t.name)===source.source).map(t=>({source:source.source,enabled:source.enabled,revision:o.tools.revisionOf(source.source),definition:Object.fromEntries(['name','description','parameters','actionClass','takesForeground','alwaysAsk','allowSessionApproval','onDemand','untrustedOutput','record','ephemeral','stale','firstPartChars','firstPartEnd','saves','previewAfterCheck','untrustedRefusals'].filter(k=>(t as unknown as Record<string,unknown>)[k]!==undefined).map(k=>[k,(t as unknown as Record<string,unknown>)[k]])) as SessionToolMetadata['definition'],...(t.wantedFor&&{wantedFor:{source:t.wantedFor.source,flags:t.wantedFor.flags}}),...(t.avoidFor&&{avoidFor:{source:t.avoidFor.source,flags:t.avoidFor.flags}}),taskPermission:!!t.taskPermission})));return{pressureRoutes:o.pressureRoutes?.()??[],skippedRoutes:o.skippedRoutes?.()??[],largeResident:o.largeResident?.(),preferenceRows:o.preferenceRows?.()??[],recoveryModels:o.recoveryModels?.()??[],tableModels:o.tableModels?.()??[],subagentLoadMs:o.subagentLoadMs?.()??0,subagentSpec:o.subagentSpec?.(),sessionId:this.sessionId(),locale:this.locale(),tools,instructions:o.instructions?.()??'',chatInstructions:o.chatInstructions?.()??'',planBeforeRun:o.planBeforeRun?.()===true,areas:o.areas?.()??[],latestTask:o.latestTask?.(),openPage:o.openPage?.()??null,notesIndex:o.notesIndex?.()??null,topicIndex:o.topicIndex?.()??null,grants:[...o.grants],permissionEpoch:o.taskPermissions?.epoch(),hasTaskPermissions:!!o.taskPermissions,offers:Object.fromEntries(tools.flatMap(t=>{const v=o.switchedOff?.(t.definition.name);return v?[[t.definition.name,v]]:[];})),...(o.fileRoots&&{fileRoots:o.fileRoots()})};}
  private model(spec:string){let m=this.models.get(spec);if(!m){m=this.options.modelFactory?.(spec)??createModel(spec,this.options.modelConfig?.(spec));this.models.set(spec,m);}return m;}
  forgetModel(spec:string){this.models.delete(spec);}
  /** Lets exactly this call of a switched-off tool run once, with exactly these arguments; the tool's part stays off. */
@@ -86,16 +86,42 @@ export class SessionServiceBroker {
      return valid;
    }
    if(request.op!=='tool.run'||h.used)throw Error('Tool handle already consumed.');h.used=true;
-   const contextId=String(a[4]),contextState=a[5] as {taskReceipts?:unknown;desktopDocumentState?:unknown}|undefined;
+   const contextId=String(a[4]),contextState=a[5] as {expectedResearchUrl?:string;expectedPageUrl?:string;folderProjection?:boolean;taskReceipts?:unknown;desktopDocumentState?:unknown}|undefined;
    const notify=(method:SessionContextMethod,...args:unknown[])=>channel.context(contextId,method,args);
    const inform=(method:SessionContextMethod,...args:unknown[])=>{void notify(method,...args).catch(()=>{});};
    const ctx:ToolContext={...(h.tool.previewAfterCheck&&h.preview!==undefined&&{approvedPreview:h.preview}),runId:h.runId,callId:String(a[6]),userGoal:checkContext.userGoal,signal:channel.signal,assertToolActive:guard,handoff:reason=>notify('handoff',reason) as Promise<boolean>,offerUndo:(label,undo)=>{guard();o.onUndoOffered?.({callId:String(a[6]),tool:name,label,undo});},attach:artifact=>{inform('attach',artifact);},gallery:items=>{inform('gallery',items);},produced:item=>{inform('produced',item);},openTools:group=>{inform('openTools',group);},updateTask:input=>notify('updateTask',input) as Promise<void>,taskReceipts:()=>contextState?.taskReceipts as never??[],desktopDocumentState:()=>contextState?.desktopDocumentState as never??{receipts:[],uncertain:false},recordDesktopAppendIntent:()=>notify('recordDesktopAppendIntent') as Promise<void>,recordDesktopEvidence:evidence=>{inform('recordDesktopEvidence',evidence);},recordOutcomeEvidence:evidence=>{inform('recordOutcomeEvidence',evidence);}};
+   if(contextState?.folderProjection===true){
+     // Re-derive the query in main. No model-supplied filter, roots or projection.
+     const goal=ctx.userGoal??"";
+     const item=folderPlan(goal)?.steps.find((_,i)=>ctx.callId===plannedId(h.runId,i));
+     const request=item?.name==="files_list" ? item : ctx.callId===h.runId+".folder.call" ?
+       folderQuestion(goal)??mixedFolderQuestion(goal) : undefined;
+     if(name!=="files_list" || h.source!=="files:read" || h.tool.actionClass!=="read" ||
+        !request || request.path!==h.args.path)
+       throw Error("Folder query does not match the approved read.");
+     ctx.folderQuery=request.query;
+   }
    const journal=o.tableJournal;
    if(journal && name==="files_read" && h.tool.actionClass==="read" && ctx.callId){
      const call=ctx.callId;
      ctx.tableRead=(version,load)=>journal.read(h.runId,call,version,load);
    }
-   const output=await h.tool.run(h.args,ctx);guard();let modelOutput=output;try{modelOutput=await h.tool.forModel?.(output)??output;}catch{/* A model-facing projection cannot invalidate an already completed tool effect. */}if(!h.scoped)this.retireRead(h,id);return{output,modelOutput};
+   if(name==="page_goto" && String(a[6]).startsWith(h.runId+".evidence.") &&
+      (h.source!=="browser:read" || h.args.purpose!=="research" || h.args.new_tab!==true ||
+       typeof h.args.url!=="string" || !h.tool.canReadPublic?.(h.args.url)))
+     throw Error("Only public background research pages may be opened in this plan.");
+   if(contextState?.expectedResearchUrl!==undefined){
+     if(name!=="page_read" || h.source!=="browser:read" || h.tool.actionClass!=="read" ||
+        !h.tool.canReadPublic?.(contextState.expectedResearchUrl))throw Error("Invalid public research source.");
+     ctx.expectedResearchUrl=contextState.expectedResearchUrl;
+   }
+   const checkPage=()=>{
+     if(contextState?.expectedPageUrl!==undefined && (name!=="page_read" || h.source!=="browser:read" ||
+        h.tool.actionClass!=="read" || o.openPage?.()?.url!==contextState.expectedPageUrl))
+       throw Error("Active page changed. Please check the current tab and retry.");
+   };
+   checkPage();
+   const output=await h.tool.run(h.args,ctx);guard();checkPage();let modelOutput=output;try{modelOutput=await h.tool.forModel?.(output)??output;}catch{/* A model-facing projection cannot invalidate an already completed tool effect. */}if(!h.scoped)this.retireRead(h,id);return{output,modelOutput};
   }
   switch(request.op){
    case 'authorize':return done(o.authorize?.(a[0] as never));

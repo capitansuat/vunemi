@@ -68,7 +68,8 @@ export class RouteHistory {
   observe(e: AgentEvent, automatic: boolean, installed: () => string[]) {
     if (e.type === "run.started") {
       if (!automatic || !e.model.startsWith("vunemi:")) return;
-      const worker = localCandidates(e.goal, installed(), e.model)[0];
+      const candidates = localCandidates(e.goal, installed(), e.model);
+      const worker = e.preferredWorker && candidates.includes(e.preferredWorker) ? e.preferredWorker : candidates[0];
       if (!worker) return;
       const key = routeKey(e.goal, e.model, worker);
       if (!key) return;

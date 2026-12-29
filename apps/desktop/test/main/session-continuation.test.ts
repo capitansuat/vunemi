@@ -20,7 +20,8 @@ function session(task:TaskRecord|undefined=stopped()) {
  return new AgentSession({tools:{list:()=>[],get:()=>undefined} as never,emit:()=>{},authorize:async()=>({kind:'allow'}),onUntrustedOutput:()=>{},grants:new Set(['files_write']),latestTask:()=>task} as ConstructorParameters<typeof AgentSession>[0]);
 }
 beforeEach(()=>received.splice(0));
-it.each(['Devam et.','devam et','Kaldığın yerden devam et!','Continue','Resume.'])('routes the exact continuation %s into the same stopped task with fresh approval',async text=>{
+const international = ['Mach weiter!', 'Continuez', 'Continúa', 'Continua', 'Prossiga', 'Продолжай', '继续。', '続けて！', '계속해'];
+it.each(['Devam et.','devam et','Kaldığın yerden devam et!','Continue','Resume.',...international])('routes the exact continuation %s into the same stopped task with fresh approval',async text=>{
  const task=stopped();await session(task).start(text,'local');
  expect(received[0]?.resumeTask?.id).toBe('old');expect(received[0]?.askBeyondRead).toBe(true);
  expect(received[0]?.goal).toBe(text);expect(task.runIds).toEqual(['old']);
@@ -50,4 +51,18 @@ it("continues a budget-limited task with the original ID and fresh approval", as
  ]);
  await session(task).start("devam et","local");
  expect(received[0]).toMatchObject({resumeTask:{id:"budget",status:"stopped"},askBeyondRead:true});
+});
+
+it.each(international)('does not resume with extra work or a new attachment: %s', async text=>{
+ await session().start(text+' + report.csv','local');
+ await session().start(text,'local',['/tmp/report.csv']);
+ expect(received).toHaveLength(2);
+ for(const opts of received)expect(opts.resumeTask).toBeUndefined();
+});
+it('preserves the original single-model constraint when the resume language changes', async()=>{
+ const prior=stopped();
+ prior.goal='Vergleiche die Berichte. Keine Unteragenten verwenden.';
+ await session(prior).start('続けて','local');
+ expect(received[0]?.subtasks).toBe(false);
+ expect(received[0]?.resumeTask?.id).toBe('old');
 });

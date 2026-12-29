@@ -226,6 +226,7 @@ interface State extends NativeRecipeState {
   revealProject(id: string): Promise<void>;
   openSession(id: string): Promise<void>;
   deleteSession(id: string): Promise<void>;
+  rateRun(sessionId: string, runId: string, target: import("@vunemi/agent-core").FeedbackTarget, vote: import("@vunemi/agent-core").Vote): Promise<void>;
   renameSession(id: string, title: string): Promise<void>;
   /** Forgets the conversation on screen. */
   forgetSession(): Promise<void>;
@@ -560,6 +561,19 @@ export const useStore = create<State>((set, get) => ({
     // The timeline is a fold of its events, so a kept one rebuilds exactly.
     set({ sessions, tasks: sessions.tasks ?? tasksFromEvents(events), runs: events.reduce(foldEvent, []), activeRun: null, pendingStart: null, queue: [], view: "chat" });
     void get().refreshContext();
+  },
+
+  async rateRun(sessionId, runId, target, vote) {
+    const generation = navigationGeneration;
+    if (sessionId !== get().sessions.current) return;
+    await window.vunemi.rateRun(sessionId, runId, target, vote);
+    if (generation !== navigationGeneration || sessionId !== get().sessions.current) return;
+    set(s => ({
+      runs: s.runs.map(run => run.runId !== runId ? run : { ...run,
+        satisfaction: { ...(run.satisfaction ?? {work:null, answer:null}), [target]: vote } }),
+      tasks: s.tasks.map(task => task.quality?.runId !== runId ? task : { ...task,
+        quality: { ...task.quality, satisfaction: { ...task.quality.satisfaction, [target]: vote } } }),
+    }));
   },
 
   async renameSession(id, title) {

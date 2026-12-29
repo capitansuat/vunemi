@@ -235,6 +235,40 @@ export const messages = {
     }
   },
   chatTask: {
+    preferences: {
+      title: "Tercih hafızası",
+      description: "Görev oyları otomatik yerel yardımcı model seçimini, yanıt oyları ise istediğiniz model değişikliğini etkileyebilir. Her seçenek için en az üç oy gerekir. Elle yaptığınız seçim önceliklidir.",
+      empty: "Henüz oy yok.",
+      error: "Oylar yüklenemedi.",
+      chat: "Sohbet",
+      files: "Dosyalar",
+      office: "Ofis belgeleri",
+      research: "Araştırma",
+      general: "Diğer görevler",
+      mixed: "Karma görev",
+    },
+    feedback: {
+      work: "Görev sonucu",
+      answer: "Yanıt",
+      up: "Faydalı",
+      down: "Faydalı değil",
+      remove: "Oyu kaldır",
+      error: "Oyunuz kaydedilemedi. Tekrar deneyin.",
+    },
+    switchModel: { command: "Başka bir modelle devam et", unavailable: "Bu görev için uygun başka bir yerel model yok.", label: "Model değişikliği" },
+    models: { primary: "Sohbet modeli", worker: "Görev modeli", calls: "Çağrı sayısı" },
+    quality: {
+      format: "Yanıt biçimi",
+      completed: "Başarılı çağrılar",
+      failed: "Başarısız",
+      uncertain: "Belirsiz",
+      skipped: "Atlanan",
+      plan: "Kanıtlanan plan adımları",
+      list: "Liste maddeleri",
+      valid: "Geçerli JSON",
+      invalid: "Geçersiz JSON",
+      unrated: "Kullanıcı değerlendirmedi",
+    },
     target: "Hedef",
     mode: {"background": "Arka planda", "foreground": "Ön planda"},
     history: "İşlem ayrıntıları",
@@ -1511,9 +1545,11 @@ export const messages = {
   agent: {
     requiredBackgroundUnavailable: "Gerekli arka plan gözlem aracı kullanılamıyor. Giriş gönderilmedi.",
     requiredBackgroundMissing: "Model gerekli arka plan gözlem çağrısını üretmedi. Önerilen hiçbir giriş uygulanmadı.",
+    backgroundAmbiguousPress: "Aynı adlı birden fazla düğme var. Hiçbirine basmadım. Lütfen hedefi elle seç.",
     backgroundSinglePressBlocked: "İstenen tek düğme girişi daha önce denendi. İkinci giriş gönderilmedi; sonucu hedefi okuyarak doğrulayın.",
     backgroundOnlyBlocked: "Bu istek arka plan denetimi gerektiriyor. Odağı değiştirebilecek alternatif işlem engellendi; giriş gönderilmedi.",
     backgroundAttemptStopped: "Arka plan işlemi güvenle tamamlanamadı. İşlem tekrarlanmadı ve ön plana geçilmedi. Devam etmeden hedefi kontrol edin.",
+    navigationSent: "{browser} uygulamasına {url} adresini açma isteği gönderdim.",
     rejectionStopped: "İşlem reddedildi. Görev durduruldu.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {

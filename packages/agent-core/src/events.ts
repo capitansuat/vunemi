@@ -42,7 +42,7 @@ export interface MentionRef {
 
 export type AgentEvent =
   | { type: "task.progress"; runId: string; step: number; status: "pending" | "working" | "completed"; evidenceCallIds: string[]; note?: string; at: number }
-  | { type: "run.started"; runId: string; taskId?: string; quotedSource?: QuotedSource; goal: string; attachments?: string[]; mentions?: MentionRef[]; model: string; at: number; preparationMs?: number; executionMode?: "simple-file" | "file-task" | "native-recipe" }
+  | { type: "run.started"; preferredWorker?: string; runId: string; taskId?: string; quotedSource?: QuotedSource; goal: string; attachments?: string[]; mentions?: MentionRef[]; model: string; at: number; preparationMs?: number; executionMode?: "simple-file" | "file-task" | "native-recipe" }
   | { type: "step.started"; runId: string; stepId: string; index: number; segment?: number; at: number }
   /** Model reasoning, streamed. UIs should render it demoted and collapsible. */
   | { type: "thought.delta"; runId: string; stepId: string; text: string }
@@ -57,6 +57,7 @@ export type AgentEvent =
       args: unknown;
       batchSourceRead?: true;
       outcomeRequestHash?: string;
+      resumeFingerprint?: string;
       actionClass: ActionClass;
       /** Canonical intended file path; not an execution or completion receipt. */
       filePath?: string;
@@ -197,6 +198,9 @@ export type AgentEvent =
     }
   | {
       type: "run.finished";
+      /** Local annotations, written by the session store after completion. */
+      satisfaction?: import("./task-quality.js").Satisfaction;
+      modelRoles?: import("./model-roles.js").ModelRoles;
       /** Bounded generation diagnostics; never arguments, model text, or target values. */
       gridPlan?: { direct: boolean; rejected: GridRejection[] };
       toolChoiceFailure?: { reason: "no-call" | "wrong-tool" | "multiple-calls"; returnedCalls: number; tools: string[] };

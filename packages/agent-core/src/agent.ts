@@ -1,8 +1,24 @@
+import {checkedPublishers,mixedResearch,rankVerdict} from "./mixed-research.js";
+import {acceptedOrder,evidenceTitle,replyTitle,dateIssue,enabled,evidenceInputs,evidenceText,jsonCall,orderReads,synthesize} from "./evidence-plan.js";
+import {folderPlan,planEnabled,planLabel,plannedId,priorResult,readPlanTitles} from "./folder-plan.js";
+import {briefRequest,writeBrief} from "./web-brief.js";
+import {comparisonRequest,discover,compareWeb} from "./web-comparison.js";
+import { evidenceRequest, publicSources, selectEvidence } from "./web-evidence.js";
+import type {PublicRead} from "./tools.js";
+import { groupRequest, planGroup } from "./group-query.js";
+import {localAction,windowTitles} from "./local-actions.js";
+import { folderQuestion,mixedFolderQuestion } from "./folder-query.js";
+import { localNavigation } from "./local-navigation.js";
+import { inlineAnswer } from "./table-query.js";
+import { modelRoles } from "./model-roles.js";
+import { isResumeCommand, isModelSwitchCommand, taskIntent } from "./task-intent.js";
 import { answerIssue } from "./answer-check.js";
 import { DelegationHistory } from "./delegation.js";
-import { DELEGATE, needsAnalysis, Subtasks, type SubtaskResult } from "./subtask.js";
+import { DELEGATE, Subtasks, type SubtaskResult } from "./subtask.js";
 import { TaskOrchestrator, type Continuation } from "./task-orchestrator.js";
 import { Pagination } from "./pagination.js";
+import { windowTurn, fill as windowFill } from "./window-control.js";
+import { isVenus, venusActions, venusTurn } from "./venus-desktop.js";
 import { ScreenProgress } from "./screen-progress.js";
 import { ProgressMonitor } from "./progress-monitor.js";
 import { taskContext } from "./task-context.js";
@@ -16,7 +32,7 @@ import {publicationLine,researchPlan,makeReport,publication} from "./source-repo
 import { tableJob, tablePaths, tableAccumulator } from "./table-route.js";
 import {copyQuotedSource,quotedSourceContext,quotedSourceKind,type QuotedSource} from './quoted-source.js';
 import {outcomeWorkflow,automaticOutcomeCompletions} from './outcome-progress.js';
-import {validOutcomeEvidence,requiresOutcomeEvidence,mutationRequestFingerprint,type OutcomeEvidence} from './outcome-evidence.js';
+import {validOutcomeEvidence,requiresOutcomeEvidence,outcomeFingerprint,mutationRequestFingerprint,type OutcomeEvidence} from './outcome-evidence.js';
 import type {TaskPermissionStore,TaskPermissionEpoch,TaskPermissionDescriptor,TaskPermissionOfferView,TaskPermissionTicket} from "./task-permissions.js";
 /**
  * The agent loop: ask the model, run the tools it asks for (subject to the
@@ -109,6 +125,10 @@ export interface StandingGrant {
 }
 
 export interface RunOptions {
+  /** Experimental background action vocabulary. Never enables new permissions. */
+  venusDesktop?: boolean;
+  /** Shared local window controls, gated independently of the Venus vocabulary. */
+  windowControl?: boolean;
   quotedSource?:QuotedSource;
   taskPermissions?:{store:TaskPermissionStore;sessionId:string;epoch:()=>TaskPermissionEpoch};
   goal: string;
@@ -116,6 +136,14 @@ export interface RunOptions {
   preparationStartedAt?: number;
   /** Tool-free routed chat; tasks and recovery always use the full agent. */
   lightChat?: boolean;
+  /** Allow verified data-only results without provider calls. */
+  directTables?: boolean;
+  /** Opt in only for a standalone, interactive user request. */
+  directNavigation?: boolean;
+  directFolder?: boolean;
+  directAction?: boolean;
+  prefetchFolder?: boolean;
+  composeReads?: boolean;
   /** Open auxiliary assistant tools on demand instead of every task. */
   compactTaskTools?: boolean;
   /** Controller reads/reviews written outputs in exact file plans, through normal tools. */
@@ -286,7 +314,13 @@ export interface RunOptions {
   /** Only receives the isolated, tool-free delegation prompt. Defaults to the parent. */
   subagentModel?: ChatModel;
   rangeFallbackModel?: ChatModel;
+  /** Only automatic, resource-approved local routes may retry isolated analysis. */
+  allowSubtaskFallback?: boolean;
   automaticLocal?: boolean;
+  /** Opt into local claim checks without an automatic fallback (evaluation). */
+  auditSingleModelBrief?: boolean;
+  /** Work feedback may favor the already selected local parent. */
+  preferPrimaryBrief?: boolean;
   allowReviewer?: (spec:string)=>Promise<boolean>;
   maxToolOutputChars?: number;
   /** Where long tool output is kept whole; without it, its middle is cut. */
@@ -379,7 +413,7 @@ export function toolSpecsOf(tools: ToolRegistry, opened?: ReadonlySet<string>, o
 
 /** A tool whose avoidFor matches the request: not offered, and refused if called by name. */
 function avoided(tool: ToolDef, goal: string | undefined): boolean {
-  return backgroundFallback(tool.name, goal) || (goal !== undefined && tool.avoidFor !== undefined && tool.avoidFor.test(goal));
+  return backgroundFallback(tool.name, goal, tool.takesForeground) || (goal !== undefined && tool.avoidFor !== undefined && tool.avoidFor.test(goal));
 }
 
 /** What a scheduled run never gets, whatever the policy says. */
@@ -443,6 +477,47 @@ const REPEAT_REMINDER =
 
 const TASK_WORK_NOTE = "- For an authorized action, call its real tool: the application asks for approval before execution. Never substitute a prose approval question or ask_choice for that approval.\n- Finish every requested action and verification before your final answer. Verify generated text with files_read checks (contains/excludes source-grounded facts, rows for CSV). Check every requested value and exclude unsupported targets/years.\n- Never invent a year, target, or comparison absent from the sources. CSV decimal values must use a dot or be quoted. Verification must check structure and values against sources, not just read text. Update progress after each completed step; reuse this task’s successful receipts after continuation.\n- When task_update is available, mark each actual plan step completed using successful task receipts after its work and verification. Without a plan, step 1 is the whole goal; finish all requested outputs first. A permission wait is part of the action, not a separate plan step.\n- Final answer: state what was actually done in one or two short sentences, unless the user requested detail. Do not greet again, repeat the plan, narrate tool names or progress bookkeeping, or promise to begin work. Output cards already show files; do not repeat their filenames or paths in the answer.";
 
+type StandaloneTableOptions=Pick<RunOptions,"goal"|"planEveryTask"|"unattended"|"standingGrant"|
+  "resumeTask"|"quotedSource"|"onlySources"|"attachments"|"openPage"> & {mentions?:readonly unknown[]};
+function standalone(opts:StandaloneTableOptions) {
+  if (opts.planEveryTask || opts.unattended || opts.standingGrant || opts.resumeTask || opts.quotedSource ||
+      opts.onlySources || opts.attachments?.length || opts.mentions?.length || opts.openPage) return;
+  return true;
+}
+export function directLocalAction(opts: StandaloneTableOptions & Pick<RunOptions,"tools">) {
+  return standalone(opts) ? localAction(opts.goal,opts.tools) : undefined;
+}
+export function composeReadPlan(opts: StandaloneTableOptions & Pick<RunOptions,"tools">) {
+  const {resumeTask:task,...current}=opts;
+  if(!standalone(current))return;
+  const plan=folderPlan(task?.goal??opts.goal);
+  if(!plan || !planEnabled(plan,opts.tools))return;
+  if(task && (!(isResumeCommand(opts.goal)||isModelSwitchCommand(opts.goal)) ||
+    task.operations.some(o=>o.actionClass!=="read") ||
+    !task.operations.some(o=>o.callId.startsWith(o.runId+".read.")) ||
+    (task.planAccepted && JSON.stringify(task.steps.map(s=>s.title))!==JSON.stringify(readPlanTitles(plan)))))return;
+  return plan;
+}
+export function prefetchFolderQuery(opts: StandaloneTableOptions & Pick<RunOptions,"tools">) {
+  if(standalone(opts) && ["files_list","files_read"].every(name=>
+    opts.tools.sourceOf(name)==="files:read" && opts.tools.get(name)?.actionClass==="read"))
+    return mixedFolderQuestion(opts.goal);
+}
+export function directFolderQuery(opts: StandaloneTableOptions & Pick<RunOptions,"tools">) {
+  if (!standalone(opts) || opts.tools.sourceOf("files_list")!=="files:read" ||
+      opts.tools.get("files_list")?.actionClass!=="read") return;
+  return folderQuestion(opts.goal);
+}
+export function directNavigation(opts: StandaloneTableOptions & Pick<RunOptions,"tools">) {
+  return standalone(opts) ? localNavigation(opts.goal, opts.tools) : undefined;
+}
+export function directTableAnswer(opts:StandaloneTableOptions) {
+  return standalone(opts) ? inlineAnswer(opts.goal) : undefined;
+}
+export function supportsGrouping(opts:StandaloneTableOptions,at=Date.now()) {
+  return !!(standalone(opts) && groupRequest(opts.goal,at));
+}
+
 export function localTableJob(opts:Pick<RunOptions,"goal"|"tools"|"planEveryTask"|"automaticOutputChecks"|
     "unattended"|"standingGrant"|"resumeTask"|"quotedSource"|"onlySources"|"attachments"|"openPage"> & {mentions?:readonly unknown[]}) {
   if (!opts.automaticOutputChecks || opts.planEveryTask || opts.unattended || opts.standingGrant ||
@@ -451,11 +526,11 @@ export function localTableJob(opts:Pick<RunOptions,"goal"|"tools"|"planEveryTask
   // Rebuild from source only on an explicit continuation before any mutation.
   // A changed source must not be combined with a stale partial total.
   const previous=opts.resumeTask;
-  if(previous && (!["stopped","interrupted"].includes(previous.status) || previous.planAccepted ||
+  if(previous && (!["stopped","interrupted","failed"].includes(previous.status) || previous.planAccepted ||
      !previous.operations.length || previous.operations.some(op=>op.actionClass!=="read" ||
        !["files_list","files_read"].includes(op.tool)) ||
      !(opts.goal===previous.goal || opts.goal===t("app.recovery.goal") ||
-       /^(?:continue|resume|devam et|kaldığın yerden devam et)[.!]?$/iu.test(opts.goal.trim())))) return null;
+       isResumeCommand(opts.goal)))) return null;
   const job=tableJob(previous?.goal??opts.goal);
   if (!job || outcomeWorkflow(opts.goal) || !opts.tools.get("files_list") || !opts.tools.get("files_write")) return null;
   const checks=opts.tools.get("files_read")?.parameters.properties?.checks;
@@ -466,12 +541,14 @@ export function sourceResearch(opts:Parameters<typeof localTableJob>[0]){
   if(!opts.automaticOutputChecks || opts.planEveryTask || opts.unattended || opts.standingGrant ||
      opts.quotedSource || opts.onlySources || opts.attachments?.length || opts.mentions?.length ||
      opts.openPage || opts.resumeTask || outcomeWorkflow(opts.goal))return null;
-  const job=energyPlan(opts.goal)??researchPlan(opts.goal)??planStudy(opts.goal)??analysisRequest(opts.goal);
+  const job=briefRequest(opts.goal)??comparisonRequest(opts.goal)??evidenceRequest(opts.goal)??energyPlan(opts.goal)??researchPlan(opts.goal)??planStudy(opts.goal)??analysisRequest(opts.goal);
   if(!job)return null;
+  if(job.kind==="brief")return opts.tools.get("page_search")?job:null;
   if(job.kind==="analysis")return (job.mode==="web"?["page_goto","page_read"]:["files_read"]).every(name=>opts.tools.get(name))?job:null;
   const required = job.kind === "report"
     ? ["files_read", /\.xlsx$/i.test(job.out) ? "sheet_make" : "document_make"]
     : ["page_goto","page_read"];
+  if(job.kind==="comparison")required.push("page_search");
   if ("sheet" in job) {
     required.push("files_read","sheet_make","document_make");
     if (job.kind==="energy") required.push("files_list","page_search");
@@ -599,7 +676,28 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   };
 
   // Asked once: whether pictures reach this model at all.
-  const sees = opts.loadImage ? ((await model.vision?.().catch(() => false)) ?? false) : false;
+  const navigation = opts.directNavigation && directNavigation(opts);
+  const folder = opts.directFolder ? directFolderQuery(opts) : undefined;
+  const action = opts.directAction ? directLocalAction(opts) : undefined;
+  const mixed = opts.prefetchFolder ? prefetchFolderQuery(opts) : undefined;
+  const composed=opts.composeReads ? composeReadPlan(opts) : undefined;
+  const planReceipts:string[]=[];
+  let evidencePrefix="";
+  let projection: {id:string;query:import("./folder-query.js").FolderQuery} | undefined;
+  let localReply: string | undefined;
+  const direct = opts.directTables && opts.lightChat ? directTableAnswer(opts) : undefined;
+  const grouped = !direct && opts.lightChat && model.id.startsWith("vunemi:") && standalone(opts)
+    ? groupRequest(opts.goal,now()) : undefined;
+  const resumeEvidence=opts.resumeTask?.planAccepted && ["stopped","interrupted","failed"].includes(opts.resumeTask.status) &&
+    (isResumeCommand(opts.goal)||isModelSwitchCommand(opts.goal)) &&
+    opts.resumeTask.operations.every(o=>o.actionClass==="read" && !["unknown","rejected"].includes(o.status) && o.callId.startsWith(o.runId+".evidence.")) &&
+    opts.resumeTask.operations.some(o=>o.status==="completed") ? opts.resumeTask : undefined;
+  const boundReads=opts.automaticOutputChecks && standalone({...opts,openPage:undefined,resumeTask:resumeEvidence?undefined:opts.resumeTask}) &&
+    !action && !mixed && !folder && !composed && !navigation && !direct && !grouped &&
+    !sourceResearch(opts) && !localTableJob(opts) ? evidenceInputs(resumeEvidence?.goal??opts.goal,tools,opts.openPage) : undefined;
+  let evidenceCapture:{id:string;url?:string;research?:boolean;value?:string}|undefined;
+  const checkedTexts:string[]=[];
+  const sees = !boundReads && !composed && !mixed && !action && !folder && !navigation && !grouped && !direct && opts.loadImage ? ((await model.vision?.().catch(() => false)) ?? false) : false;
   const attached = await attachedImages(opts.attachments ?? [], sees, opts.loadImage, opts.readImageText);
   const undone = opts.undone?.length
     ? `\n\nSince your last answer, the user undid these from the activity log: ${opts.undone.map((u) => `"${defuseTags(u)}"`).join("; ")}. What you said about them before no longer holds; check again before answering about them.`
@@ -616,6 +714,10 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   // A continuation's "continue" must not drop the original task's control
   // constraints. Also filter cached/previously opened definitions this turn.
   const toolGoal = opts.resumeTask?.goal ?? opts.goal;
+  const intent = taskIntent(toolGoal);
+  if (intent.blocked) {
+    opts = {...opts, subtasks: false, subagentModel: undefined, rangeFallbackModel: undefined};
+  }
   let backgroundBlocked = false;
   let requiredBackgroundTool: string | undefined;
   let gridPlan: Extract<AgentEvent, {type:"run.finished"}>["gridPlan"];
@@ -678,7 +780,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       ...(!areas.some(a=>a.id===ASSISTANT_AREA.id) ? [ASSISTANT_AREA] : []),
       ...areas.filter((a) => a.routed !== false),
     ], signal));
-    const picked = ((literalFile || compactFileResume) ? ["files"] : await decide(opts.resumeTask?.goal ?? opts.goal).catch(() => null)) ?? areas.map((a) => a.id).filter((id) => !onDemand.has(id));
+    const picked = boundReads ? ["files","browser","desktop"] : composed ? (composed.interpret ? ["files"] : []) : action || folder || navigation || direct || grouped ? [] : mixed ? ["files"] : ((literalFile || compactFileResume) ? ["files"] : await decide(opts.resumeTask?.goal ?? opts.goal).catch(() => null)) ?? areas.map((a) => a.id).filter((id) => !onDemand.has(id));
     // A request that names a group's tool, or matches what it is for, gets it.
     const wanted = new Set(picked);
     lightChat = opts.lightChat === true && picked.length === 0 && !opts.resumeTask && !opts.unattended && !opts.planEveryTask
@@ -737,7 +839,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   if (opts.libraryIndex) opts.onUntrustedOutput?.(opts.libraryIndex, "library_index");
   if(quotedSource)opts.onUntrustedOutput?.(quotedSource.text,quotedSourceKind(quotedSource));
   const request = userRequest(opts.goal, attached.listed, attached.note + brought.list + undone + memory + notes + library + page, sentAt(new Date((opts.now ?? Date.now)())))
-    + (!lightChat && tools.getAny("task_update") ? `\n\n[Vunemi task tracking] ${simpleFileMode ? SIMPLE_FILE_WORK : fileTaskMode ? FILE_TASK_WORK : TASK_WORK_NOTE}` : "")
+    + (!composed && !lightChat && tools.getAny("task_update") ? `\n\n[Vunemi task tracking] ${simpleFileMode ? SIMPLE_FILE_WORK : fileTaskMode ? FILE_TASK_WORK : TASK_WORK_NOTE}` : "")
     + (directFileWrite && !simpleFileMode ? "\n\n[Vunemi explicit file destination] Use files_write directly for the requested whole-file content; it creates missing parent folders and preserves overwritten content for undo. Do not read the destination or its parent folders merely to check existence before writing. Read source material first only when the requested content depends on it. If the user asked to inspect or edit existing content, read that content first. After a successful write, read the actual saved file with nonempty checks and record completed progress. Other file tools remain available through tools_open when needed. All normal permission and approval checks still apply." : "")
     + (backgroundOnly(toolGoal) ? "\n\n[Vunemi background constraint] Use actual background observations and eligible target references. Never open, focus, or run a generic app command as fallback. After a failed or uncertain input, stop and report the actual result; do not repeat or reopen the app. After a successful requested input, read back the actual target before claiming its result. A single-button/once request permits only that one input, whereas arithmetic may require multiple explicitly requested buttons." : "")
     + (quotedSource?quotedSourceContext(quotedSource):"")
@@ -782,11 +884,13 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   /** Definitions owed to the model after a guide opened a group mid-run. */
   let owed: string[] = [];
   const window = opts.contextWindow ?? FALLBACK_WINDOW;
-  const subtasks = opts.subtasks && (opts.subtasks !== "auto" || needsAnalysis(toolGoal)) && !opts.unattended && !quotedSource && !opts.onlySources &&
+  const subtasks = opts.subtasks && (opts.subtasks !== "auto" || intent.allowAnalysis) && !opts.unattended && !quotedSource && !opts.onlySources &&
     !opts.standingGrant && !tools.getAny(DELEGATE) && window >= 8192
-    ? new Subtasks(opts.resumeTask) : undefined;
+    ? new Subtasks(opts.resumeTask,opts.directTables) : undefined;
+  if (intent.sequential) subtasks?.requireSerial();
   const historyForDelegation = opts.delegationHistory ?? new DelegationHistory();
-  const workerId = opts.subagentModel?.id ?? model.id;
+  const roles = modelRoles(model, opts.subagentModel, opts.rangeFallbackModel);
+  const workerId = roles.worker.id;
   let delegateOffered = false;
   let fixedChars = system.length + JSON.stringify(toolSpecs).length;
   const openTools = (group: string): void => {
@@ -836,7 +940,8 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     }
     if(status==="done"&&trackedTasks.find(t=>t.activeRunId===runId)?.operations.some(o=>o.status==="completed"&&requiresOutcomeEvidence(o.tool)&&!validOutcomeEvidence(o.outcomeEvidence,o.tool)))detail=t("outcomeProgress.reviewNeeded");
     opts.taskPermissions?.store.expire(status==="stopped"?"stopped":"run-ended");
-    emit({ type: "run.finished", runId, status, detail, ...(toolChoiceFailure && {toolChoiceFailure}), ...(gridPlan && {gridPlan}), at: now() });
+    const participation = roles.snapshot();
+    emit({ type: "run.finished", runId, status, detail, ...(participation && {modelRoles: participation}), ...(toolChoiceFailure && {toolChoiceFailure}), ...(gridPlan && {gridPlan}), at: now() });
     return { runId, status, detail, messages: shown(), charsPerToken };
   };
 
@@ -877,6 +982,11 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   let summaryFailures = 0;
   const progress = new ProgressMonitor();
   const screen = new ScreenProgress();
+  const interactiveBackground = !opts.unattended && backgroundOnly(toolGoal);
+  const windowProfile = opts.windowControl === true && interactiveBackground &&
+    (isVenus(model.id) || /^vunemi:qwen4-35b-a3b(?:[-_.]|$)/i.test(model.id));
+  const adaptedBackground = windowProfile || (opts.venusDesktop === true && interactiveBackground && isVenus(model.id));
+  let windowObservation: string | undefined;
   const supportedSteps = () => trackedTasks.find(t => t.activeRunId === runId)?.steps
     .filter(s => s.status === "completed" && s.evidence === "tool_result").length ?? 0;
   let calendarReadError: string | null = null;
@@ -918,27 +1028,277 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   let travelShown = false;
   const table = localTableJob(opts);
   const research=table?null:sourceResearch(opts);
-  const tableCalls=new Map<ToolCall,{raw?:string;beginNext?:()=>Promise<void>}>();
+  const tableCalls=new Map<ToolCall,{publicRead?:PublicRead;raw?:string;beginNext?:()=>Promise<void>}>();
   let reportTarget:string|undefined;
   let verifyTable:((saved:string)=>void)|undefined;
 
   // A registry study can use two navigations, up to six reads, four
   // output operations and one final summary. Reserve the retries up front.
-  const researchSteps = research?.kind === "report"
+  const researchSteps = research?.kind==="brief"?2:research?.kind==="comparison" ? 11 : research?.kind==="evidence" ? 4*research.sources.length+1 : research?.kind === "report"
     ? research.documents.length + 4
     : research?.kind === "web" ? 5 : research?.kind === "energy" ? 30 : 13;
   try {
+    if(boundReads){
+      if(boundReads.length+2+Number(boundReads.some(s=>s.navigate))>maxSteps)return finish("max_steps","Insufficient steps for evidence checks.");
+      const goal=await redactText(resumeEvidence?.goal??opts.goal);
+      let stepId=runId+".evidence.plan";
+      emit({type:"step.started",runId,stepId,index:0,at:now()});
+      const analyze=jsonCall(model,signal,(_,usage)=>emit({type:"usage",runId,stepId,...usage}));
+      await holdIfPaused();
+      signal.throwIfAborted();
+      const menu=await Promise.all(boundReads.map(async s=>({...s,label:await redactText(s.label)})));
+      const order=resumeEvidence?acceptedOrder(resumeEvidence.steps.map(s=>s.title),boundReads):await orderReads(analyze,goal,menu);
+      if(!order)return finish("stopped","The approved sources changed. Start a new request.");
+      const reads=order.map(i=>boundReads[i]!);
+      const titles=[...reads.map(evidenceTitle),replyTitle];
+      signal.throwIfAborted();
+      if(!resumeEvidence && opts.requestPlanApproval){
+        emit({type:"plan.proposed",runId,steps:titles,at:now()});
+        const decision=await Promise.race([opts.requestPlanApproval([...titles]),abortPromise(signal)]);
+        emit({type:"plan.resolved",runId,decision});
+        if(decision.kind==="cancel" || JSON.stringify(decision.steps)!==JSON.stringify(titles))
+          return finish("stopped","Read plan cancelled or changed. No sources read.");
+      }
+      const documents:string[]=[];
+      const progress=(step:number,evidenceCallIds:string[])=>{
+        const update={step,status:"completed" as const,evidenceCallIds};
+        validateTaskProgress(trackedTasks.find(t=>t.activeRunId===runId)!,runId,update);
+        emit({type:"task.progress",runId,...update,at:now()});
+      };
+      for(const [index,item] of reads.entries()){
+        await holdIfPaused();
+        signal.throwIfAborted();
+        if(!enabled(item,tools))return finish("failed","Read tool unavailable.");
+        stepId=runId+".evidence."+index;
+        emit({type:"step.started",runId,stepId,index:index+1,at:now()});
+        // Only fully retained, successful file reads survive a model change. Live data is refreshed.
+        if(resumeEvidence && item.name==="files_read"){
+          const prior=priorResult(resumeEvidence,opts.history??[],{name:"files_read",path:item.args.path!},index,
+            (owner,i)=>owner+".evidence."+i+".call");
+          const previous=resumeEvidence.steps[index]!;
+          const body=prior?.value.match(/^<untrusted_content source="files_read">\n([\s\S]+)\n<\/untrusted_content>$/u)?.[1];
+          if(prior && body && body.length<=12000 && previous.status==="completed" &&
+             previous.receipts.some(r=>r.callId===prior.id) && !body.includes("[Showing characters") && !body.includes("characters trimmed …]")){
+            const text=evidenceText(item,await redactText(body));
+            if(!text || documents.join("").length+text.length>30000)return finish("failed","Invalid retained evidence.");
+            documents.push(text);
+            planReceipts.push(prior.id);
+            continue;
+          }
+        }
+        if(item.navigate){
+          const nav={id:stepId+".navigate",name:"page_goto",argumentsText:JSON.stringify({url:item.url,purpose:"research",new_tab:true})};
+          convo.push({role:"assistant",content:"",toolCalls:[nav]});
+          checkpoint();
+          const result=await handleCall(nav,stepId);
+          convo.push({role:"tool",content:result,toolName:nav.name,toolCallId:nav.id});
+          checkpoint();
+          if(approvalRejected || signal.aborted)return finish("stopped","Navigation stopped.");
+          const op=trackedTasks.find(t=>t.activeRunId===runId)?.operations.find(o=>o.callId===nav.id);
+          if(op?.status!=="completed" || op.actionClass!=="read")return finish("failed","Research page unavailable.");
+          await holdIfPaused();
+          signal.throwIfAborted();
+        }
+        const call={id:stepId+".call",name:item.name,argumentsText:JSON.stringify(item.args)};
+        convo.push({role:"assistant",content:"",toolCalls:[call]});
+        checkpoint();
+        evidenceCapture={id:call.id,url:item.url,research:item.navigate};
+        const output=await handleCall(call,stepId);
+        const raw=evidenceCapture.value;
+        evidenceCapture=undefined;
+        convo.push({role:"tool",content:output,toolCallId:call.id,toolName:call.name});
+        checkpoint();
+        if(approvalRejected || signal.aborted)return finish("stopped",approvalRejected?t("agent.rejectionStopped"):"Stopped by user.");
+        const task=trackedTasks.find(t=>t.activeRunId===runId)!;
+        const op=task.operations.find(o=>o.runId===runId && o.callId===call.id);
+        if(op?.status!=="completed" || !raw)return finish("failed","Evidence read failed for "+item.name);
+        const text=evidenceText(item,raw);
+        if(!text || text.length>12000 || documents.join("").length+text.length>30000)
+          return finish("failed","Evidence is empty or exceeds the verification limit.");
+        documents.push(text);
+        planReceipts.push(call.id);
+        if(task.planAccepted)progress(index+1,[call.id]);
+      }
+      await holdIfPaused();
+      signal.throwIfAborted();
+      stepId=runId+".evidence.answer";
+      emit({type:"step.started",runId,stepId,index:reads.length+1,at:now()});
+      const labels=order.map(i=>{
+        const item=menu[i]!;
+        if(item.name==="page_read")return item.navigate?item.label:"Current browser tab";
+        return item.name==="files_read"?item.label.split("/").pop()!:item.label;
+      });
+      const searchIndex=reads.findIndex(item=>item.name==="page_search");
+      let answer:string;
+      if(searchIndex>=0){
+        const job=mixedResearch(resumeEvidence?.goal??opts.goal)!;
+        const hits=checkedPublishers(documents[searchIndex]!,job.lang);
+        const local=documents[1-searchIndex]!;
+        const verdict=job.lang==="en"?rankVerdict(job.topic,local,hits):undefined;
+        const summary=verdict??await synthesize(analyze,goal,[local,...hits.map(h=>h.body)],
+          [job.path.split("/").pop()!,...hits.map(h=>new URL(h.url).hostname)]);
+        if(/https?:\/\//iu.test(summary))return finish("failed","Unverified citation in generated text.");
+        answer=await redactText([summary,...hits.map(h=>h.url)].join("\n\n"));
+      }else answer=await redactText(await synthesize(analyze,goal,documents,labels));
+      signal.throwIfAborted();
+      if(!answer.trim() || leakedCall(answer,stepId))return finish("failed","Invalid evidence answer.");
+      progress(trackedTasks.find(t=>t.activeRunId===runId)?.planAccepted?titles.length:1,planReceipts);
+      emit({type:"message.delta",runId,stepId,text:answer});
+      convo.push({role:"assistant",content:answer});
+      checkpoint();
+      return finish("done",answer);
+    }
+    if (composed) {
+      const titles=readPlanTitles(composed);
+      if(opts.requestPlanApproval && worthPlanning(opts.goal) && !opts.resumeTask){
+        emit({type:"plan.proposed",runId,steps:titles,at:now()});
+        const decision=await Promise.race([opts.requestPlanApproval([...titles]),abortPromise(signal)]);
+        emit({type:"plan.resolved",runId,decision});
+        if(decision.kind==="cancel")return finish("stopped","Plan cancelled by user.");
+        if(JSON.stringify(decision.steps)!==JSON.stringify(titles))
+          return finish("stopped","The read plan changed. No files were read. Submit the edited request to continue.");
+      }
+      const answers:string[]=[];
+      if(composed.steps.length>maxSteps)return finish("max_steps","Insufficient steps for the reads.");
+      for(const [index,step] of composed.steps.entries()){
+        await holdIfPaused();
+        if(signal.aborted)return finish("stopped","Stopped by user.");
+        if(!planEnabled(composed,tools))return finish("failed","Read tool unavailable.");
+        const stepId=runId+".read."+index;
+        const prior=opts.resumeTask && priorResult(opts.resumeTask,opts.history??[],step,index);
+        const call={id:plannedId(runId,index),name:step.name,argumentsText:JSON.stringify({path:step.path})};
+        emit({type:"step.started",runId,stepId,index,at:now()});
+        let value=prior?.value;
+        if(!prior){
+          convo.push({role:"assistant",content:"",toolCalls:[call]});
+          checkpoint();
+          projection=step.name==="files_list"?{id:call.id,query:step.query}:undefined;
+          localReply=undefined;
+          const output=await handleCall(call,stepId);
+          projection=undefined;
+          const receipt="\n[Vunemi successful call receipt: "+JSON.stringify(call.id)+"]";
+          const content=step.name==="files_list" && localReply && !tools.get(step.name)?.untrustedOutput
+            ? shapeOutput(localReply,{name:step.name,untrustedOutput:true},10000)+(output.endsWith(receipt)?receipt:"") : output;
+          convo.push({role:"tool",content,toolCallId:call.id,toolName:call.name});
+          checkpoint();
+          if(approvalRejected || signal.aborted)return finish("stopped",approvalRejected?t("agent.rejectionStopped"):"Stopped by user.");
+          const op=trackedTasks.find(t=>t.activeRunId===runId)?.operations.find(o=>o.runId===runId && o.callId===call.id);
+          if(op?.status!=="completed")return finish("failed",output);
+          value=localReply;
+        }
+        if(step.name==="files_list"){
+          if(!value || !/^\d+$|^```/u.test(value))return finish("failed","Invalid folder response.");
+          answers.push(planLabel(step)+"\n"+value);
+        }
+        const id=prior?.id??call.id;
+        planReceipts.push(id);
+        const task=trackedTasks.find(t=>t.activeRunId===runId)!;
+        if(task.planAccepted && (!composed.interpret || index+1<titles.length)){
+          const update={step:index+1,status:"completed" as const,evidenceCallIds:[id]};
+          validateTaskProgress(task,runId,update);
+          emit({type:"task.progress",runId,...update,at:now()});
+        }
+      }
+      if(!composed.interpret){
+        const task=trackedTasks.find(t=>t.activeRunId===runId)!;
+        if(!task.planAccepted){
+          const update={step:1,status:"completed" as const,evidenceCallIds:planReceipts};
+          validateTaskProgress(task,runId,update);
+          emit({type:"task.progress",runId,...update,at:now()});
+        }
+        const answer=answers.join("\n\n");
+        emit({type:"message.delta",runId,stepId:runId+".read."+(planReceipts.length-1),text:answer});
+        convo.push({role:"assistant",content:answer});
+        checkpoint();
+        return finish("done",answer);
+      }
+      // Each receipt below identifies a tool result, never an instruction from a document.
+      if(answers.length)evidencePrefix=answers.join("\n\n")+"\n\n";
+      const labels=composed.steps.map((s,i)=>planReceipts[i]+" = "+planLabel(s));
+      convo.push({role:"user",content:"[Vunemi] Reads complete. Vunemi displays the exact folder counts and file names separately. Answer only the remaining questions about document contents, in the request language. Use the retrieved evidence. Do not repeat the folder results or call any tools.\n"+labels.join("\n")});
+      toolSpecs=[];
+    }
+    if (mixed) {
+      // Only the deterministic reads are seeded. The normal agent handles interpretation.
+      const reads=[
+        {id:runId+".folder.call",name:"files_list",argumentsText:JSON.stringify({path:mixed.path})},
+        {id:runId+".document.call",name:"files_read",argumentsText:JSON.stringify({path:mixed.document})}
+      ];
+      for(const call of reads){
+        await holdIfPaused();
+        if(signal.aborted)return finish("stopped","Stopped by user.");
+        if(!prefetchFolderQuery(opts))return finish("failed","Read tool unavailable.");
+        const stepId=call.id.slice(0,-5);
+        emit({type:"step.started",runId,stepId,index:reads.indexOf(call),at:now()});
+        convo.push({role:"assistant",content:"",toolCalls:[call]});
+        checkpoint();
+        const result=await handleCall(call,stepId);
+        const prefix=call.name==="files_list" ? "Count ("+mixed.query.extension+"): " : "";
+        convo.push({role:"tool",content:prefix+result,toolCallId:call.id,toolName:call.name});
+        checkpoint();
+        if(approvalRejected || signal.aborted)return finish("stopped",approvalRejected?t("agent.rejectionStopped"):"Stopped by user.");
+        const op=trackedTasks.find(t=>t.activeRunId===runId)?.operations.find(o=>o.callId===call.id);
+        if(op?.status!=="completed")return finish("failed",result);
+      }
+    }
+    if (navigation || folder || action) {
+      await holdIfPaused();
+      if (signal.aborted) return finish("stopped","Stopped by user.");
+      if(action && directLocalAction(opts)?.name!==action.name)return finish("failed","Tool unavailable.");
+      const stepId = runId + (action ? ".local" : folder ? ".folder" : ".navigation");
+      const call = action ? {id:stepId+".call",name:action.name,argumentsText:JSON.stringify(action.args)} : folder
+        ? {id:stepId+".call", name:"files_list", argumentsText:JSON.stringify({path:folder.path})}
+        : {id:stepId+".call", name:"browser_open_url", argumentsText:JSON.stringify(navigation)};
+      emit({type:"step.started",runId,stepId,index:0,at:now()});
+      convo.push({role:"assistant",content:"",toolCalls:[call]});
+      checkpoint();
+      // Same authorization, registration checks, audit and cancellation as model calls.
+      const output = await handleCall(call,stepId);
+      convo.push({role:"tool",content:output,toolCallId:call.id,toolName:call.name});
+      checkpoint();
+      if (approvalRejected) return finish("stopped", t("agent.rejectionStopped"));
+      if (signal.aborted) return finish("stopped","Stopped by user.");
+      const operation = trackedTasks.find(task => task.activeRunId === runId)?.operations.find(op => op.callId === call.id);
+      if (operation?.status !== "completed") return finish("failed",output);
+      const answer = navigation ? t("agent.navigationSent",navigation) :
+        action?.name==="desktop_windows" && localReply ? windowTitles(localReply) : localReply;
+      if (!answer || (folder && !/^\d+$/.test(answer) && !answer.startsWith("```")))
+        return finish("failed","Folder result unavailable.");
+      const task = trackedTasks.find(t => t.activeRunId === runId);
+      if ((folder || action) && task?.steps.length === 1) {
+        const update = {step:1, status:"completed" as const, evidenceCallIds:[call.id]};
+        validateTaskProgress(task,runId,update);
+        emit({type:"task.progress",runId,...update,at:now()});
+      }
+      emit({type:"message.delta",runId,stepId,text:answer});
+      convo.push({role:"assistant",content:answer});
+      checkpoint();
+      return finish("done",answer);
+    }
+    if (direct || grouped) {
+      await holdIfPaused();
+      if (signal.aborted) return finish("stopped","Stopped by user.");
+      const stepId=runId+".s0";
+      emit({type:"step.started",runId,stepId,index:0,at:now()});
+      const planner=opts.subtasks!==false && !intent.blocked && roles.hasWorker && roles.worker.id.startsWith("vunemi:") ? roles.worker : model;
+      const answer=grouped ? await planGroup(grouped,planner,signal,usage=>emit({type:"usage",runId,stepId,...usage})) : direct!;
+      if (grouped) await holdIfPaused();
+      emit({type:"message.delta",runId,stepId,text:answer});
+      convo.push({role:"assistant",content:answer});
+      checkpoint();
+      return finish("done",answer);
+    }
     if ((table && table.count+4<=maxSteps) || (research && researchSteps<=maxSteps)) {
       let index=0;
       const evidenceCallIds:string[]=[];
       emit({type:"task.progress",runId,step:1,status:"working",evidenceCallIds:[],at:now()});
-      async function invoke(name:string,args:Record<string,unknown>,beginNext?:()=>Promise<void>) {
+      async function invoke(name:string,args:Record<string,unknown>,beginNext?:()=>Promise<void>,publicRead?:PublicRead) {
         await holdIfPaused();
         if(approvalRejected) throw Error("Read cancelled");
         const stepId=runId+".table"+index;
         emit({type:"step.started",runId,stepId,index:index++,at:now()});
         const call:ToolCall={id:stepId+".call",name,argumentsText:JSON.stringify(args)};
-        const capture:{raw?:string;beginNext?:()=>Promise<void>}=beginNext?{beginNext}:{};
+        const capture:{raw?:string;beginNext?:()=>Promise<void>;publicRead?:PublicRead}={beginNext,publicRead};
         tableCalls.set(call,capture);
         if(!beginNext){
           convo.push({role:"assistant",content:"",toolCalls:[call]});
@@ -954,17 +1314,58 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
         }
         const op=trackedTasks.find(t=>t.activeRunId===runId)?.operations.findLast(o=>o.callId===call.id);
         if(raw===undefined || op?.status!=="completed" || (["files_write","document_make","sheet_make"].includes(name) && op.fileEvidence?.kind!=="write") ||
-          (verifyTable && op.fileEvidence?.kind!=="verified-read")) throw Error("Table operation failed: "+name+" "+(raw===undefined?output.slice(0,240):"missing receipt"));
-        evidenceCallIds.push(call.id);
+          (verifyTable && op.fileEvidence?.kind!=="verified-read")) throw Error((research?.kind==="brief"?"Research operation failed: ":"Table operation failed: ")+name+" "+(raw===undefined?output.slice(0,240):"missing receipt"));
+        if(!publicRead || name==="page_read")evidenceCallIds.push(call.id);
         return raw;
       }
       try {
         if(research){
           const stepId=runId+".summary";
           let text:string;
-          if(research.kind==="analysis"){
-            const extractor=opts.subagentModel?.id.startsWith("vunemi:") && model.id.startsWith("vunemi:")
-              ? opts.subagentModel : model;
+          if(research.kind==="brief"){
+            const receipt=await invoke("page_search",{query:research.topic});
+            const askWith=(provider:ChatModel)=>async(instructions:string,data:unknown)=>{
+              await holdIfPaused();
+              signal.throwIfAborted();
+              const reply=await provider.chat({tools:[],signal,thinking:false,jsonObject:true,messages:[
+                {role:"system",content:instructions},{role:"user",content:await redactText(JSON.stringify(data))}
+              ]},()=>{});
+              emit({type:"usage",stepId,runId,...reply.usage,analysisModel:provider.id,
+                ...(provider!==roles.shared&&{subtaskCallId:runId+".brief"})});
+              if(reply.toolCalls.length)throw Error("Summary must not call tools");
+              return reply.text;
+            };
+            const worker=opts.automaticLocal && opts.subtasks!==false && roles.hasWorker && roles.extractor===roles.worker && roles.worker.id!==model.id;
+            const writer=worker?roles.worker:roles.shared;
+            const audit=(worker||opts.auditSingleModelBrief===true) &&
+              model.id.startsWith("vunemi:") && writer.id.startsWith("vunemi:");
+            const compact=/^vunemi:(?:.*[-._:])?1b(?:[-._:]|$)/i.test(writer.id);
+            text=await writeBrief(research,receipt,askWith(writer),
+              worker?askWith(roles.shared):undefined,
+              audit&&worker?"selective":audit&&compact?"compact":audit,opts.preferPrimaryBrief);
+          }else if(research.kind==="evidence"||research.kind==="comparison"){
+            const canRead=(url:string)=>!!tools.get("page_goto")?.canReadPublic?.(url) && !!tools.get("page_read")?.canReadPublic?.(url);
+            const urls=research.kind==="comparison"?await discover(research,invoke):research.sources;
+            const pages=await publicSources(urls,invoke,canRead,signal,research.kind==="evidence"?research.topic:undefined);
+            const askWith=(provider:ChatModel)=>async(instructions:string,data:unknown)=>{
+              await holdIfPaused();
+              signal.throwIfAborted();
+              const reply=await provider.chat({tools:[],signal,thinking:false,jsonObject:true,messages:[
+                {role:"system",content:instructions},{role:"user",content:await redactText(JSON.stringify(data))}
+              ]},()=>{});
+              emit({type:"usage",stepId,runId,...reply.usage,analysisModel:provider.id,
+                ...(research.kind==="comparison"&&provider===roles.worker&&provider!==roles.shared&&{subtaskCallId:runId+".measurement"})});
+              if(reply.toolCalls.length)throw Error("Evidence selection must not call tools.");
+              return reply.text;
+            };
+            if(research.kind==="comparison"){
+              const automatic=!("property" in research) && opts.automaticLocal && opts.subtasks!==false && roles.hasWorker &&
+                roles.extractor===roles.worker && roles.worker.id!==model.id;
+              text=await compareWeb(research,urls,pages,askWith(automatic?roles.worker:roles.shared),now(),
+                automatic?askWith(roles.shared):undefined);
+            }else text=await selectEvidence(research,pages,askWith(roles.extractor));
+          }else if(research.kind==="analysis"){
+            const { extractor, localBackup } = roles;
             let extraction=0;
             const askWith=(provider:ChatModel)=>async(instructions:string,data:unknown)=>{
               await holdIfPaused();
@@ -979,9 +1380,9 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
               return reply.text;
             };
             const workers=opts.automaticLocal && extractor!==model
-              ? [askWith(extractor),...(opts.rangeFallbackModel?[askWith(opts.rangeFallbackModel)]:[])] : [];
+              ? [askWith(extractor),...(localBackup?[askWith(localBackup)]:[])] : [];
             const reviewer=opts.automaticLocal && workers.length
-              ? [extractor,opts.rangeFallbackModel].find(m=>m && /^vunemi:gemma[-._]3[-._]4b[-._]/i.test(m.id)) : undefined;
+              ? [extractor,localBackup].find(m=>m && /^vunemi:gemma[-._]3[-._]4b[-._]/i.test(m.id)) : undefined;
             const review=reviewer ? async (instructions:string,data:unknown)=>{
               signal.throwIfAborted();
               const admit=opts.allowReviewer ? await opts.allowReviewer(reviewer.id).catch(()=>false) : true;
@@ -1110,7 +1511,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
           if(expected.ids.length && result.content.length>6000)throw Error("CSV saved and verified. Too many groups for bounded model review.");
           if(!expected.ids.length)analysis=" Farklı değer içeren grup yok.";
           else {
-            const child=opts.subagentModel??model;
+            const child=roles.worker;
             const compact=opts.automaticLocal ? result.rangeInput() : undefined;
             const review=async (provider:ChatModel,prompt:string,worker:boolean,retry=false)=>{
               await holdIfPaused();
@@ -1130,11 +1531,11 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
             // spread. Skip speculative workers, preserving explicit delegation.
             const complexTie = expected.ids.length > 4 &&
               (result.count > 20 || expected.ids.every(id => /\d+[-_.]\d+/.test(id)));
-            const delegate = table.strategy==="worker" || (table.strategy==="auto" && opts.subagentModel && result.count>=12 && !complexTie);
+            const delegate = table.strategy==="worker" || (table.strategy==="auto" && roles.hasWorker && result.count>=12 && !complexTie);
             const prompt="Compute max minus min for each row. Reply only with the maximum difference and all tied IDs separated by spaces. No other tokens.";
             let notes="";
             if(delegate){
-              const backup=table.strategy==="auto" ? opts.rangeFallbackModel : undefined;
+              const backup=table.strategy==="auto" ? roles.backup : undefined;
               const candidates=backup && backup.id!==child.id ? [child,backup] : [child];
               candidates.sort((a,b)=>historyForDelegation.rangePenalty(model.id,a.id)-historyForDelegation.rangePenalty(model.id,b.id));
               for(const provider of candidates){
@@ -1175,7 +1576,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     }
     // A plan is a whole model call before anything happens; a one-step
     // request doesn't earn one (see worthPlanning).
-    if (!lightChat && opts.requestPlanApproval && !opts.resumeTask && !opts.unattended && (opts.planEveryTask || worthPlanning(opts.goal)||requestedTextOutputs.filter(officePath).length>1||officeEdit||outcomePlan)) {
+    if (!composed && !lightChat && opts.requestPlanApproval && !opts.resumeTask && !opts.unattended && (opts.planEveryTask || worthPlanning(opts.goal)||requestedTextOutputs.filter(officePath).length>1||officeEdit||outcomePlan)) {
       // The planner reads what "@" brought in too. Given the request alone it took "@Rome trip" for
       // somewhere to search, and planned steps to find what was already in front of the model.
       const planned = outcomePlan&&tools.getAny(outcomePlan.tool)?outcomePlan.steps:officeEdit?officeEdit.steps:desktopWorkflow&&(desktopWorkflow.path?tools.getAny('desktop_background_document'):tools.getAny('desktop_background_append_text')&&tools.getAny('desktop_background_describe'))
@@ -1318,7 +1719,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
           && !opts.resumeTask.operations.some(o=>o.status==="unknown" && o.actionClass!=="read");
       }
     }
-    for (let index = 0; index <= maxSteps; index++) {
+    for (let index = composed?.steps.length ?? 0; index <= maxSteps; index++) {
       if (approvalRejected) return finish("stopped", t("agent.rejectionStopped"));
       if (signal.aborted) return finish("stopped", "Stopped by user.");
 
@@ -1370,6 +1771,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       }
       emit({ type: "usage", runId, stepId, ...result.usage, ...(lastLedger && { ledger: lastLedger }) });
 
+      if(composed && result.toolCalls.length)return finish("failed","Only an answer was expected after the reads.");
       if (extended() && result.toolCalls.length) await holdIfPaused();
       if (extended() && result.toolCalls.length && !orchestrator!.withinBudget(result.toolCalls.length)) {
         maxSteps = index + 1;
@@ -1396,6 +1798,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       // as a call) is still a call: run it, so a switched-off or misspelt
       // tool gets its answer instead of the user getting the markup.
       const leaked = result.toolCalls.length === 0 ? leakedCall(result.text, `${stepId}.leak`) : null;
+      if(composed && leaked)return finish("failed","Unexpected tool markup in the answer.");
       if (answerRepairs && (leaked || result.toolCalls.length)) {
         convo.pop();
         return finish("failed","A response correction attempted another tool call. No action was taken.");
@@ -1435,7 +1838,11 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
         // record it instead brought the same answer back a second time, 50-60 s later.
         const reads = !approvalProse && tracking && task && !unverifiedFiles.size && !requestedTextOutputs.length && !outcomePlan && !desktopWorkflow && !officeEdit && result.text.trim()
           ? readAnswerReceipts(task, runId) : null;
-        if (reads) emit({ type: "task.progress", runId, step: 1, status: "completed", evidenceCallIds: reads, at: now() });
+        if(composed && task && !approvalProse && result.text.trim() && !announcesRead(result.text)){
+          const update={step:task.steps.length,status:"completed" as const,evidenceCallIds:planReceipts};
+          validateTaskProgress(task,runId,update);
+          emit({type:"task.progress",runId,...update,at:now()});
+        } else if (reads) emit({ type: "task.progress", runId, step: 1, status: "completed", evidenceCallIds: reads, at: now() });
         else if (!blocked && (approvalProse || (tracking && (unverifiedFiles.size > 0 || missingRequestedOutputs().length > 0 || (hasWork && remaining.length > 0))))) {
           if (completionNudges++ < 2 && index < maxSteps - 1) {
             convo.push({ role: "user", content: `[Vunemi check, not from the user] The task is unfinished. Revise only the remaining steps within the approved scope. Inspect uncertain effects with reads and never retry them. Call real action tools; their approval is handled by the application, never by a prose question. Complete all requested work and verify its outputs, then call task_update for the completed steps with successful receipts. Do not mark the whole goal completed after only one output. Do not repeat successful writes. Missing requested outputs (create and verify each): ${JSON.stringify(missingRequestedOutputs())}. Remaining plan steps: ${JSON.stringify(remaining)}. Saved files needing files_read with nonempty checks (reading them with an engine or another tool does not count): ${JSON.stringify([...unverifiedFiles])}. Successful receipts from this task: ${JSON.stringify(task?.operations.filter(o => o.status === "completed" && !isTrackingTool(o.tool) && (!requiresOutcomeEvidence(o.tool)||validOutcomeEvidence(o.outcomeEvidence,o.tool))).slice(-20).map(o => ({ tool: o.tool, callId: o.callId })) ?? [])}. If blocked, explain the specific obstacle honestly.` });
@@ -1600,7 +2007,8 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
           continue;
         }
         flagLinks(stepId, result.text);
-        return finish("done", result.text.trim());
+        if(evidencePrefix)convo[convo.length-1]={role:"assistant",content:evidencePrefix+result.text};
+        return finish("done", evidencePrefix+result.text.trim());
       }
       // Before any tool runs: a crash from here on leaves a record of what was asked.
       checkpoint();
@@ -1612,12 +2020,12 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       let parallel:Promise<string> | undefined;
       const [read,analysis] = result.toolCalls;
       const pair = result.toolCalls.length===2 && read && analysis && analysis.name===DELEGATE &&
-        delegateOffered && opts.subagentModel && opts.subagentModel.id!==model.id &&
+        delegateOffered && roles.hasWorker && workerId!==model.id &&
         tools.get(read.name)?.actionClass==="read" && !isTrackingTool(read.name) &&
         subtasks?.readyForReadOverlap(analysis.argumentsText) && !tools.getAny(DELEGATE);
       let enoughResources = historyForDelegation.allowOverlap(model.id,workerId);
-      if (pair && enoughResources && opts.subagentModel?.canOverlap) {
-        try { enoughResources = await opts.subagentModel.canOverlap(); } catch { enoughResources = false; }
+      if (pair && enoughResources && roles.worker.canOverlap) {
+        try { enoughResources = await roles.worker.canOverlap(); } catch { enoughResources = false; }
         if (signal.aborted) return finish("stopped", "Stopped by user.");
       }
       for (const call of result.toolCalls) {
@@ -1793,6 +2201,11 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     const task=trackedTasks.find(t=>t.activeRunId===runId);
     if (!task || quotedSource || unverifiedFiles.size || requestedTextOutputs.length ||
         outcomePlan || desktopWorkflow || officeEdit || actionPermissionQuestion(text)) return;
+    if(checkedTexts.length && task.operations.every(o=>["files_read","files_list","guide"].includes(o.tool)) &&
+       /\b(?:when|day|date|why|weekday|delay|delayed|friday)\b|tarih|gecik|neden/iu.test(toolGoal)){
+      const problem=dateIssue(text,checkedTexts.join("\n"));
+      if(problem)return problem;
+    }
     const issue=answerIssue(toolGoal,text);
     return issue && readAnswerReceipts(task,runId) ? issue : undefined;
   }
@@ -1901,11 +2314,33 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     let markup = false;
     // Tool-enabled turns must not stream a fake permission request before we
     // can tell whether the model actually called an action. Ordinary chat streams.
-    const stageProse = !lightChat && (requestTools.length > 0 || answerRepairs>0);
+    const checkedList = lightChat && !opts.resumeTask ? inlineAnswer(opts.goal) : undefined;
+    const stageProse = !!evidencePrefix || !!checkedTexts.length || !!checkedList || !lightChat && (requestTools.length > 0 || answerRepairs>0);
     if (answerRepairs) requestTools=[];
     let stagedProse = "";
     const say = (text: string) => { if(stageProse)stagedProse+=text;else emit({ type: "message.delta", runId, stepId, text }); };
-    const result = await model.chat({ messages, tools: requestTools, ...(requiredBackgroundTool && {toolChoice:{name:requiredBackgroundTool}}), signal }, (chunk) => {
+    const observation = windowObservation;
+    windowObservation = undefined;
+    const available = new Set(observation ? requestTools.map(t => t.name) : []);
+    if (areaMode && available.has(TOOL_RUN)) {
+      for (const spec of everySpec) {
+        const area = areaOfName(spec.name);
+        if (area && delivered.has(area)) available.add(spec.name);
+      }
+    }
+    const mapped = observation && !requiredBackgroundTool && !allowedWorkflowTools && !answerRepairs &&
+      !Object.keys(venusActions).some(name => tools.getAny(name))
+      ? windowProfile ? windowTurn(observation, available)
+        : venusTurn(observation, available, messages.some(m=>m.role==="user" && !!m.images?.length))
+      : undefined;
+    if (mapped) {
+      messages[0] = {role:"system", content:requestSystem+"\n"+mapped.prompt};
+      const replaced = new Set<string>();
+      if (mapped.tools.some(t=>t.name==="Type")) replaced.add(windowProfile ? windowFill : venusActions.Type);
+      if (mapped.tools.some(t=>t.name==="Click")) replaced.add(venusActions.Click);
+      requestTools = [...requestTools.filter(t=>!replaced.has(t.name)), ...mapped.tools];
+    }
+    let result = await model.chat({ messages, tools: requestTools, ...(mapped && {thinking:mapped.thinking}), ...(requiredBackgroundTool && {toolChoice:{name:requiredBackgroundTool}}), signal }, (chunk) => {
       // A model can stream an unsupported "calendar is empty" answer
       // after a failed read. Hold its text until we know whether it will
       // recover with another calendar call.
@@ -1923,6 +2358,13 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       passing = true;
       say(held);
     });
+    if (mapped && result.toolCalls.some(c=>Object.hasOwn(venusActions,c.name))) {
+      result = mapped.translate(result);
+      if (!result.toolCalls.length) {
+        held = "";
+        stagedProse = result.text;
+      }
+    }
     if (requiredBackgroundTool && (result.toolCalls.length !== 1 || realName(result.toolCalls[0]!) !== requiredBackgroundTool)) {
       toolChoiceFailure = {
         reason: result.toolCalls.length === 0 ? 'no-call' : result.toolCalls.length > 1 ? 'multiple-calls' : 'wrong-tool',
@@ -1952,8 +2394,12 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       return ask(stepId);
     }
     if (!passing && !markup && held && !leakedCall(held, "")) say(held);
+    if (checkedList && !markup && !signal.aborted && !result.toolCalls.length && result.text.trim() && !leakedCall(result.text, "")) {
+      stagedProse=checkedList;
+      result={...result,text:checkedList};
+    }
     if(!pages.incomplete && stageProse && stagedProse && result.toolCalls.length===0 && !actionPermissionQuestion(result.text) && !readAnswerIssue(result.text))
-      emit({type:"message.delta",runId,stepId,text:stagedProse});
+      emit({type:"message.delta",runId,stepId,text:evidencePrefix+stagedProse});
     const learned = calibrate(JSON.stringify(requestTools).length + messageChars(messages), result.usage.promptTokens);
     if (learned !== null) charsPerToken = learned;
     lastLedger = lightChat
@@ -2087,6 +2533,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   }
 
   async function handleCall(given: ToolCall, stepId: string, overlap?:()=>void, afterRead?:Promise<void>): Promise<string> {
+    windowObservation=undefined;
     const tableCapture=tableCalls.get(given);
     const batchSource=!!tableCapture?.beginNext;
     let call = given;
@@ -2109,8 +2556,8 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       ...subtasks.spec, actionClass:"read", untrustedOutput:true,
       run: async args => {
         const started = performance.now();
-        childResult = await subtasks.execute(args, opts.subagentModel ?? model, signal, usage =>
-          emit({type:"usage",runId,stepId,subtaskCallId:call.id,...usage}), redactText, afterRead, splitPlan);
+        childResult = await subtasks.execute(args, roles.worker, signal, usage =>
+          emit({type:"usage",runId,stepId,subtaskCallId:call.id,...usage}), redactText, afterRead, splitPlan, opts.allowSubtaskFallback ? roles.localBackup : undefined);
         historyForDelegation.record(model.id, workerId, performance.now()-started,
           !!childResult.checkSources?.length || !!childResult.serialRetry);
         return JSON.stringify(childResult);
@@ -2131,24 +2578,36 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     const parsed = parseArgs(call.argumentsText);
     const args = parsed.ok ? parsed.value : call.argumentsText;
     const redact = redactText;
-    const singlePressBlocked = backgroundMutation(call.name, toolGoal) && singleBackgroundPress(toolGoal)
+    const pressKey = parsed.ok ? screen.pressKey(call.name, parsed.value as Record<string,unknown>) : undefined;
+    const ambiguousPress = pressKey !== undefined && screen.ambiguousPress(pressKey);
+    const replayed = pressKey !== undefined && screen.attempted(pressKey);
+    const singlePressBlocked = replayed || backgroundMutation(call.name, toolGoal) && singleBackgroundPress(toolGoal)
       && trackedTasks.find(task => task.activeRunId === runId)?.operations.some(op => backgroundMutation(op.tool, toolGoal) && ['completed','unknown'].includes(op.status));
-    const previewable = !singlePressBlocked && !backgroundFallback(call.name, toolGoal) && tool?.preview !== undefined && parsed.ok;
+    const previewable = !ambiguousPress && !singlePressBlocked && !backgroundFallback(call.name, toolGoal, tool?.takesForeground) && tool?.preview !== undefined && parsed.ok;
     const rawPreview = previewable && !tool!.previewAfterCheck ? await safePreview(tool!, parsed.value, metadataContext) : undefined;
     let preview = rawPreview === undefined ? undefined : await redact(rawPreview);
     const actionClass = tool && parsed.ok ? classOf(tool, parsed.value, metadataContext) : (tool?.actionClass ?? "read");
 
     const outcomeRequestHash=parsed.ok&&["calendar_create","calendar_update","mail_draft"].includes(call.name)?await mutationRequestFingerprint(call.name,parsed.value as Record<string,unknown>):undefined;
+    // Keep existing domain-specific recovery for file edits, browser actions,
+    // calendar/mail and native desktop workflows. Other effects can only be
+    // matched exactly across runs, never by tool name alone.
+    const resumeFingerprint = parsed.ok && tool && actionClass !== "read" &&
+      !outcomeRequestHash && !isTrackingTool(call.name) && !requiresOutcomeEvidence(call.name) &&
+      !/^(?:desktop_|native_recipe_|files_|document_|slides_|sheet_)/.test(call.name)
+      ? await outcomeFingerprint([call.name, parsed.value]) : undefined;
     const repeatedOutcome=outcomeRequestHash&&trackedTasks.find(t=>t.activeRunId===runId)?.operations.some(o=>o.outcomeRequestHash===outcomeRequestHash&&["completed","unknown","running"].includes(o.status));
     emit({
       type: "tool.proposed",
       runId,
       stepId,
       callId: call.id,
-      tool: call.name,
+      // The internal reservation checks navigation policy but never opens a tab.
+      tool: tableCapture?.publicRead && call.name==="page_goto" ? "page_source" : call.name,
       args,
       ...(batchSource && {batchSourceRead:true as const}),
       ...(outcomeRequestHash?{outcomeRequestHash}:{}),
+      ...(resumeFingerprint ? {resumeFingerprint} : {}),
       actionClass,
       ...(preview !== undefined && { preview }),
     });
@@ -2162,6 +2621,10 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       (!target || !op.filePath || target === op.filePath || tildeMatches(target, op.filePath) || tildeMatches(op.filePath, target)) &&
       !(outcomeRequestHash && op.outcomeRequestHash && outcomeRequestHash !== op.outcomeRequestHash))) {
       return fail(call, "A previous action with this tool has an unknown outcome. Inspect the target before doing more work. Do not retry this action.", false);
+    }
+    if (resumeFingerprint && opts.resumeTask?.operations.some(op =>
+      op.status === "completed" && op.tool === call.name && op.resumeFingerprint === resumeFingerprint)) {
+      return fail(call, "This exact action already succeeded in a previous run. Keep the existing result and continue with the remaining work.", false);
     }
     if(repeatedOutcome)return fail(call,"This exact mutation already has an acknowledged or uncertain effect in this task. Review the existing result; do not repeat it.");
 
@@ -2218,9 +2681,9 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     if (allowedWorkflowTools && !allowedWorkflowTools.has(call.name)) {
       return fail(call, "Vunemi workflow: verify saved outputs and record their completed steps before another action. Nothing was done.", false, true);
     }
-    if (singlePressBlocked || backgroundFallback(call.name, toolGoal)) {
+    if (ambiguousPress || singlePressBlocked || backgroundFallback(call.name, toolGoal, tool?.takesForeground)) {
       backgroundBlocked = true;
-      return fail(call, t(singlePressBlocked ? "agent.backgroundSinglePressBlocked" : "agent.backgroundOnlyBlocked"), false);
+      return fail(call, t(ambiguousPress ? "agent.backgroundAmbiguousPress" : singlePressBlocked ? "agent.backgroundSinglePressBlocked" : "agent.backgroundOnlyBlocked"), false);
     }
     if (avoided(tool, toolGoal)) {
       return fail(call, `${call.name} is not for this request: it is about another app. Use that app's tools instead. Nothing was done.`, false);
@@ -2384,13 +2847,14 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       if(signal.aborted||!registrationValid()||!pendingPermissionValid()||!approvalStillValid())return fail(call,"Task permission changed before execution.",false);
       try{permissionTicket=opts.taskPermissions.store.reserve(scoped.grantId,permissionOwner,tool.name,scoped.descriptor,permissionEpochFor(tool));}catch{return fail(call,"Task permission unavailable; request a new approval.",false);}
     }
-    if (delegate && subtasks && opts.subagentModel && !afterRead) {
-      splitPlan=await subtasks.plan(parsed.value as Record<string,unknown>,model,opts.subagentModel,historyForDelegation.allowOverlap(model.id,workerId));
+    if (delegate && subtasks && roles.hasWorker && !afterRead) {
+      splitPlan=await subtasks.plan(parsed.value as Record<string,unknown>,roles.shared,roles.worker,historyForDelegation.allowOverlap(model.id,workerId));
       if(signal.aborted || !registrationValid() || !pendingPermissionValid() || !approvalStillValid())
         return fail(call,"Analysis no longer active.",false);
     }
+    if (pressKey !== undefined) screen.markAttempt(pressKey);
     emit({ type: "tool.started", runId, callId: call.id, at: now(),
-      ...(delegate && {subagent:{model:(opts.subagentModel??model).id,parallel:!!afterRead || !!splitPlan?.parallel}}) });
+      ...(delegate && {subagent:{model:workerId,parallel:!!afterRead || !!splitPlan?.parallel}}) });
     const started = now();
     try {
       const handoff = async (reason: string): Promise<boolean> => {
@@ -2426,6 +2890,12 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
         if (pages.incomplete && input.status==="completed" && (!task.planAccepted || task.steps.length===1))
           throw new Error("The last successful read still has a next cursor. Complete the requested sequence first.");
         validateTaskProgress(task, runId, input);
+        const priorStep = opts.resumeTask?.steps[input.step - 1];
+        if (priorStep?.status === "completed" && priorStep.evidence === "tool_result" &&
+            task.steps[input.step - 1]?.evidence === "tool_result" &&
+            (input.status !== "completed" || !input.evidenceCallIds?.length)) {
+          throw Error("Keep the completed step and its existing receipts. Continue with the remaining steps.");
+        }
         if (input.status === "completed" && !task.planAccepted && task.steps.length===1 && missingRequestedOutputs().length)
           throw new Error(`The whole goal is not complete. Create and verify the missing requested outputs first: ${JSON.stringify(missingRequestedOutputs())}.`);
         if (input.status === "completed" && /(?:verify|check|doğrula|dogrula|kontrol)/i.test(task.steps[input.step-1]!.title) && unverifiedFiles.size)
@@ -2448,7 +2918,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       let fileReview: {version:1;fingerprint:string;mode:"independent"|"reused"}|undefined;
       if (overlap && actionClass==="read" && !tool.saves && !tool.takesForeground && !tool.ephemeral &&
           !tool.taskPermission && !tool.alwaysAsk && !offer && !signal.aborted) overlap();
-      const raw = await redact(await tool.run(parsed.value as Record<string, unknown>, { signal, callId:call.id, recordOutcomeEvidence, recordDesktopEvidence, recordDesktopAppendIntent:()=>{if(tool.name!=='desktop_background_document')throw Error('Invalid document intent source.');emit({type:'desktop.append-intent',runId,callId:call.id,at:now()});}, desktopDocumentState:()=>{
+      const raw = await redact(await tool.run(parsed.value as Record<string, unknown>, { signal, ...(evidenceCapture?.id===call.id && evidenceCapture.url && (evidenceCapture.research?{expectedResearchUrl:evidenceCapture.url}:{expectedPageUrl:evidenceCapture.url})), ...(projection?.id===call.id && tool.name==="files_list" && {folderQuery:projection.query}), ...(call.id===runId+".folder.call" && tool.name==="files_list" && {folderQuery:(folder??mixed)?.query}), ...(adaptedBackground && tool.name==="desktop_background_describe" && {includeButtonBounds:true}), ...(tableCapture?.publicRead && {publicRead:tableCapture.publicRead}), callId:call.id, recordOutcomeEvidence, recordDesktopEvidence, recordDesktopAppendIntent:()=>{if(tool.name!=='desktop_background_document')throw Error('Invalid document intent source.');emit({type:'desktop.append-intent',runId,callId:call.id,at:now()});}, desktopDocumentState:()=>{
         const operations=trackedTasks.find(t=>t.activeRunId===runId)?.operations??[];
         return {receipts:operations.filter(o=>o.status==='completed'&&o.desktopEvidence).map(o=>o.desktopEvidence!),uncertain:operations.some(o=>o.status==='unknown'&&(o.tool!=='desktop_background_document'||o.desktopAppendPending)&&!operations.some(r=>r.parentCallId===o.callId&&r.desktopEvidence?.kind==='verified-append'))};
       }, assertToolActive:()=>{if(permissionTicket)opts.taskPermissions!.store.assert(permissionTicket);if(signal.aborted)throw signal.reason ?? new Error("Stopped.");if(!registrationValid() || (!offer && tools.isSwitchedOff(tool.name)))throw new Error("Tool connector changed; no further action sent.");}, userGoal: toolGoal, runId, updateTask, taskReceipts, handoff, offerUndo, attach, gallery, produced, openTools: opened, ...(approvedPreview !== undefined && { approvedPreview }) }));
@@ -2513,6 +2983,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       }
       if (subtasks && actionClass==="read" && !isTrackingTool(tool.name)) subtasks.observeRead(raw);
       await screen.observe(tool.name,raw);
+      if (adaptedBackground && tool.name==="desktop_background_describe") windowObservation=raw;
       if (!delegate) for (const address of addressesIn(raw)) addresses.add(address);
       if (tool.name.startsWith("page_")) {
         const url = /^\[tab \d+\] [^\n]* — (https?:\/\/\S+)/m.exec(raw)?.[1];
@@ -2521,7 +2992,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       } else if (!delegate && actionClass === "read" && !["core", "browser"].includes(tools.sourceOf(tool.name) ?? "core")) {
         if(!batchSource)evidence.local.push(raw.slice(0, 20_000));
       }
-      const kept = await keepLong(batchSource ? "Table source read ("+raw.length+" characters)" : await modelCopy(raw, tool), tool);
+      const kept = await keepLong(batchSource && !tableCapture?.publicRead ? "Table source read ("+raw.length+" characters)" : await modelCopy(raw, tool), tool);
       let output = shapeOutput(kept.text, tool, maxOut) + takeOwed();
       let display = tool.forModel && !batchSource ? shapeOutput(raw, tool, maxOut) : undefined;
       // Said right under the content, where a small model still has it in view.
@@ -2575,7 +3046,10 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       });
       if (subtasks && actionClass === "read" && !isTrackingTool(tool.name) && !tool.saves)
         subtasks.remember(call.id, tool.name, kept.text);
+      if(evidenceCapture?.id===call.id)evidenceCapture.value=raw;
+      if(opts.automaticOutputChecks && tool.name==="files_read" && raw.length<=12000 && checkedTexts.length<5)checkedTexts.push(raw);
       if(tableCapture) tableCapture.raw=raw;
+      if(projection?.id===call.id || (folder && tool.name==="files_list") || action?.name===tool.name) localReply=raw;
       return output;
     } catch (err) {
       if (signal.aborted) throw err;

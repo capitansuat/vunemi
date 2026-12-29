@@ -176,6 +176,16 @@ export class EngineService {
     return this.opts.binary ? this.store.list().map((m) => PREFIX + m.id) : [];
   }
 
+  /** Reuse installation checks. Selecting a candidate must never load or download weights. */
+  recoveryModels(): string[] {
+    if (!this.opts.binary) return [];
+    const budget = memoryBudget(this.opts.totalMemory);
+    return this.store.list()
+      .filter(m => m.toolTest === "ok" && m.size <= budget)
+      .sort((a, b) => b.size - a.size || a.id.localeCompare(b.id))
+      .map(m => PREFIX + m.id);
+  }
+
   search(text: string): Promise<SearchHitView[]> {
     return searchModels(text, this.opts.hub);
   }

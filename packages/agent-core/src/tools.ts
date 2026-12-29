@@ -54,7 +54,19 @@ export interface ToolCheckContext {
   assertToolActive(): void;
 }
 
+/** Internal per-source handoff. Never populated from model arguments. */
+export interface PublicRead {
+  readonly url:string;
+  read?:(signal:AbortSignal)=>Promise<string|undefined>;
+}
 export interface ToolContext {
+  /** Host-selected projection for a standalone, read-only files_list call. */
+  expectedPageUrl?: string;
+  expectedResearchUrl?: string;
+  folderQuery?: import("./folder-query.js").FolderQuery;
+  /** Set by the host only for window-relative AX button mapping. */
+  includeButtonBounds?: boolean;
+  publicRead?:PublicRead;
   signal: AbortSignal;
   /** Structured local execution/readback proof from the native desktop tool. */
   /** Completion is awaited before dispatch; the callback value is ignored. */
@@ -140,6 +152,7 @@ export function staleHead(output: string, spec: StaleHead): string {
 }
 
 export interface ToolDef<Args = Record<string, unknown>> {
+  canReadPublic?:(url:string)=>boolean;
   name: string;
   description: string;
   parameters: JsonSchema;

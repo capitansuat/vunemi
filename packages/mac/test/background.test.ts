@@ -5,6 +5,8 @@ import type {ToolContext,ChatModel,AgentEvent,DesktopEvidence} from '@vunemi/age
 class Bridge extends Helper {
   calls: {op:string;args:Record<string,unknown>}[]=[];
   value='old'; status='verified';
+  windowId=9;
+  launched=123;
   ambiguous=false;
   transportFailure=false;
   constructor(){super('/not-used');}
@@ -12,7 +14,7 @@ class Bridge extends Helper {
   override async apps(){return [{name:'TextEdit',bundleId:'com.apple.TextEdit',pid:42,frontmost:false}];}
   override async call(op:string,args:Record<string,unknown>={}){
     this.calls.push({op,args});
-    if(op==='validate_background')return {pid:42,bundleId:'com.apple.TextEdit',processStartedAt:123,windowId:9,controlMode:'backgroundStrict'};
+    if(op==='validate_background')return {pid:42,bundleId:'com.apple.TextEdit',processStartedAt:this.launched,windowId:this.windowId,controlMode:'backgroundStrict'};
     if(op==='windows')return {windows:[{title:'local-fixture.txt',windowId:9},...(this.ambiguous?[{title:'local-fixture.txt',windowId:10}]:[])]};
     const observed=()=>({bundleId:'com.apple.TextEdit',processStartedAt:123,windowId:9,windowTitle:'local-fixture.txt',controlMode:'backgroundStrict',targets:[{ref:1,label:this.value,role:'AXTextArea',value:this.value,backgroundActions:['set-value']}]});
     if(op==='background_set_value'){if(args.expectedValue!==this.value)throw Error('Field changed; no input');this.value=String(args.text);if(this.transportFailure)throw Error('transport lost');return {...observed(),status:this.status,operationId:'native-op',backend:'ax',text:`[1] TextArea "${this.value}"`,inputValues:[this.value],snapshotId:'after',foregroundChanged:false};}
@@ -110,4 +112,27 @@ describe('background desktop contracts',()=>{
   expect(await tool!.run({app:'TextEdit',windowId:9},ctx())).toContain('before');
   expect(bridge.calls[0]).toEqual({op:'describe',args:{app:'42',part:'window',windowId:9,background:true}});
  });
+});
+
+it.each(["desktop_background_click","desktop_background_set_text","desktop_background_append_text"])("binds %s to the window approved before dispatch",async name=>{
+ for (const replacement of [{windowId:10},{launched:456}]) {
+  const bridge=new Bridge(),tools=createDesktopTools({helper:bridge,settleMs:0});
+  const view=JSON.parse(await tools.find(t=>t.name==="desktop_background_describe")!.run({app:"TextEdit"},ctx()) as string);
+  const tool=tools.find(t=>t.name===name)!;
+  const args=name.endsWith("append_text") ? {targetId:view.targets[0].targetId,text:"x"} :
+    {app:"TextEdit",ref:1,snapshotId:view.snapshotId,label:"old",text:"x",expectedValue:"old"};
+  await tool.check!(args);
+  Object.assign(bridge,replacement);
+  await expect(tool.run(args,ctx())).rejects.toThrow(/window changed after approval/);
+  expect(bridge.calls.filter(c=>["background_set_value","background_press"].includes(c.op))).toEqual([]);
+ }
+});
+
+it("only the host can request background button geometry",async()=>{
+ const bridge=new Bridge();
+ const tool=createDesktopTools({helper:bridge,settleMs:0}).find(t=>t.name==="desktop_background_describe")!;
+ await tool.run({app:"TextEdit",windowId:9,includeButtonBounds:true},ctx());
+ expect(bridge.calls[0]?.args).not.toHaveProperty("includeButtonBounds");
+ await tool.run({app:"TextEdit",windowId:9},{...ctx(),includeButtonBounds:true});
+ expect(bridge.calls[1]?.args).toHaveProperty("includeButtonBounds",true);
 });

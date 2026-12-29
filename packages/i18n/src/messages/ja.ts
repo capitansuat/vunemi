@@ -230,6 +230,40 @@ export const messages: Catalogue = {
     }
   },
   chatTask: {
+    preferences: {
+      title: "設定した好みの記録",
+      description: "タスクの評価はローカル補助モデルの自動選択に、回答の評価はモデル変更を依頼した際の選択に反映されます。各候補に最低3件の評価が必要です。手動選択が優先されます。",
+      empty: "まだ評価はありません。",
+      error: "評価を読み込めませんでした。",
+      chat: "会話",
+      files: "ファイル",
+      office: "オフィス文書",
+      research: "調査",
+      general: "その他のタスク",
+      mixed: "複合タスク",
+    },
+    feedback: {
+      work: "タスクの結果",
+      answer: "回答",
+      up: "役に立った",
+      down: "役に立たなかった",
+      remove: "評価を取り消す",
+      error: "評価を保存できませんでした。もう一度お試しください。",
+    },
+    switchModel: { command: "別のモデルで続けて", unavailable: "このタスクに適した別のローカルモデルはありません。", label: "モデルの変更" },
+    models: { primary: "会話モデル", worker: "タスクモデル", calls: "呼び出し回数" },
+    quality: {
+      format: "回答形式",
+      completed: "成功した呼び出し",
+      failed: "失敗",
+      uncertain: "不明",
+      skipped: "スキップ",
+      plan: "確認済みの計画手順",
+      list: "リスト項目",
+      valid: "有効な JSON",
+      invalid: "無効な JSON",
+      unrated: "ユーザー評価なし",
+    },
     target: "対象",
     mode: {"background": "バックグラウンド", "foreground": "前面"},
     history: "作業の詳細",
@@ -1505,9 +1539,11 @@ export const messages: Catalogue = {
   agent: {
     requiredBackgroundUnavailable: "必要なバックグラウンド観測ツールを利用できません。入力は送信していません。",
     requiredBackgroundMissing: "モデルは必要なバックグラウンド観測の呼び出しを生成しませんでした。提案された入力は実行していません。",
+    backgroundAmbiguousPress: "同じ名前のボタンが複数あります。何も押していません。手動で選択してください。",
     backgroundSinglePressBlocked: "要求された1回のボタン入力はすでに試行されました。2回目の入力は送信していません。対象を読み取って結果を確認してください。",
     backgroundOnlyBlocked: "このリクエストにはバックグラウンド操作が必要です。フォーカスを変更する可能性がある代替操作をブロックしました。入力は送信していません。",
     backgroundAttemptStopped: "バックグラウンド操作を安全に完了できませんでした。再実行や前面への切り替えは行っていません。続行する前に対象を確認してください。",
+    navigationSent: "{browser} に {url} を開くよう依頼しました。",
     rejectionStopped: "操作が拒否されました。タスクを停止しました。",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {

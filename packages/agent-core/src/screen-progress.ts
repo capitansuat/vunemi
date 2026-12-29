@@ -1,6 +1,43 @@
 // Keep a digest of the latest accessibility observation, never the window text.
 // Snapshot IDs change on every read even when the user-visible controls do not.
 export class ScreenProgress {
+  // A model can guess a ref even when two controls have the same label.
+  // Retain only the conflicting snapshot/ref pairs, not their labels.
+  private readonly ambiguous = new Set<string>();
+
+  ambiguousPress(key: string) { return this.ambiguous.has(key); }
+
+  private indexButtons(snapshotId: unknown, targets: unknown[]) {
+    if (typeof snapshotId !== "string" || !snapshotId || snapshotId.length > 200) return;
+    const first = new Map<string, string>();
+    for (const value of targets) {
+      if (!value || typeof value !== "object") continue;
+      const t = value as Record<string, unknown>;
+      if (!Number.isSafeInteger(t.ref) || typeof t.label !== "string" || t.enabled === false ||
+          !Array.isArray(t.backgroundActions) || !t.backgroundActions.includes("press")) continue;
+      const label = t.label.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
+      const key = JSON.stringify([snapshotId,t.ref]);
+      const prior = first.get(label);
+      if (prior && prior !== key) {
+        this.ambiguous.add(prior);
+        this.ambiguous.add(key);
+      } else first.set(label, key);
+    }
+  }
+
+  // Independent of the rotating view digest. A lost acknowledgement must
+  // not turn a replay of the same AX press into a second physical input.
+  private readonly presses = new Set<string>();
+
+  pressKey(tool: string, args: Record<string,unknown>): string | undefined {
+    if (tool !== "desktop_background_click" || typeof args.snapshotId !== "string" ||
+        !args.snapshotId || !Number.isSafeInteger(args.ref)) return;
+    return JSON.stringify([args.snapshotId, args.ref]);
+  }
+
+  attempted(key: string) { return this.presses.has(key); }
+  markAttempt(key: string) { this.presses.add(key); }
+
   private view = "";
   private action = "";
   private count = 0;
@@ -9,8 +46,9 @@ export class ScreenProgress {
     let state: unknown;
     if (tool === "desktop_background_describe") {
       try {
-        const {windowId,windowTitle,bundleId,targets,text} = JSON.parse(raw);
+        const {snapshotId,windowId,windowTitle,bundleId,targets,text} = JSON.parse(raw);
         if (!Array.isArray(targets)) return this.reset();
+        this.indexButtons(snapshotId,targets);
         state = [tool,bundleId,windowId,windowTitle,text,targets.map((t:Record<string,unknown>) =>
           [t.role,t.label,t.value,t.enabled,t.selected,t.backgroundActions])];
       } catch { this.reset(); return; }
