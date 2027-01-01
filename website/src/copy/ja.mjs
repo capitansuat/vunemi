@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "このバージョンの新機能",
-    highlights: ["音声やテキストで Chrome のサイトを開いたり、タブを切り替えたりできます。Vunemi は操作を続ける前に選択中のタブを確認します。短い音声コマンドの処理も早く始まります。"],
+    highlights: ["編集の承認を待つ間にファイルが変更されると、Vunemi は処理を停止します。Safari では新しいタブを確認し、同じアドレスのタブを区別できない場合は停止します。"],
     title: "Vunemi をダウンロード",
     intro: "無料でオープンソース。Apple シリコン搭載、macOS 14 以降の Mac 向けです。",
     requirementsTitle: "必要なもの",

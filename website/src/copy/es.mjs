@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novedades de esta versión",
-    highlights: ["Abre sitios en Chrome y cambia de pestaña por voz o por escrito. Vunemi comprueba la pestaña seleccionada antes de continuar y empieza a procesar antes los comandos de voz breves."],
+    highlights: ["Vunemi se detiene si el archivo cambia mientras apruebas una edición. En Safari verifica las pestañas nuevas y se detiene si varias tienen la misma dirección de destino."],
     title: "Descarga Vunemi",
     intro: "Gratis y de código abierto. Para Mac con Apple Silicon y macOS 14 o posterior.",
     requirementsTitle: "Necesitas",

@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
-    highlights: ["음성이나 텍스트로 Chrome에서 사이트를 열고 탭을 전환하세요. Vunemi는 다음 작업 전에 선택한 탭을 확인하고 짧은 음성 명령을 더 일찍 처리하기 시작합니다."],
+    highlights: ["편집 승인 대기 중에 파일이 변경되면 Vunemi가 작업을 멈춥니다. Safari에서 새 탭을 확인하고 같은 주소의 탭을 구분할 수 없으면 작업을 멈춥니다."],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",
     requirementsTitle: "필요한 것",

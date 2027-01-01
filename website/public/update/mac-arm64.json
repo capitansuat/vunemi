@@ -1,51 +1,51 @@
 {
-  "currentRelease": "0.6.18",
+  "currentRelease": "0.6.19",
   "releases": [
     {
-      "version": "0.6.18",
+      "version": "0.6.19",
       "updateTo": {
-        "version": "0.6.18",
-        "name": "Vunemi 0.6.18",
+        "version": "0.6.19",
+        "name": "Vunemi 0.6.19",
         "pub_date": "2027-01-01T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.18/Vunemi-0.6.18-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.19/Vunemi-0.6.19-arm64.zip"
       }
     }
   ],
   "sizeMb": 300,
   "notes": {
     "en": [
-      "Use voice or text to open a site in Chrome and move between tabs. Vunemi checks the selected tab before continuing. Short spoken commands start processing earlier."
+      "Vunemi stops if a file changes while you approve an edit. It also verifies new Safari tabs and stops when two tabs make the target unclear."
     ],
     "de": [
-      "Öffne Websites in Chrome und wechsle per Sprache oder Text zwischen Tabs. Vunemi prüft vor dem nächsten Schritt den ausgewählten Tab und verarbeitet kurze Sprachbefehle früher."
+      "Vunemi stoppt, wenn sich die Datei während der Freigabe ändert. In Safari prüft es neue Tabs und hält an, wenn mehrere Tabs dieselbe Zieladresse haben."
     ],
     "es": [
-      "Abre sitios en Chrome y cambia de pestaña por voz o por escrito. Vunemi comprueba la pestaña seleccionada antes de continuar y empieza a procesar antes los comandos de voz breves."
+      "Vunemi se detiene si el archivo cambia mientras apruebas una edición. En Safari verifica las pestañas nuevas y se detiene si varias tienen la misma dirección de destino."
     ],
     "fr": [
-      "Ouvrez un site dans Chrome et changez d’onglet à la voix ou par écrit. Vunemi vérifie l’onglet sélectionné avant de continuer et commence à traiter les commandes vocales courtes plus tôt."
+      "Vunemi s’arrête si le fichier change pendant la confirmation. Dans Safari, il vérifie les nouveaux onglets et s’arrête si plusieurs onglets ont la même adresse cible."
     ],
     "it": [
-      "Apri siti in Chrome e cambia scheda con comandi vocali o scritti. Vunemi verifica la scheda selezionata prima di continuare e inizia prima a elaborare i comandi vocali brevi."
+      "Vunemi si ferma se il file cambia mentre approvi una modifica. In Safari verifica le nuove schede e si ferma se più schede hanno lo stesso indirizzo di destinazione."
     ],
     "tr": [
-      "Sesli veya yazılı komutlarla Chrome’da site açabilir ve sekmeler arasında geçebilirsin. Vunemi devam etmeden önce seçili sekmeyi kontrol eder. Kısa sesli komutları daha erken işlemeye başlar."
+      "Sen düzenlemeyi onaylarken dosya değişirse Vunemi durur. Safari’de yeni sekmenin açıldığını doğrular ve aynı adresteki sekmeleri ayırt edemezse işleme devam etmez."
     ],
     "pt": [
-      "Abra sites no Chrome e alterne entre abas por voz ou texto. O Vunemi verifica a aba selecionada antes de continuar e começa a processar comandos de voz curtos mais cedo."
+      "O Vunemi para se o arquivo mudar enquanto você aprova uma edição. No Safari, verifica as novas abas e para quando mais de uma aba tem o endereço de destino."
     ],
     "ru": [
-      "Открывайте сайты в Chrome и переключайте вкладки голосом или текстом. Vunemi проверяет выбранную вкладку перед продолжением и раньше начинает обработку коротких голосовых команд."
+      "Если файл изменится во время подтверждения правки, Vunemi остановится. В Safari приложение проверяет новые вкладки и останавливается, если нужный адрес открыт в нескольких вкладках."
     ],
     "zh": [
-      "通过语音或文字在 Chrome 中打开网站并切换标签页。Vunemi 会在继续操作前检查当前选中的标签页，并更早开始处理简短的语音指令。"
+      "等待你批准编辑时，如果文件发生变化，Vunemi 会停止操作。在 Safari 中，Vunemi 会核实新标签页是否已打开，无法区分同一地址的多个标签页时会停止操作。"
     ],
     "ja": [
-      "音声やテキストで Chrome のサイトを開いたり、タブを切り替えたりできます。Vunemi は操作を続ける前に選択中のタブを確認します。短い音声コマンドの処理も早く始まります。"
+      "編集の承認を待つ間にファイルが変更されると、Vunemi は処理を停止します。Safari では新しいタブを確認し、同じアドレスのタブを区別できない場合は停止します。"
     ],
     "ko": [
-      "음성이나 텍스트로 Chrome에서 사이트를 열고 탭을 전환하세요. Vunemi는 다음 작업 전에 선택한 탭을 확인하고 짧은 음성 명령을 더 일찍 처리하기 시작합니다."
+      "편집 승인 대기 중에 파일이 변경되면 Vunemi가 작업을 멈춥니다. Safari에서 새 탭을 확인하고 같은 주소의 탭을 구분할 수 없으면 작업을 멈춥니다."
     ]
   }
 }

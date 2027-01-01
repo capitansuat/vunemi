@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novidades desta versão",
-    highlights: ["Abra sites no Chrome e alterne entre abas por voz ou texto. O Vunemi verifica a aba selecionada antes de continuar e começa a processar comandos de voz curtos mais cedo."],
+    highlights: ["O Vunemi para se o arquivo mudar enquanto você aprova uma edição. No Safari, verifica as novas abas e para quando mais de uma aba tem o endereço de destino."],
     title: "Baixe o Vunemi",
     intro: "Gratuito e de código aberto. Para Macs com Apple Silicon e macOS 14 ou posterior.",
     requirementsTitle: "Você precisa de",

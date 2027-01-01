@@ -193,7 +193,7 @@ export default {
     title: "Vunemi'yi indir",
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
-    highlights: ["Sesli veya yazılı komutlarla Chrome’da site açabilir ve sekmeler arasında geçebilirsin. Vunemi devam etmeden önce seçili sekmeyi kontrol eder. Kısa sesli komutları daha erken işlemeye başlar."],
+    highlights: ["Sen düzenlemeyi onaylarken dosya değişirse Vunemi durur. Safari’de yeni sekmenin açıldığını doğrular ve aynı adresteki sekmeleri ayırt edemezse işleme devam etmez."],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],
     installTitle: "Kurulum",

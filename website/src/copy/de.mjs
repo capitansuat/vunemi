@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Neu in dieser Version",
-    highlights: ["Öffne Websites in Chrome und wechsle per Sprache oder Text zwischen Tabs. Vunemi prüft vor dem nächsten Schritt den ausgewählten Tab und verarbeitet kurze Sprachbefehle früher."],
+    highlights: ["Vunemi stoppt, wenn sich die Datei während der Freigabe ändert. In Safari prüft es neue Tabs und hält an, wenn mehrere Tabs dieselbe Zieladresse haben."],
     title: "Vunemi herunterladen",
     intro: "Kostenlos und Open Source. Für Macs mit Apple Silicon und macOS 14 oder neuer.",
     requirementsTitle: "Du brauchst",

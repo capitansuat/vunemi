@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Nouveautés de cette version",
-    highlights: ["Ouvrez un site dans Chrome et changez d’onglet à la voix ou par écrit. Vunemi vérifie l’onglet sélectionné avant de continuer et commence à traiter les commandes vocales courtes plus tôt."],
+    highlights: ["Vunemi s’arrête si le fichier change pendant la confirmation. Dans Safari, il vérifie les nouveaux onglets et s’arrête si plusieurs onglets ont la même adresse cible."],
     title: "Télécharger Vunemi",
     intro: "Gratuit et open source. Pour les Mac avec puce Apple et macOS 14 ou ultérieur.",
     requirementsTitle: "Il vous faut",

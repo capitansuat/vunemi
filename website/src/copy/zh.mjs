@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "本次更新",
-    highlights: ["通过语音或文字在 Chrome 中打开网站并切换标签页。Vunemi 会在继续操作前检查当前选中的标签页，并更早开始处理简短的语音指令。"],
+    highlights: ["等待你批准编辑时，如果文件发生变化，Vunemi 会停止操作。在 Safari 中，Vunemi 会核实新标签页是否已打开，无法区分同一地址的多个标签页时会停止操作。"],
     title: "下载 Vunemi",
     intro: "免费且开源。适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。",
     requirementsTitle: "所需条件",

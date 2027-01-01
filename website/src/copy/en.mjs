@@ -195,7 +195,7 @@ export default {
     title: "Download Vunemi",
     intro: "Free and open source. For Apple Silicon Macs with macOS 14 or later.",
     highlightsTitle: "What's new",
-    highlights: ["Use voice or text to open a site in Chrome and move between tabs. Vunemi checks the selected tab before continuing. Short spoken commands start processing earlier."],
+    highlights: ["Vunemi stops if a file changes while you approve an edit. It also verifies new Safari tabs and stops when two tabs make the target unclear."],
     requirementsTitle: "You need",
     requirements: ["A Mac with Apple Silicon (M1 or later)", "macOS 14 or later", "Space for a model: the app shows each model's size before downloading"],
     installTitle: "Install",

@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novità di questa versione",
-    highlights: ["Apri siti in Chrome e cambia scheda con comandi vocali o scritti. Vunemi verifica la scheda selezionata prima di continuare e inizia prima a elaborare i comandi vocali brevi."],
+    highlights: ["Vunemi si ferma se il file cambia mentre approvi una modifica. In Safari verifica le nuove schede e si ferma se più schede hanno lo stesso indirizzo di destinazione."],
     title: "Scarica Vunemi",
     intro: "Gratuito e open source. Per Mac con Apple Silicon e macOS 14 o successivo.",
     requirementsTitle: "Ti serve",
