@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "このバージョンの新機能",
-    highlights: ["「Apple Notesを開いて」と話すとアプリが前面に表示されます。デスクトップへのアクセスが有効な場合、認識されたアプリ起動の音声コマンドは再確認なしで実行されます。TextEdit への書き込み前には未保存の変更を確認します。"],
+    highlights: ["音声やテキストで Chrome のサイトを開いたり、タブを切り替えたりできます。Vunemi は操作を続ける前に選択中のタブを確認します。短い音声コマンドの処理も早く始まります。"],
     title: "Vunemi をダウンロード",
     intro: "無料でオープンソース。Apple シリコン搭載、macOS 14 以降の Mac 向けです。",
     requirementsTitle: "必要なもの",

@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "本次更新",
-    highlights: ["说“打开Apple Notes”即可将应用切换到前台。启用桌面访问后，识别成功的应用启动语音命令无需再次确认。Vunemi 在写入 TextEdit 前也会检查是否有未保存的更改。"],
+    highlights: ["通过语音或文字在 Chrome 中打开网站并切换标签页。Vunemi 会在继续操作前检查当前选中的标签页，并更早开始处理简短的语音指令。"],
     title: "下载 Vunemi",
     intro: "免费且开源。适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。",
     requirementsTitle: "所需条件",

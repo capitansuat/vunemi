@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novità di questa versione",
-    highlights: ["Di’ «Apri Apple Notes» per portare l’app in primo piano. Con l’accesso al desktop attivo, i comandi vocali riconosciuti per aprire app non richiedono una seconda conferma. Vunemi verifica le modifiche non salvate in TextEdit prima di scrivere."],
+    highlights: ["Apri siti in Chrome e cambia scheda con comandi vocali o scritti. Vunemi verifica la scheda selezionata prima di continuare e inizia prima a elaborare i comandi vocali brevi."],
     title: "Scarica Vunemi",
     intro: "Gratuito e open source. Per Mac con Apple Silicon e macOS 14 o successivo.",
     requirementsTitle: "Ti serve",

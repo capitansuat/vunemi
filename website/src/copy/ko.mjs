@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
-    highlights: ["“Apple Notes 열어 줘”라고 말하면 앱이 앞으로 표시됩니다. 데스크톱 접근이 켜져 있으면 인식된 앱 실행 음성 명령에 추가 확인이 필요 없습니다. Vunemi는 TextEdit에 쓰기 전에 저장하지 않은 변경 사항을 확인합니다."],
+    highlights: ["음성이나 텍스트로 Chrome에서 사이트를 열고 탭을 전환하세요. Vunemi는 다음 작업 전에 선택한 탭을 확인하고 짧은 음성 명령을 더 일찍 처리하기 시작합니다."],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",
     requirementsTitle: "필요한 것",

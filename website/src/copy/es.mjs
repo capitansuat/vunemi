@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novedades de esta versión",
-    highlights: ["Di «Abre Apple Notes» para mostrar la app. Con el acceso al escritorio activado, los comandos de voz reconocidos para abrir apps no requieren otra confirmación. Vunemi comprueba si hay cambios sin guardar en TextEdit antes de escribir."],
+    highlights: ["Abre sitios en Chrome y cambia de pestaña por voz o por escrito. Vunemi comprueba la pestaña seleccionada antes de continuar y empieza a procesar antes los comandos de voz breves."],
     title: "Descarga Vunemi",
     intro: "Gratis y de código abierto. Para Mac con Apple Silicon y macOS 14 o posterior.",
     requirementsTitle: "Necesitas",

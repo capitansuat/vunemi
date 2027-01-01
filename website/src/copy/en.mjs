@@ -195,7 +195,7 @@ export default {
     title: "Download Vunemi",
     intro: "Free and open source. For Apple Silicon Macs with macOS 14 or later.",
     highlightsTitle: "What's new",
-    highlights: ["Tap Talk and say “Open Apple Notes” to bring the app forward. With desktop access enabled, matching voice commands run without a second confirmation. Vunemi also checks for unsaved TextEdit changes before writing."],
+    highlights: ["Use voice or text to open a site in Chrome and move between tabs. Vunemi checks the selected tab before continuing. Short spoken commands start processing earlier."],
     requirementsTitle: "You need",
     requirements: ["A Mac with Apple Silicon (M1 or later)", "macOS 14 or later", "Space for a model: the app shows each model's size before downloading"],
     installTitle: "Install",

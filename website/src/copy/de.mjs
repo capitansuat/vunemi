@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Neu in dieser Version",
-    highlights: ["Mit „Öffne Apple Notes“ lässt sich die App per Sprache in den Vordergrund holen. Bei aktiviertem Desktopzugriff entfällt für eindeutige Startbefehle die zweite Bestätigung. Vunemi prüft TextEdit vor dem Schreiben auf ungesicherte Änderungen."],
+    highlights: ["Öffne Websites in Chrome und wechsle per Sprache oder Text zwischen Tabs. Vunemi prüft vor dem nächsten Schritt den ausgewählten Tab und verarbeitet kurze Sprachbefehle früher."],
     title: "Vunemi herunterladen",
     intro: "Kostenlos und Open Source. Für Macs mit Apple Silicon und macOS 14 oder neuer.",
     requirementsTitle: "Du brauchst",

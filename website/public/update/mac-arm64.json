@@ -1,51 +1,51 @@
 {
-  "currentRelease": "0.6.17",
+  "currentRelease": "0.6.18",
   "releases": [
     {
-      "version": "0.6.17",
+      "version": "0.6.18",
       "updateTo": {
-        "version": "0.6.17",
-        "name": "Vunemi 0.6.17",
+        "version": "0.6.18",
+        "name": "Vunemi 0.6.18",
         "pub_date": "2027-01-01T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.17/Vunemi-0.6.17-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.18/Vunemi-0.6.18-arm64.zip"
       }
     }
   ],
   "sizeMb": 300,
   "notes": {
     "en": [
-      "Tap Talk and say “Open Apple Notes” to bring the app forward. With desktop access enabled, matching voice commands run without a second confirmation. Vunemi also checks for unsaved TextEdit changes before writing."
+      "Use voice or text to open a site in Chrome and move between tabs. Vunemi checks the selected tab before continuing. Short spoken commands start processing earlier."
     ],
     "de": [
-      "Mit „Öffne Apple Notes“ lässt sich die App per Sprache in den Vordergrund holen. Bei aktiviertem Desktopzugriff entfällt für eindeutige Startbefehle die zweite Bestätigung. Vunemi prüft TextEdit vor dem Schreiben auf ungesicherte Änderungen."
+      "Öffne Websites in Chrome und wechsle per Sprache oder Text zwischen Tabs. Vunemi prüft vor dem nächsten Schritt den ausgewählten Tab und verarbeitet kurze Sprachbefehle früher."
     ],
     "es": [
-      "Di «Abre Apple Notes» para mostrar la app. Con el acceso al escritorio activado, los comandos de voz reconocidos para abrir apps no requieren otra confirmación. Vunemi comprueba si hay cambios sin guardar en TextEdit antes de escribir."
+      "Abre sitios en Chrome y cambia de pestaña por voz o por escrito. Vunemi comprueba la pestaña seleccionada antes de continuar y empieza a procesar antes los comandos de voz breves."
     ],
     "fr": [
-      "Dites « Ouvre Apple Notes » pour afficher l’application. Si l’accès au bureau est activé, les commandes vocales reconnues pour ouvrir une application ne demandent pas de seconde confirmation. Vunemi vérifie les modifications non enregistrées dans TextEdit avant d’écrire."
+      "Ouvrez un site dans Chrome et changez d’onglet à la voix ou par écrit. Vunemi vérifie l’onglet sélectionné avant de continuer et commence à traiter les commandes vocales courtes plus tôt."
     ],
     "it": [
-      "Di’ «Apri Apple Notes» per portare l’app in primo piano. Con l’accesso al desktop attivo, i comandi vocali riconosciuti per aprire app non richiedono una seconda conferma. Vunemi verifica le modifiche non salvate in TextEdit prima di scrivere."
+      "Apri siti in Chrome e cambia scheda con comandi vocali o scritti. Vunemi verifica la scheda selezionata prima di continuare e inizia prima a elaborare i comandi vocali brevi."
     ],
     "tr": [
-      "Talk düğmesine basıp “Notlar uygulamasını aç” diyerek uygulamayı öne getirebilirsin. Masaüstü erişimi açıksa eşleşen sesli komutlar ikinci onay istemez. Vunemi, TextEdit’e yazmadan önce kaydedilmemiş değişiklikleri de kontrol eder."
+      "Sesli veya yazılı komutlarla Chrome’da site açabilir ve sekmeler arasında geçebilirsin. Vunemi devam etmeden önce seçili sekmeyi kontrol eder. Kısa sesli komutları daha erken işlemeye başlar."
     ],
     "pt": [
-      "Diga “Abra Apple Notes” para trazer o app para a frente. Com o acesso à mesa ativado, os comandos de voz reconhecidos para abrir apps dispensam uma segunda confirmação. O Vunemi verifica alterações não salvas no TextEdit antes de escrever."
+      "Abra sites no Chrome e alterne entre abas por voz ou texto. O Vunemi verifica a aba selecionada antes de continuar e começa a processar comandos de voz curtos mais cedo."
     ],
     "ru": [
-      "Скажите «Открой Apple Notes», чтобы вывести приложение на передний план. Если доступ к рабочему столу включён, распознанные голосовые команды открытия приложений не требуют повторного подтверждения. Перед записью Vunemi проверяет несохранённые изменения в TextEdit."
+      "Открывайте сайты в Chrome и переключайте вкладки голосом или текстом. Vunemi проверяет выбранную вкладку перед продолжением и раньше начинает обработку коротких голосовых команд."
     ],
     "zh": [
-      "说“打开Apple Notes”即可将应用切换到前台。启用桌面访问后，识别成功的应用启动语音命令无需再次确认。Vunemi 在写入 TextEdit 前也会检查是否有未保存的更改。"
+      "通过语音或文字在 Chrome 中打开网站并切换标签页。Vunemi 会在继续操作前检查当前选中的标签页，并更早开始处理简短的语音指令。"
     ],
     "ja": [
-      "「Apple Notesを開いて」と話すとアプリが前面に表示されます。デスクトップへのアクセスが有効な場合、認識されたアプリ起動の音声コマンドは再確認なしで実行されます。TextEdit への書き込み前には未保存の変更を確認します。"
+      "音声やテキストで Chrome のサイトを開いたり、タブを切り替えたりできます。Vunemi は操作を続ける前に選択中のタブを確認します。短い音声コマンドの処理も早く始まります。"
     ],
     "ko": [
-      "“Apple Notes 열어 줘”라고 말하면 앱이 앞으로 표시됩니다. 데스크톱 접근이 켜져 있으면 인식된 앱 실행 음성 명령에 추가 확인이 필요 없습니다. Vunemi는 TextEdit에 쓰기 전에 저장하지 않은 변경 사항을 확인합니다."
+      "음성이나 텍스트로 Chrome에서 사이트를 열고 탭을 전환하세요. Vunemi는 다음 작업 전에 선택한 탭을 확인하고 짧은 음성 명령을 더 일찍 처리하기 시작합니다."
     ]
   }
 }

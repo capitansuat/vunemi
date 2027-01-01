@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Nouveautés de cette version",
-    highlights: ["Dites « Ouvre Apple Notes » pour afficher l’application. Si l’accès au bureau est activé, les commandes vocales reconnues pour ouvrir une application ne demandent pas de seconde confirmation. Vunemi vérifie les modifications non enregistrées dans TextEdit avant d’écrire."],
+    highlights: ["Ouvrez un site dans Chrome et changez d’onglet à la voix ou par écrit. Vunemi vérifie l’onglet sélectionné avant de continuer et commence à traiter les commandes vocales courtes plus tôt."],
     title: "Télécharger Vunemi",
     intro: "Gratuit et open source. Pour les Mac avec puce Apple et macOS 14 ou ultérieur.",
     requirementsTitle: "Il vous faut",
