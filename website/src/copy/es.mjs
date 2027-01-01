@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novedades de esta versión",
-    highlights: ["Vunemi se detiene si el archivo cambia mientras apruebas una edición. En Safari verifica las pestañas nuevas y se detiene si varias tienen la misma dirección de destino."],
+    highlights: ["Al reanudar una tarea, Vunemi vuelve a comprobar los archivos de origen. Si cambia un documento o una pestaña, puedes revisar su estado, omitir el paso o cancelar. Los permisos de TextEdit se comprueban antes de escribir."],
     title: "Descarga Vunemi",
     intro: "Gratis y de código abierto. Para Mac con Apple Silicon y macOS 14 o posterior.",
     requirementsTitle: "Necesitas",

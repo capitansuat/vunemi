@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "本次更新",
-    highlights: ["等待你批准编辑时，如果文件发生变化，Vunemi 会停止操作。在 Safari 中，Vunemi 会核实新标签页是否已打开，无法区分同一地址的多个标签页时会停止操作。"],
+    highlights: ["恢复任务时，Vunemi 会重新检查源文件。如果文档或浏览器标签页发生变化，你可以查看当前状态、跳过该步骤或取消操作。写入前会检查文本编辑（TextEdit）权限。"],
     title: "下载 Vunemi",
     intro: "免费且开源。适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。",
     requirementsTitle: "所需条件",

@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Nouveautés de cette version",
-    highlights: ["Vunemi s’arrête si le fichier change pendant la confirmation. Dans Safari, il vérifie les nouveaux onglets et s’arrête si plusieurs onglets ont la même adresse cible."],
+    highlights: ["À la reprise, Vunemi vérifie à nouveau les fichiers sources. Si un document ou un onglet change, vous pouvez vérifier son état, passer l’étape ou annuler. Les autorisations de TextEdit sont vérifiées avant toute écriture."],
     title: "Télécharger Vunemi",
     intro: "Gratuit et open source. Pour les Mac avec puce Apple et macOS 14 ou ultérieur.",
     requirementsTitle: "Il vous faut",

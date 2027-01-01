@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novità di questa versione",
-    highlights: ["Vunemi si ferma se il file cambia mentre approvi una modifica. In Safari verifica le nuove schede e si ferma se più schede hanno lo stesso indirizzo di destinazione."],
+    highlights: ["Quando riprendi un’attività, Vunemi ricontrolla i file di origine. Se un documento o una scheda cambia, puoi verificarne lo stato, saltare il passaggio o annullare. I permessi di TextEdit vengono controllati prima della scrittura."],
     title: "Scarica Vunemi",
     intro: "Gratuito e open source. Per Mac con Apple Silicon e macOS 14 o successivo.",
     requirementsTitle: "Ti serve",

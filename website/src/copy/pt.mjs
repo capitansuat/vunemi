@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novidades desta versão",
-    highlights: ["O Vunemi para se o arquivo mudar enquanto você aprova uma edição. No Safari, verifica as novas abas e para quando mais de uma aba tem o endereço de destino."],
+    highlights: ["Ao retomar uma tarefa, o Vunemi verifica novamente os arquivos de origem. Se um documento ou uma aba mudar, você pode revisar o estado atual, pular a etapa ou cancelar. As permissões do TextEdit são verificadas antes da escrita."],
     title: "Baixe o Vunemi",
     intro: "Gratuito e de código aberto. Para Macs com Apple Silicon e macOS 14 ou posterior.",
     requirementsTitle: "Você precisa de",

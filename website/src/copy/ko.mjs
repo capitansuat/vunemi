@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
-    highlights: ["편집 승인 대기 중에 파일이 변경되면 Vunemi가 작업을 멈춥니다. Safari에서 새 탭을 확인하고 같은 주소의 탭을 구분할 수 없으면 작업을 멈춥니다."],
+    highlights: ["작업을 재개하면 Vunemi가 원본 파일을 다시 확인합니다. 문서나 브라우저 탭이 변경되면 현재 상태를 확인하거나 단계를 건너뛰거나 취소할 수 있습니다. TextEdit 권한은 쓰기 전에 확인합니다."],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",
     requirementsTitle: "필요한 것",

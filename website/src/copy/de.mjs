@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Neu in dieser Version",
-    highlights: ["Vunemi stoppt, wenn sich die Datei während der Freigabe ändert. In Safari prüft es neue Tabs und hält an, wenn mehrere Tabs dieselbe Zieladresse haben."],
+    highlights: ["Beim Fortsetzen einer Aufgabe prüft Vunemi die Quelldateien erneut. Wenn sich ein Dokument oder Browser-Tab ändert, kannst du den aktuellen Stand prüfen, den Schritt überspringen oder abbrechen. TextEdit-Berechtigungen werden vor dem Schreiben geprüft."],
     title: "Vunemi herunterladen",
     intro: "Kostenlos und Open Source. Für Macs mit Apple Silicon und macOS 14 oder neuer.",
     requirementsTitle: "Du brauchst",

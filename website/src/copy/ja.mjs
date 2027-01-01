@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "このバージョンの新機能",
-    highlights: ["編集の承認を待つ間にファイルが変更されると、Vunemi は処理を停止します。Safari では新しいタブを確認し、同じアドレスのタブを区別できない場合は停止します。"],
+    highlights: ["タスクを再開すると、Vunemi は元のファイルを再確認します。書類やブラウザのタブが変わった場合は、現状の確認、手順のスキップ、キャンセルを選べます。TextEdit の権限は書き込み前に確認されます。"],
     title: "Vunemi をダウンロード",
     intro: "無料でオープンソース。Apple シリコン搭載、macOS 14 以降の Mac 向けです。",
     requirementsTitle: "必要なもの",

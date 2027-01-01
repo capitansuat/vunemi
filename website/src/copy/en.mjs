@@ -195,7 +195,7 @@ export default {
     title: "Download Vunemi",
     intro: "Free and open source. For Apple Silicon Macs with macOS 14 or later.",
     highlightsTitle: "What's new",
-    highlights: ["Vunemi stops if a file changes while you approve an edit. It also verifies new Safari tabs and stops when two tabs make the target unclear."],
+    highlights: ["When you resume a task, Vunemi rechecks source files. If a document or browser tab changes, you can review its current state, skip the step or cancel. TextEdit permissions are checked before writing."],
     requirementsTitle: "You need",
     requirements: ["A Mac with Apple Silicon (M1 or later)", "macOS 14 or later", "Space for a model: the app shows each model's size before downloading"],
     installTitle: "Install",
