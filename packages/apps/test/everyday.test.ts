@@ -283,3 +283,17 @@ describe("pictures of found photos", () => {
     expect(out).not.toContain("small pictures");
   });
 });
+
+it.each(["settled","switched","redirect","timeout"])("checks Chrome startup without replay: %s",mode=>{
+  let polls=0;
+  const url="https://example.com/";
+  const tab={id:()=>mode==="switched" && polls ? 8:7,url:()=>mode==="redirect"?"https://other.example/":mode==="settled"&&polls?url:"about:blank"};
+  const front={id:fn(9),mode:fn("normal"),activeTabIndex:fn(1),activeTab:fn(tab),tabs:[tab]};
+  const set=vi.fn();
+  const win={id:fn(9),activeTab:{id:fn(7),set url(value:string){set(value);}}};
+  const chrome={windows:Object.assign(fn([]),{0:front}),Window:fn({make:fn(win)}),activate:vi.fn()};
+  const result=JSON.parse(runInNewContext(BROWSER_OPEN+'\nrun([input])',{input:JSON.stringify({bundle:"com.google.Chrome",url}),Application:()=>chrome,delay:()=>{polls++}}));
+  expect(result.pin).toEqual(mode==="settled"?{window:9,tab:7,count:1,url}:undefined);
+  expect(set).toHaveBeenCalledOnce();
+  expect(polls).toBe(mode==="timeout"?15:mode==="redirect"?0:1);
+});

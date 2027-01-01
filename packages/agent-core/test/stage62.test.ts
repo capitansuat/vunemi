@@ -41,8 +41,9 @@ it("recognizes only a single explicit HTTPS address without account or query par
 });
 it.each(["continue","Continue with another model"])("reuses only completed file reads on %s",async command=>{
   const {opts,events,run,queue,chat}=setup();
+  opts.tools.get("files_read")!.readRevision=()=>"stable";
   const abort=new AbortController();
-  queue.splice(0,queue.length,{steps:[2,1]},{answer:valid.answer,sources:[1,2]});
+  queue.splice(0,queue.length,{answer:valid.answer,sources:[1,2]});
   const interrupted=await runAgent({...opts,signal:abort.signal,emit:e=>{
     events.push(e);
     if(e.type==="task.progress")abort.abort();
@@ -50,17 +51,18 @@ it.each(["continue","Continue with another model"])("reuses only completed file 
   expect(interrupted.status).toBe("stopped");
   expect(run).toHaveBeenCalledTimes(1);
   const task=tasksFromEvents(events)[0]!;
-  expect(acceptedOrder(task.steps.map(s=>s.title),evidenceInputs(goal,opts.tools)!)).toEqual([1,0]);
+  expect(acceptedOrder(task.steps.map(s=>s.title),evidenceInputs(goal,opts.tools)!)).toEqual([0,1]);
   const result=await runAgent({...opts,goal:command,model:{id:"second",chat},history:interrupted.messages,resumeTask:task});
   expect(result.status).toBe("done");
-  expect(run.mock.calls.map(([a])=>a.path)).toEqual(["/Data/b.txt","/Data/a.txt"]);
-  expect(chat).toHaveBeenCalledTimes(2);
+  expect(run.mock.calls.map(([a])=>a.path)).toEqual(["/Data/a.txt","/Data/b.txt"]);
+  expect(chat).toHaveBeenCalledTimes(1);
   expect(events.filter(e=>e.type==="plan.proposed")).toHaveLength(1);
 });
 it.each(["missing","truncated","wrong target"])("does not reuse %s evidence",async fault=>{
   const {opts,events,run,queue}=setup();
   const abort=new AbortController();
-  queue.splice(0,queue.length,{steps:[1,2]},{answer:valid.answer,sources:[1,2]});
+  opts.tools.get("files_read")!.readRevision=()=>"stable";
+  queue.splice(0,queue.length,{answer:valid.answer,sources:[1,2]});
   const first=await runAgent({...opts,signal:abort.signal,emit:e=>{
     events.push(e);
     if(e.type==="task.progress")abort.abort();

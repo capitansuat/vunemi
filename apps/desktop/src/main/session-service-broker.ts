@@ -86,7 +86,18 @@ export class SessionServiceBroker {
      return valid;
    }
    if(request.op!=='tool.run'||h.used)throw Error('Tool handle already consumed.');h.used=true;
-   const contextId=String(a[4]),contextState=a[5] as {expectedResearchUrl?:string;expectedPageUrl?:string;folderProjection?:boolean;taskReceipts?:unknown;desktopDocumentState?:unknown}|undefined;
+   const contextId=String(a[4]),contextState=a[5] as {readRevision?:string;expectedResearchUrl?:string;expectedPageUrl?:string;folderProjection?:boolean;taskReceipts?:unknown;desktopDocumentState?:unknown}|undefined;
+   // A retained observation spends the same one-use handle as a fresh read.
+   // Validate against main's current roots too, never just the worker snapshot.
+   if(contextState?.readRevision!==undefined){
+     if(h.source!=="files:read" || name!=="files_read" || h.tool.actionClass!=="read" ||
+        typeof h.args.path!=="string" || typeof contextState.readRevision!=="string" ||
+        !contextState.readRevision || h.tool.readRevision?.(h.args.path)!==contextState.readRevision)
+       throw Error("File changed or permission expired.");
+     guard();
+     if(!h.scoped)this.retireRead(h,id);
+     return {reused:true};
+   }
    const notify=(method:SessionContextMethod,...args:unknown[])=>channel.context(contextId,method,args);
    const inform=(method:SessionContextMethod,...args:unknown[])=>{void notify(method,...args).catch(()=>{});};
    const ctx:ToolContext={...(h.tool.previewAfterCheck&&h.preview!==undefined&&{approvedPreview:h.preview}),runId:h.runId,callId:String(a[6]),userGoal:checkContext.userGoal,signal:channel.signal,assertToolActive:guard,handoff:reason=>notify('handoff',reason) as Promise<boolean>,offerUndo:(label,undo)=>{guard();o.onUndoOffered?.({callId:String(a[6]),tool:name,label,undo});},attach:artifact=>{inform('attach',artifact);},gallery:items=>{inform('gallery',items);},produced:item=>{inform('produced',item);},openTools:group=>{inform('openTools',group);},updateTask:input=>notify('updateTask',input) as Promise<void>,taskReceipts:()=>contextState?.taskReceipts as never??[],desktopDocumentState:()=>contextState?.desktopDocumentState as never??{receipts:[],uncertain:false},recordDesktopAppendIntent:()=>notify('recordDesktopAppendIntent') as Promise<void>,recordDesktopEvidence:evidence=>{inform('recordDesktopEvidence',evidence);},recordOutcomeEvidence:evidence=>{inform('recordOutcomeEvidence',evidence);}};

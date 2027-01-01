@@ -55,7 +55,12 @@ export function evidenceInputs(goal:string,tools:ToolRegistry,page?:{url:string}
   const question=rest.replace(/\b(?:the )?(?:web )?(?:page|tab) (?:I have open|I am viewing|on screen)\b|\bopen (?:browser )?(?:page|tab)\b/giu,"current tab");
   if (/(?:^|[^\p{L}])(?:yaz|yazın|yaziniz|yazınız|schreib(?:e|en)?|speicher(?:e|n)?|écri(?:s|re|vez)|enregistre[rz]?|escrib[ae]|guarda|scrivi|salva|escreva|salve|запиши(?:те)?|сохрани(?:те)?)(?!\p{L})|写入|保存到|書き込|に保存|저장|작성/iu.test(question)) return;
   if(invalid || /["“”/\\]|\b(?:calculate|compute|sum|send|publish|create|save|edit|delete|open|click|download|upload|email|share|attach|print|overwrite|remove|submit|write|rename|append|move|copy|search|browse|execute|install|modify|run|post|forward|export|list files|count files)\b|(?:gönder|kaydet|oluştur|yayınla|sil|taşı|çalıştır|aç|düzenle|indir|kopyala)(?:\s|[.!?]|$)/iu.test(question))return;
-  if(!/\b(?:what|which|when|why|how many|answer|walk me through|pull together|make sense of|report|summari[zs]e|check|compare|identify|explain|tell|give|extract|find|verify|reconcile|contrast|describe)\b|hangi|neden|kaç |ne zaman|özetle|karşılaştır|doğrula|belirt|açıkla|bildir|raporla/iu.test(question))return;
+  // Only the complete two-file comparison form may opt in here. Never infer a
+  // second action or extend the route to a web page or an operating system tool.
+  const pair=inputs.length===2 && inputs.every(s=>s.name==="files_read") &&
+    /^(?:vergleiche SOURCE (?:und|mit) SOURCE|compare[zr]? SOURCE (?:et|avec|e|com) SOURCE|compara SOURCE (?:y|con) SOURCE|confronta SOURCE (?:e|con) SOURCE|сравни SOURCE и SOURCE|比较 SOURCE 和 SOURCE|SOURCE と SOURCE を比較して|SOURCE 와 SOURCE 를 비교해 줘)[.!?。]?$/iu
+      .test(question.trim().replace(/\s+/gu," ").replace(/ ([.!?。])$/u,"$1"));
+  if(!pair && !/\b(?:what|which|when|why|how many|answer|walk me through|pull together|make sense of|report|summari[zs]e|check|compare|identify|explain|tell|give|extract|find|verify|reconcile|contrast|describe)\b|hangi|neden|kaç |ne zaman|özetle|karşılaştır|doğrula|belirt|açıkla|bildir|raporla/iu.test(question))return;
   const tab=/\b(?:current|active|open) (?:browser )?(?:tab|page)\b|(?:açık|etkin|mevcut) (?:tarayıcı )?(?:sekme|sayfa)/iu.test(question);
   if(tab){
     if(!page || !URL.canParse(page.url) || !/^https?:\/\//iu.test(page.url))return;

@@ -17,8 +17,14 @@ async function file(path:string){
 }
 function field(o:Observation,path:string){
  const fields=o.targets?.filter(t=>t.role==='AXTextArea'&&t.backgroundActions.includes('set-value')&&typeof t.value==='string');
- if(o.controlMode!=='backgroundStrict'||o.bundleId!=='com.apple.TextEdit'||o.documentPath!==path||o.windowTitle!==basename(path)||!o.windowId||!o.processStartedAt||fields?.length!==1||o.foregroundChanged)throw Error('Exact background document identity is unavailable; no further input sent.');
- return fields[0]!;
+ const missing=[
+   o.controlMode!=='backgroundStrict'&&'mode', o.bundleId!=='com.apple.TextEdit'&&'app',
+   o.documentPath!==path&&'path', o.windowTitle!==basename(path)&&'title',
+   !o.windowId&&'window', !o.processStartedAt&&'process',
+   fields?.length!==1&&'field', o.foregroundChanged&&'focus'
+ ].filter(Boolean);
+ if(missing.length)throw Error('Exact background document identity is unavailable; no further input sent. Check: '+missing.join(', '));
+ return fields![0]!;
 }
 function proof(o:Observation,path:string):DesktopEvidence{
  const f=field(o,path);return {version:1,kind:'observation',bundleId:o.bundleId,processStartedAt:o.processStartedAt,windowId:o.windowId,windowTitle:o.windowTitle,fieldRef:f.ref,documentPath:path,valueHash:hash(f.value!)};
@@ -44,13 +50,21 @@ export function backgroundDocumentTool(helper:Helper,ensurePermission:()=>Promis
   let leaseTarget:import('./target-lease.js').LeaseTarget|undefined;
   const rpc=async(op:string,payload:Record<string,unknown>,effect=false)=>{
    active();await ensurePermission();active();
-   try{const result=await helper.call(op,payload,{signal:ctx.signal,assertActive:ctx.assertToolActive,timeoutMs:op==='background_save_document'?60_000:20_000,ownerRunId:ctx.runId,...(op!=='background_open_document'&&leaseTarget?{target:leaseTarget}:{})}) as Observation;
+   try{const result=await helper.call(op,payload,{signal:ctx.signal,assertActive:ctx.assertToolActive,timeoutMs:op==='background_open_document'?150_000:op==='background_save_document'?60_000:20_000,ownerRunId:ctx.runId,...(op!=='background_open_document'&&leaseTarget?{target:leaseTarget}:{})}) as Observation;
     if(result.deliveryUnknown===true||result.cursorChanged===true||result.foregroundChanged===true)throw Object.assign(Error(`Background document delivery is uncertain (${String((result as {reasonCode?:unknown}).reasonCode??result.status??'unknown')}); no further input sent.`),{deliveryUnknown:true,noInputSent:false});
     if(typeof result.documentPath==='string')result.documentPath=await realpath(result.documentPath);
     return result;}
    catch(e){if(effect&&!(e instanceof Error&&(('noInputSent' in e&&e.noInputSent===true)||('nativeRejection' in e&&e.nativeRejection===true))))throw Object.assign(e instanceof Error?e:Error(String(e)),{deliveryUnknown:true});throw e;}
   };
-  let observed=await rpc('background_open_document',{path:original.path});
+  let observed=await rpc('background_open_document',{path:original.path,prepareSave:true,...(!prior && {expectedHash:original.hash})});
+  if(observed.status==='rejected'){
+   const reason=observed.detail;
+   if(reason==='TextEdit Automation permission is required. No input sent.' ||
+      reason==='Pointer did not settle. No input sent.' ||
+      reason==='Document has unsaved changes. No input sent.' ||
+      reason==='Opened document identity did not settle; no input sent.')throw Error(reason);
+   throw Error('Document identity mismatch. No input sent.');
+  }
   const record=(e:DesktopEvidence)=>ctx.recordDesktopEvidence?.({...e,requestedPath:args.path});
   let f=field(observed,original.path),p=proof(observed,original.path);leaseTarget={bundleId:observed.bundleId,pid:observed.pid,processStartedAt:observed.processStartedAt,windowId:observed.windowId};record(p);active();
   // Never incorporate an unsaved human edit into an automated save.

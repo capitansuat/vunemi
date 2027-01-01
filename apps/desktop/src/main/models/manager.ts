@@ -100,11 +100,13 @@ export class ModelManager {
       let level = pressure;
       const required = req.need(req.wanted);
       // vm_stat is an estimate. Only tolerate a small KV difference on a
-      // large Mac when the original policy already admits at least 16K.
+      // large Mac. At the floor try at most one intermediate allocation,
+      // retaining the original fitting size as the memory-error fallback.
       const limit = Math.min(1024 ** 3, required * 0.03);
       if (macChat && !req.replacing && pressure === 1 && this.opts.totalMemory >= 64 * 1024 ** 3 &&
-          required <= this.opts.totalMemory * 0.6 && context && context >= 16384 &&
-          context < req.wanted && required - req.need(context) <= limit) {
+          required <= this.opts.totalMemory * 0.6 && context && context < req.wanted &&
+          (required - req.need(context) <= limit ||
+           (context === FLOOR_CONTEXT && req.wanted >= 65536 && req.need(32768) - free <= limit))) {
         await new Promise(resolve => setTimeout(resolve, 150));
         const again = await this.free();
         level = await this.opts.reader.pressure();
@@ -112,6 +114,12 @@ export class ModelManager {
           const stable = again >= free - 128 * 1024 ** 2;
           free = again;
           context = fits(free);
+          if (level === 1 && stable && context === FLOOR_CONTEXT && req.wanted >= 65536 &&
+              req.need(32768) > req.need(context) && req.need(32768) - req.need(context) <= limit) {
+            this.decide({kind:"lowered", context:32768, wanted:req.wanted});
+            return {context:32768, tight:false, fallback:context,
+              memory:{available:free, required, pressure:level}};
+          }
           if (level === 1 && stable && context && context >= 16384 && context < req.wanted &&
               required - req.need(context) <= limit) {
             return { context: req.wanted, tight: false, fallback: context,

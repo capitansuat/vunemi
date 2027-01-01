@@ -170,11 +170,11 @@ export class Helper {
         const result=await this.transport(op,args,opts);
         const native=result&&typeof result==='object'?result as Record<string,unknown>:{};
         const opened=op==='background_open_document'?{bundleId:native.bundleId,pid:native.pid,processStartedAt:native.processStartedAt,windowId:native.windowId}:undefined;
-        const rejected=(op==='scheduled_document_append'||op==='scheduled_document_save')&&native.status==='rejected'&&native.noInputSent===true;
+        const rejected=(op==='scheduled_document_append'||op==='scheduled_document_save'||op==='background_open_document')&&native.status==='rejected'&&native.noInputSent===true;
         const known=rejected|| (op==='background_document_move'?(verifiedDocumentMoveResult(native)&&!!opts.target&&native.pid===opts.target.pid&&native.processStartedAt===opts.target.processStartedAt&&native.windowId===opts.target.windowId&&native.bundleId===opts.target.bundleId):op==='background_drag'?verifiedSliderResult(native,opts.dragExpectation):op==='background_open_document'?validLeaseTarget(opened):op==='background_save_document'?native.status==='saved':['verified','delivered'].includes(String(native.status)));
         const uncertain=!known||native.foregroundChanged===true||native.cursorChanged===true||native.deliveryUnknown===true;
         if(uncertain)this.leases.markUnknown(opts.ownerRunId!,opts.target);
-        else if(opened)this.leases.acquire(opts.ownerRunId!,opened as LeaseTarget);
+        else if(opened&&!rejected)this.leases.acquire(opts.ownerRunId!,opened as LeaseTarget);
         journal!.transition(record.dispatchId,uncertain?'unknown':'native-result',result);
         return result&&typeof result==='object'?{...result,dispatchId:record.dispatchId,...(uncertain?{deliveryUnknown:true}:{})}:result;
       }catch(error){

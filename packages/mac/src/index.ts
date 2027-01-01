@@ -7,3 +7,4 @@ export {NativeRecipeDriver} from './native-recipe.js';
 
 export {withJournalAdmission,JournalAdmissionError} from './journal-coordinator.js';
 export * from "./scheduled-apps.js";
+export {usesControlOverride} from "./accessibility-settings.js";

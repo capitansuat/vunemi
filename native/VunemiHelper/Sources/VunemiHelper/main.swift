@@ -149,7 +149,7 @@ func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
 // Display labels skip empty strings. An editable field needs to distinguish
 // a readable empty string from an unavailable value at both validation gates.
 func backgroundFieldValue(_ element: AXUIElement) -> String? {
-    if string(element, "AXRole") == "AXTextField" {
+    if ["AXTextField","AXTextArea"].contains(string(element,"AXRole") ?? "") {
         return attribute(element, "AXValue") as? String
     }
     return string(element, "AXValue")
@@ -408,6 +408,13 @@ func describe(pid: Int32, part: String, windowId: UInt32? = nil, background: Boo
     if background {
         result["extendedTargets"] = extendedBackgroundTargets(observation)
         result["documentPath"] = documentPath(root)
+        // WindowServer may redact the title. Use the exact same AX window
+        // already matched by PID, window ID and bounds, never a guessed name.
+        if window.title.isEmpty, observation.bundleId=="com.apple.TextEdit",
+           let path=documentPath(root), let title=string(root,"AXTitle"),
+           title == URL(fileURLWithPath:path).lastPathComponent {
+            result["windowTitle"]=title
+        }
         result["targets"] = tree.elements.keys.sorted().compactMap { ref -> JSON? in
             guard let element=tree.elements[ref], let label=tree.labels[ref] else { return nil }
             let role=string(element,"AXRole") ?? ""
@@ -656,7 +663,7 @@ func handle(_ request: JSON) {
             respond(id:id,result:try backgroundDocumentMove(args))
         case "background_open_document":
             guard let path=args["path"] as? String else {throw Failure("Document path required.")}
-            respond(id:id,result:try backgroundOpenDocument(path:path))
+            respond(id:id,result:try backgroundOpenDocument(path:path,expectedHash:args["expectedHash"] as? String,prepareSave:args["prepareSave"] as? Bool == true))
         case "background_save_document":
             respond(id:id,result:try backgroundSaveDocument(args))
         case "validate_background_action", "background_scroll_position", "background_menu_open", "background_menu_select", "background_drag":

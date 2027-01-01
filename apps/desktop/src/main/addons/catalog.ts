@@ -57,12 +57,12 @@ const craft = (id: AddonId, category: AddonCategory, engine: string, version: st
 };
 
 export const ADDONS: readonly AddonSource[] = [
-  craft("documents", "office", "WordCraft", "0.21.0", 120_870_652, "10affbdc798ba17bd5d136422ac94d460fe006fa738412f2d0fcc76b387dcfd0", true),
+  craft("documents", "office", "WordCraft", "0.22.0", 123_283_102, "931a40ef3999a34d699b1cc0c8aa84b5458c7a0d11c08d15d9273febdda62d46", true),
   craft("sheets", "office", "GridCraft", "0.20.0", 21_049_868, "bc35bdc767ee4e058688d4c96b70946163bfb2ed5aea009af6d9521d2b14f9cd", true),
-  craft("slides", "office", "DeckCraft", "0.20.0", 96_301_900, "bf4bbf5e44cc6f764c6ef8b6c1aad1479e7ea10871177b0aee752aeeec567dc0", true),
+  craft("slides", "office", "DeckCraft", "0.21.0", 98_293_888, "a757ee8e2c6abbe29ceff53d4b2945511dd8a2bb27c3772d4602fab63fb082a3", true),
   craft("pdf", "office", "PdfCraft", "0.23.2", 103_536_584, "f071830bfe1db6511787296131abba08a6ba450a1871da2c10fe7b6377141bf4", true),
   craft("drawing", "images", "VectorCraft", "0.27.0", 175_116_377, "b9ec8f70eeb06ce7f3cab01f6018d52cab72d0b0c2f3839ab284138ab82b3329", true),
-  craft("photo", "images", "PhotoCraft", "0.24.6", 142_933_916, "5550efeeae6c8998746de67816a5ad5d350a0ac9db20456f6da773810fbf530a", true),
+  craft("photo", "images", "PhotoCraft", "0.25.0", 168_311_048, "31c7461aa5e13f9af83cf74a3ed27e56e3428022d7e29f8ea6493c740ad89972", true),
   craft("video", "video", "FilmCraft", "0.21.1", 103_238_382, "97580c16a9ec5f45ca2748fd5d59d689317f947a4776b17a7e236401db877b75", true),
 ];
 

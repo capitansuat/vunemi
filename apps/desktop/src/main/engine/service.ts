@@ -624,7 +624,7 @@ export class EngineService {
       await launch(fit.context);
       // Before the first token the floor server has no conversation cache.
       // Recheck once with its measured RSS, just as for a later task. Only
-      // replace it when the full request fits without any KV tolerance.
+      // replace it when a larger context fits without any KV tolerance.
       const floor = initial;
       if (!loaded && announce && !compactGrid && this.holds === 1 && this.opts.manager &&
           floor.tight && floor.context < wanted && floor.memory?.pressure === 1 &&
@@ -634,9 +634,9 @@ export class EngineService {
           chat: true, growingFrom: floor.context, replacing: "chat", wanted,
           need: context => need(weights, kv, context),
         });
-        if (pid && pid === this.pid() && this.holds === 1 && measured.context === wanted && !measured.tight) {
+        if (pid && pid === this.pid() && this.holds === 1 && measured.context > floor.context && measured.context <= wanted && !measured.tight && !measured.fallback) {
           fit = { ...measured, fallback: floor.context };
-          await launch(wanted);
+          await launch(measured.context);
         }
       }
     } catch (error) {

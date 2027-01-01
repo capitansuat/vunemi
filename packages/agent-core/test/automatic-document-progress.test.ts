@@ -37,3 +37,10 @@ it.each([false,'observation','verified-append','uncertain','saved-but-unverifiab
  expect(calls).toBe(1);expect(disk).toBe('oldnew');expect(tasksFromEvents(events)[0]!.status).toBe('completed');
  expect(approvals).toBe(interrupted?2:1);expect(events.some(e=>e.type==='tool.proposed'&&e.tool==='task_update')).toBe(false);
 });
+
+it.each(["Exact background document identity is unavailable; no further input sent.","Document has unsaved changes. No input sent."])("blocks document replay after %s",async message=>{
+ const events:AgentEvent[]=[];
+ const tools=new ToolRegistry().register(taskProgressTool()).register({name:"desktop_background_document",description:"open append save",parameters:{type:"object",properties:{path:{type:"string"},text:{type:"string"}}},actionClass:"outbound",alwaysAsk:true,async run(){throw Error(message);}});
+ await runAgent({goal,tools,model:{id:"local",async chat(){throw Error()}},requestApproval:async()=>({kind:"approve"}),planEveryTask:true,requestPlanApproval:async steps=>({kind:"go",steps}),emit:e=>events.push(e)});
+ expect(tasksFromEvents(events)[0]?.operations.some(o=>o.targetChanged)).toBe(true);
+});

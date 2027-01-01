@@ -1,6 +1,27 @@
 import XCTest
 @testable import VunemiHelper
 final class DocumentTests: XCTestCase {
+ func testPointerReadiness() {
+  var i=0
+  XCTAssertFalse(documentPointerReady(read:{nil},pause:{}))
+  XCTAssertFalse(documentPointerReady(read:{CGPoint(x:i,y:0)},pause:{i+=1}))
+  XCTAssertEqual(i,24)
+  i=0
+  XCTAssertTrue(documentPointerReady(read:{CGPoint(x:min(i,3),y:0)},pause:{i+=1}))
+  XCTAssertEqual(i,9)
+ }
+ func testOnlyConfirmedAbsenceAllowsOpen() throws {
+  XCTAssertThrowsError(try uniqueDocumentWindow(nil as [Int]?))
+  XCTAssertThrowsError(try uniqueDocumentWindow([1,2]))
+  XCTAssertNil(try uniqueDocumentWindow([Int]()))
+  XCTAssertEqual(try uniqueDocumentWindow([18]),18)
+ }
+ func testCheckBeforeOpen() throws {
+  let digest="11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437"
+  XCTAssertNoThrow(try checkExistingDocument("new",expectedHash:digest))
+  XCTAssertThrowsError(try checkExistingDocument("changed",expectedHash:digest))
+  XCTAssertThrowsError(try checkExistingDocument(nil,expectedHash:digest))
+ }
  func testSaveRefusesConcurrentDiskOrFieldChanges() throws {
   XCTAssertNoThrow(try requireDocumentSave(expectedField:"old\nnew",currentField:"old\nnew",expectedDiskHash:"before",currentDiskHash:"before"))
   XCTAssertThrowsError(try requireDocumentSave(expectedField:"old\nnew",currentField:"user edit",expectedDiskHash:"before",currentDiskHash:"before"))

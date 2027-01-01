@@ -1,3 +1,4 @@
+import {usesControlOverride} from "./accessibility-settings.js";
 import {launchTool} from "./launch.js";
 import {createWindowReadPermission,preparedWindowReadIdentity} from "./read-permission.js";
 import {createDocumentMoveTools} from './document-move.js';
@@ -246,7 +247,7 @@ export function createDesktopTools({ helper, onPermissionNeeded, onScreenPermiss
     if (accessibility) return;
     onPermissionNeeded?.();
     throw new Error(
-      t("mac.desktop.noPermission"),
+      usesControlOverride() ? t("connectors.controlOverride") : t("mac.desktop.noPermission"),
     );
   }
 

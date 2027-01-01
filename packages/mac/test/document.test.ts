@@ -8,14 +8,35 @@ import {createHash} from 'node:crypto';
 import {createDesktopTools,Helper} from '../src/index.js';
 import type {ToolContext,DesktopEvidence} from '@vunemi/agent-core';
 const hash=(v:string)=>createHash('sha256').update(v).digest('hex');
-it.each(['deferred-intent','normal','alias','resume','changed','reject-save','bad-disk','bad-native','unknown-save'] as const)('opens and saves exact background document safely: %s',async mode=>{
+it.each(['human','slow-consent','consent-edit','denied','moving','preflight','unsettled','disk-edit','deferred-intent','normal','alias','resume','changed','reject-save','bad-disk','bad-native','unknown-save'] as const)('opens and saves exact background document safely: %s',async mode=>{
  const dir=await realpath(await mkdtemp(join(tmpdir(),'vunemi-document-'))),path=join(dir,'fixture.txt');await writeFile(path,'old\n');
  let value='old\n',appends=0,saves=0;const receipts:DesktopEvidence[]=[];
  class Native extends Helper {
   constructor(){super('/external-boundary');}
   override async permissions(){return {accessibility:true,screenRecording:false,calendars:false,reminders:false};}
-  override async call(op:string,args:Record<string,unknown>={}){
+  override async call(op:string,args:Record<string,unknown>={},opts:{timeoutMs?:number}={}){
+   if(op==='background_open_document'){
+    expect(args.prepareSave).toBe(true);
+    expect(opts.timeoutMs).toBe(150_000);
+    if(mode==='slow-consent'||mode==='consent-edit'){
+     vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+     try {
+      const response=new Promise<void>((resolve,reject)=>{
+       const expiry=setTimeout(()=>reject(Error('permission timed out')),opts.timeoutMs);
+       setTimeout(()=>{clearTimeout(expiry);resolve()},75_000);
+      });
+      await vi.advanceTimersByTimeAsync(65_000);
+      expect([appends,saves]).toEqual([0,0]);
+      if(mode==='consent-edit')await writeFile(path,'edited during consent');
+      await vi.advanceTimersByTimeAsync(10_000);
+      await response;
+     } finally {vi.useRealTimers()}
+    }
+    if(mode==='denied'||mode==='moving')return {status:'rejected',noInputSent:true,detail:mode==='denied'?'TextEdit Automation permission is required. No input sent.':'Pointer did not settle. No input sent.'};
+   }
    const observation=()=>({pid:42,bundleId:'com.apple.TextEdit',processStartedAt:100,windowId:9,windowTitle:'fixture.txt',documentPath:mode==='alias'?path.replace('/private/','/'):path,controlMode:'backgroundStrict',snapshotId:'observed',targets:[{ref:1,label:value,value,role:'AXTextArea',backgroundActions:['set-value']}]});
+   if(op==='background_open_document'&&mode==='unsettled')return {status:'rejected',noInputSent:true,detail:'Opened document identity did not settle; no input sent.'};
+   if(op==='background_open_document'&&mode==='preflight'&&args.expectedHash===hash('old\n'))return {status:'rejected',noInputSent:true,detail:'Document has unsaved changes. No input sent.'};
    if(op==='background_open_document')return {...observation(),foregroundBefore:7,foregroundAfter:7,foregroundChanged:false};
    if(op==='background_set_value'){expect(args.expectedValue).toBe(value);value=String(args.text);appends++;return {...observation(),...(mode==='bad-native'?{documentPath:'/private/tmp/wrong.txt'}:{}),status:'verified',operationId:'append-op',foregroundChanged:false};}
    if(op==='background_save_document'){
@@ -34,6 +55,15 @@ it.each(['deferred-intent','normal','alias','resume','changed','reject-save','ba
   }
   let intentCalled=false,releaseIntent!:()=>void;const intentGate=new Promise<void>(resolve=>{releaseIntent=resolve;});
   const context:ToolContext={recordDesktopAppendIntent:()=>{intentCalled=true;return mode==='deferred-intent'?intentGate:undefined;},signal:new AbortController().signal,userGoal:`TextEdit arka planda ${path} belgesine "new" ekle ve kaydet.`,handoff:async()=>false,offerUndo(){},attach(){},recordDesktopEvidence:e=>receipts.push(e),desktopDocumentState:()=>({receipts:receipts.slice(),uncertain:false})} as ToolContext;
+  if(mode==='human'||mode==='consent-edit'||mode==='denied'||mode==='moving'||mode==='preflight'||mode==='unsettled'||mode==='disk-edit'){
+   const args={path,text:'new'};
+   await tool!.check!(args);
+   if(mode==='human')value='unsaved user edit';
+   else if(mode==='disk-edit')await writeFile(path,'changed on disk');
+   await expect(tool!.run(args,context)).rejects.toThrow(mode==='denied'?/Automation permission/:mode==='moving'?/Pointer did not settle/:mode==='unsettled'?/did not settle/:/changed|unsaved/);
+   expect(appends).toBe(0);expect(saves).toBe(0);
+   return;
+  }
   const result=tool!.run({path,text:'new'},context);
   if(mode==='deferred-intent'){await vi.waitFor(()=>expect(intentCalled).toBe(true));expect(appends).toBe(0);expect(saves).toBe(0);releaseIntent();}
   if(mode==='changed'||mode==='reject-save'||mode==='bad-disk'||mode==='bad-native'||mode==='unknown-save'){

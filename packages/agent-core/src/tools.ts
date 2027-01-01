@@ -190,6 +190,10 @@ export interface ToolDef<Args = Record<string, unknown>> {
    * under an automatic policy. The policy and taint checks run every call.
    */
   approvalScope?(args: Args): string | undefined;
+  /** Metadata only, scoped to currently readable, regular files. */
+  readRevision?(path:string): string | undefined;
+  /** Broker-backed readers still spend their exact prepared handle on a cache hit. */
+  consumeRead?(args:Args,revision:string,callId:string,signal:AbortSignal):Promise<void>;
   /** Canonical identity from the file tool, not an access grant; may throw on refused paths. */
   resolveFile?(args: Args): string;
   /** Show the existing "approve for this conversation" choice for this scope. */

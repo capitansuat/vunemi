@@ -248,3 +248,13 @@ it("does not extend when a second reading is falling or unavailable", async () =
     expect(result.fallback).toBeUndefined();
   }
 });
+
+it.each([1,2,4,null])("limits cold 35.9 GB Qwen recovery at pressure %s",async pressure=>{
+ const available=vi.fn(async()=>35.9e9);
+ const manager=new ModelManager({reader:{...reader,available,pressure:async()=>pressure,rss:async()=>null},totalMemory:64*GB});
+ const req={chat:true,wanted:65536,need:(n:number)=>35075050016+GB/2+n*20480};
+ const result=await manager.fit(req);
+ expect(result.context).toBe(pressure===1?32768:8192);
+ expect(result.fallback).toBe(pressure===1?8192:undefined);
+ expect((await manager.fit({...req,chat:false})).context).toBe(8192);
+});

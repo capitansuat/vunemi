@@ -53,7 +53,7 @@ it.each(["cancel","edited"])("never executes the original plan after %s",async k
   expect(r.status).toBe("stopped");
   expect(run).not.toHaveBeenCalled();
 });
-it("resumes an interrupted read from its matching checkpoint",async()=>{
+it("refreshes the directory listing after an interruption",async()=>{
   const {opts,events,run}=fixture();
   const signal=new AbortController();
   const interrupted=await runAgent({...opts,signal:signal.signal,emit:e=>{
@@ -65,7 +65,7 @@ it("resumes an interrupted read from its matching checkpoint",async()=>{
   const resumeTask=tasksFromEvents(events)[0]!;
   const result=await runAgent({...opts,goal:"continue",resumeTask,history:interrupted.messages});
   expect(result.status).toBe("done");
-  expect(run).toHaveBeenCalledTimes(2);
+  expect(run).toHaveBeenCalledTimes(3);
   expect(result.messages.at(-1)?.content).toContain("Guide.pdf");
 });
 it("fails closed on a missing second document and never asks the model to fill in gaps",async()=>{
@@ -101,4 +101,20 @@ it("shows folder results once in the same step as the corrected response",async(
   const messages=events.filter(e=>e.type==="message.delta");
   expect(messages).toHaveLength(1);
   expect(messages[0]).toMatchObject({text:expect.stringMatching(/PDF.*2.*MD.*3.*Friday\./s)});
+});
+
+it("withholds invented totals and percentages from the UI, reuses the checked reads",async()=>{
+  const {opts,events,run}=fixture();
+  run.mockResolvedValueOnce("2").mockResolvedValueOnce("3").mockResolvedValueOnce("Wednesday cancelled. Friday confirmed.").mockResolvedValueOnce("Paid 34; unpaid 9");
+  const replies=["34 paid, 9 unpaid. Total 51 (66.7% paid).","34 paid, 9 unpaid."];
+  const result=await runAgent({...opts,automaticOutputChecks:true,goal:analysis.replace("compare delivery dates","summarize the payment figures"),model:{id:"local",chat:async(_,chunk)=>{
+    const text=replies.shift()!;
+    chunk({kind:"text",text});
+    return {text,toolCalls:[],usage:{promptTokens:1,completionTokens:1,ttftMs:null,tokensPerSec:null}};
+  }}});
+  expect(result.status,result.detail).toBe("done");
+  expect(replies).toHaveLength(0);
+  expect(run).toHaveBeenCalledTimes(4);
+  expect(events.filter(e=>e.type==="message.delta")).toMatchObject([{text:expect.stringContaining("34 paid, 9 unpaid.")}]);
+  expect(JSON.stringify(result.messages)).not.toContain("Total 51");
 });

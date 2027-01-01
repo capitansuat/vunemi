@@ -1,5 +1,5 @@
 import {checkedPublishers,mixedResearch,rankVerdict} from "./mixed-research.js";
-import {acceptedOrder,evidenceTitle,replyTitle,dateIssue,enabled,evidenceInputs,evidenceText,jsonCall,orderReads,synthesize} from "./evidence-plan.js";
+import {acceptedOrder,evidenceTitle,replyTitle,dateIssue,factIssue,enabled,evidenceInputs,evidenceText,jsonCall,orderReads,synthesize} from "./evidence-plan.js";
 import {folderPlan,planEnabled,planLabel,plannedId,priorResult,readPlanTitles} from "./folder-plan.js";
 import {briefRequest,writeBrief} from "./web-brief.js";
 import {comparisonRequest,discover,compareWeb} from "./web-comparison.js";
@@ -505,7 +505,7 @@ export function composeReadPlan(opts: StandaloneTableOptions & Pick<RunOptions,"
   if(!standalone(current))return;
   const plan=folderPlan(task?.goal??opts.goal);
   if(!plan || !planEnabled(plan,opts.tools))return;
-  if(task && (!(isResumeCommand(opts.goal)||isModelSwitchCommand(opts.goal)) ||
+  if(task && (!(isResumeCommand(opts.goal)||isModelSwitchCommand(opts.goal)||opts.goal===t("app.recovery.goal")) ||
     task.operations.some(o=>o.actionClass!=="read") ||
     !task.operations.some(o=>o.callId.startsWith(o.runId+".read.")) ||
     (task.planAccepted && JSON.stringify(task.steps.map(s=>s.title))!==JSON.stringify(readPlanTitles(plan)))))return;
@@ -536,14 +536,14 @@ export function localTableJob(opts:Pick<RunOptions,"goal"|"tools"|"planEveryTask
   if (!opts.automaticOutputChecks || opts.planEveryTask || opts.unattended || opts.standingGrant ||
       opts.quotedSource || opts.onlySources || opts.attachments?.length ||
       opts.mentions?.length || opts.openPage) return null;
-  // Rebuild from source only on an explicit continuation before any mutation.
-  // A changed source must not be combined with a stale partial total.
+  // Re-list and re-authorize before any mutation. The desktop's encrypted
+  // journal can supply unchanged CSV bytes after current descriptor validation.
   const previous=opts.resumeTask;
   if(previous && (!["stopped","interrupted","failed"].includes(previous.status) || previous.planAccepted ||
      !previous.operations.length || previous.operations.some(op=>op.actionClass!=="read" ||
        !["files_list","files_read"].includes(op.tool)) ||
      !(opts.goal===previous.goal || opts.goal===t("app.recovery.goal") ||
-       isResumeCommand(opts.goal)))) return null;
+       isResumeCommand(opts.goal)||isModelSwitchCommand(opts.goal)))) return null;
   const job=tableJob(previous?.goal??opts.goal);
   if (!job || outcomeWorkflow(opts.goal) || !opts.tools.get("files_list") || !opts.tools.get("files_write")) return null;
   const checks=opts.tools.get("files_read")?.parameters.properties?.checks;
@@ -703,7 +703,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   const grouped = !direct && opts.lightChat && model.id.startsWith("vunemi:") && standalone(opts)
     ? groupRequest(opts.goal,now()) : undefined;
   const resumeEvidence=opts.resumeTask?.planAccepted && ["stopped","interrupted","failed"].includes(opts.resumeTask.status) &&
-    (isResumeCommand(opts.goal)||isModelSwitchCommand(opts.goal)) &&
+    (isResumeCommand(opts.goal)||isModelSwitchCommand(opts.goal)||opts.goal===t("app.recovery.goal")) &&
     opts.resumeTask.operations.every(o=>o.actionClass==="read" && !["unknown","rejected"].includes(o.status) && o.callId.startsWith(o.runId+".evidence.")) &&
     opts.resumeTask.operations.some(o=>o.status==="completed") ? opts.resumeTask : undefined;
   const boundReads=opts.automaticOutputChecks && standalone({...opts,openPage:undefined,resumeTask:resumeEvidence?undefined:opts.resumeTask}) &&
@@ -728,6 +728,12 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   // A continuation's "continue" must not drop the original task's control
   // constraints. Also filter cached/previously opened definitions this turn.
   const toolGoal = opts.resumeTask?.goal ?? opts.goal;
+  // Arithmetic requests stay on their existing route. Ordinary document
+  // summaries must not silently add totals, ratios or calendar assumptions.
+  const sourceSummary=composed?.interpret && opts.automaticOutputChecks &&
+    /\bsummari[sz]e\b|özetle/iu.test(toolGoal) &&
+    !/\b(?:calculate|compute|sum|total|percentage|average|difference|ratio|how many)\b|hesapla|toplam|ortalama|yüzde|oranı/iu.test(toolGoal);
+
   const intent = taskIntent(toolGoal);
   if (intent.blocked) {
     opts = {...opts, subtasks: false, subagentModel: undefined, rangeFallbackModel: undefined};
@@ -741,9 +747,16 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   const stopWithReason = (reason: string): void => { terminalStop = reason; approvalRejected = true; };
   // Broker transport preserves the localized message but not Error subclasses.
   // Only a trusted file mutation can stop this run on a verification conflict.
-  function stopOnFileConflict(name: string, message: string) {
-    if ((name === "files_edit" || name === "files_write") && message === t("files.targetChanged"))
-      stopWithReason(message);
+  const conflicts=new Set<string>();
+  function stopOnConflict(call:ToolCall, message:string){
+    const file=["files_edit","files_write"].includes(call.name) && message===t("files.targetChanged");
+    const browser=call.name==="browser_step" && /(?:Browser target changed|Selected tab changed|Target not verified|tab not verified)/i.test(message);
+    const desktop=["desktop_background_document","desktop_document_move"].includes(call.name) &&
+      /changed|stale|takeover|no longer|unsaved|identity mismatch|document identity is unavailable|document identity did not settle/i.test(message);
+    if(file || browser || desktop){
+      conflicts.add(call.id);
+      stopWithReason(file?message:t("agent.changedTarget"));
+    }
   }
   const neverRuns = (tool: ToolDef, actionClass: ActionClass): boolean =>
     opts.unattended === true && UNATTENDED_NEVER.has(actionClass) && !(actionClass === "outbound" && opts.standingGrant?.covers(tool.name));
@@ -1047,6 +1060,26 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   /** Travel options reached the user's cards in this run: they choose before any site is opened. */
   let travelShown = false;
   const table = localTableJob(opts);
+  const retained=new Map<string,{revision:string;value:string}>();
+  const observed=new Map<string,string>();
+  // Historical receipts are inputs to a new authorized read, never new approvals.
+  function retainDocument(task:TaskRecord,index:number,prior:ReturnType<typeof priorResult>){
+    const step=task.steps[index];
+    if(!prior || (task.planAccepted && (step?.status!=="completed" ||
+        !step.receipts.some(r=>r.callId===prior.id))))return;
+    const evidence=task.operations.find(o=>o.callId===prior.id && o.status==="completed" &&
+      o.tool==="files_read" && o.actionClass==="read")?.fileEvidence;
+    const body=prior.value.match(/^<untrusted_content source="files_read">\n([\s\S]+)\n<\/untrusted_content>$/u)?.[1];
+    if(evidence?.kind==="source-read" && evidence.revision && body && body.length<=12000 &&
+       !body.includes("[Showing characters") && !body.includes("characters trimmed …]"))
+      retained.set(evidence.path,{revision:evidence.revision,value:body});
+  }
+  const revision=(path:string)=>{
+    const reader=tools.get("files_read");
+    if(reader?.actionClass==="read" && tools.sourceOf("files_read")==="files:read")
+      return reader.readRevision?.(path);
+    return undefined;
+  };
   const research=table?null:sourceResearch(opts);
   const tableCalls=new Map<ToolCall,{publicRead?:PublicRead;raw?:string;beginNext?:()=>Promise<void>}>();
   let reportTarget:string|undefined;
@@ -1058,6 +1091,45 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     ? research.documents.length + 4
     : research?.kind === "web" ? 5 : research?.kind === "energy" ? 30 : 13;
   try {
+    // An explicit continuation after a takeover is inspection-only. Do not
+    // resurrect a pending edit, an old tab binding or a previous approval.
+    const conflict=opts.resumeTask?.operations.findLast(op=>op.targetChanged &&
+      (op.status==="failed" || op.status==="unknown") && opts.resumeTask!.runIds.includes(op.runId));
+    if(conflict){
+      const prompt=t("agent.changedTarget");
+      if(!opts.requestChoice || opts.unattended || opts.standingGrant || opts.onlySources || signal.aborted)
+        return finish("stopped",prompt);
+      const browser=conflict.tool==="browser_step";
+      const desktop=["desktop_document_move","desktop_background_document"].includes(conflict.tool);
+      const inspect=t("agent.inspectTarget");
+      const options=[...(browser?[inspect+" · Google Chrome",inspect+" · Safari"]:[inspect]),
+        t("agent.skipTarget"),t("agent.cancelTarget")];
+      const stepId=runId+".inspect", callId=stepId+".choice";
+      const card:ChoiceCard={kind:"choice",question:prompt,options,allowOther:false};
+      emit({type:"step.started",runId,stepId,index:0,at:now()});
+      emit({type:"choice.asked",runId,stepId,callId,card,at:now()});
+      checkpoint();
+      const {index}=await Promise.race([opts.requestChoice({callId,card}),abortPromise(signal)]);
+      if(index===undefined || !Number.isInteger(index) || !options[index])return finish("stopped",prompt);
+      emit({type:"choice.answered",runId,callId,index,text:options[index]!,at:now()});
+      if(index===options.length-1)return finish("stopped",prompt);
+      if(index===options.length-2)return finish("stopped",t("agent.skippedTarget"));
+      const name=browser?"browser_tabs":desktop?"desktop_windows":"files_read";
+      const source=browser?"apps:request":desktop?"desktop:read":"files:read";
+      if(tools.get(name)?.actionClass!=="read" || tools.sourceOf(name)!==source ||
+          (!browser && !desktop && (!conflict.filePath || !["files_write","files_edit"].includes(conflict.tool))))
+        return finish("stopped",prompt);
+      const args=browser?{browser:index===0?"Google Chrome":"Safari"}:desktop?
+        {app:"com.apple.TextEdit",match:"exact"}:{path:conflict.filePath};
+      const call={id:stepId+".read",name,argumentsText:JSON.stringify(args)};
+      convo.push({role:"assistant",content:"",toolCalls:[call]});
+      checkpoint();
+      const output=await handleCall(call,stepId);
+      convo.push({role:"tool",content:output,toolCallId:call.id,toolName:name});
+      checkpoint();
+      const read=trackedTasks.find(task=>task.activeRunId===runId)?.operations.find(o=>o.callId===call.id);
+      return finish("stopped",read?.status==="completed"?t("agent.specifyTarget"):prompt);
+    }
     if(boundReads){
       if(boundReads.length+2+Number(boundReads.some(s=>s.navigate))>maxSteps)return finish("max_steps","Insufficient steps for evidence checks.");
       const goal=await redactText(resumeEvidence?.goal??opts.goal);
@@ -1067,7 +1139,11 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       await holdIfPaused();
       signal.throwIfAborted();
       const menu=await Promise.all(boundReads.map(async s=>({...s,label:await redactText(s.label)})));
-      const order=resumeEvidence?acceptedOrder(resumeEvidence.steps.map(s=>s.title),boundReads):await orderReads(analyze,goal,menu);
+      // Independent literal files already have an unambiguous request order.
+      // Keep plan approval, per-call policy and grounded synthesis unchanged.
+      const localOrder=boundReads.every(s=>s.name==="files_read") && tools.get("files_read")?.readRevision;
+      const order=resumeEvidence?acceptedOrder(resumeEvidence.steps.map(s=>s.title),boundReads)
+        :localOrder?boundReads.map((_,i)=>i):await orderReads(analyze,goal,menu);
       if(!order)return finish("stopped","The approved sources changed. Start a new request.");
       const reads=order.map(i=>boundReads[i]!);
       const titles=[...reads.map(evidenceTitle),replyTitle];
@@ -1095,16 +1171,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
         if(resumeEvidence && item.name==="files_read"){
           const prior=priorResult(resumeEvidence,opts.history??[],{name:"files_read",path:item.args.path!},index,
             (owner,i)=>owner+".evidence."+i+".call");
-          const previous=resumeEvidence.steps[index]!;
-          const body=prior?.value.match(/^<untrusted_content source="files_read">\n([\s\S]+)\n<\/untrusted_content>$/u)?.[1];
-          if(prior && body && body.length<=12000 && previous.status==="completed" &&
-             previous.receipts.some(r=>r.callId===prior.id) && !body.includes("[Showing characters") && !body.includes("characters trimmed …]")){
-            const text=evidenceText(item,await redactText(body));
-            if(!text || documents.join("").length+text.length>30000)return finish("failed","Invalid retained evidence.");
-            documents.push(text);
-            planReceipts.push(prior.id);
-            continue;
-          }
+          retainDocument(resumeEvidence,index,prior);
         }
         if(item.navigate){
           const nav={id:stepId+".navigate",name:"page_goto",argumentsText:JSON.stringify({url:item.url,purpose:"research",new_tab:true})};
@@ -1141,6 +1208,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       }
       await holdIfPaused();
       signal.throwIfAborted();
+      for(const [path,id] of observed)if(revision(path)!==id)return finish("stopped",t("files.targetChanged"));
       stepId=runId+".evidence.answer";
       emit({type:"step.started",runId,stepId,index:reads.length+1,at:now()});
       const labels=order.map(i=>{
@@ -1185,11 +1253,13 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
         if(signal.aborted)return finish("stopped","Stopped by user.");
         if(!planEnabled(composed,tools))return finish("failed","Read tool unavailable.");
         const stepId=runId+".read."+index;
-        const prior=opts.resumeTask && priorResult(opts.resumeTask,opts.history??[],step,index);
+        // Folder membership is volatile. Always re-list and re-project it.
+        if(opts.resumeTask && step.name==="files_read")
+          retainDocument(opts.resumeTask,index,priorResult(opts.resumeTask,opts.history??[],step,index));
         const call={id:plannedId(runId,index),name:step.name,argumentsText:JSON.stringify({path:step.path})};
         emit({type:"step.started",runId,stepId,index,at:now()});
-        let value=prior?.value;
-        if(!prior){
+        let value:string|undefined;
+        {
           convo.push({role:"assistant",content:"",toolCalls:[call]});
           checkpoint();
           projection=step.name==="files_list"?{id:call.id,query:step.query}:undefined;
@@ -1210,7 +1280,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
           if(!value || !/^\d+$|^```/u.test(value))return finish("failed","Invalid folder response.");
           answers.push(planLabel(step)+"\n"+value);
         }
-        const id=prior?.id??call.id;
+        const id=call.id;
         planReceipts.push(id);
         const task=trackedTasks.find(t=>t.activeRunId===runId)!;
         if(task.planAccepted && (!composed.interpret || index+1<titles.length)){
@@ -1234,8 +1304,9 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       }
       // Each receipt below identifies a tool result, never an instruction from a document.
       if(answers.length)evidencePrefix=answers.join("\n\n")+"\n\n";
+      for(const [path,id] of observed)if(revision(path)!==id)return finish("stopped",t("files.targetChanged"));
       const labels=composed.steps.map((s,i)=>planReceipts[i]+" = "+planLabel(s));
-      convo.push({role:"user",content:"[Vunemi] Reads complete. Vunemi displays the exact folder counts and file names separately. Answer only the remaining questions about document contents, in the request language. Use the retrieved evidence. Do not repeat the folder results or call any tools.\n"+labels.join("\n")});
+      convo.push({role:"user",content:"[Vunemi] Reads complete. Vunemi displays the exact folder counts and file names separately. Answer only the remaining questions about document contents, in the request language. Use the retrieved evidence. "+(sourceSummary?"Only quote the reported figures. Do not add totals, percentages or durations. Weekday names alone do not establish elapsed time. ":"")+"Do not repeat the folder results or call any tools.\n"+labels.join("\n")});
       toolSpecs=[];
     }
     if (mixed) {
@@ -2223,7 +2294,11 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     const task=trackedTasks.find(t=>t.activeRunId===runId);
     if (!task || quotedSource || unverifiedFiles.size || requestedTextOutputs.length ||
         outcomePlan || desktopWorkflow || officeEdit || actionPermissionQuestion(text)) return;
-    if(checkedTexts.length && task.operations.every(o=>["files_read","files_list","guide"].includes(o.tool)) &&
+    if(sourceSummary && checkedTexts.length && checkedTexts.length===composed?.steps.filter(s=>s.name==="files_read").length){
+      const issue=factIssue(text,checkedTexts.join("\n"));
+      if(issue)return issue;
+    }
+    if(checkedTexts.length && task.operations.every(o=>["files_read","files_list","guide","task_update"].includes(o.tool)) &&
        /\b(?:when|day|date|why|weekday|delay|delayed|friday)\b|tarih|gecik|neden/iu.test(toolGoal)){
       const problem=dateIssue(text,checkedTexts.join("\n"));
       if(problem)return problem;
@@ -2252,7 +2327,10 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
         }),
         ...shown().slice(opts.history?.length ?? 0),
       ] : shown();
-    const messages: ChatMessage[] = [{ role: "system", content: requestSystem }, ...visible];
+    const messages: ChatMessage[] = [{ role: "system", content: requestSystem }, ...visible.map(m=>
+      composed && opts.resumeTask && m.role==="tool" && opts.resumeTask.operations.some(op=>
+        op.callId===m.toolCallId && (op.tool==="files_read" || op.tool==="files_list"))
+        ? {...m,content:"[Previous observation superseded]"} : m)];
     let requestTools=lightChat ? [] : simpleFileMode ? toolSpecs.filter(t=>directFileTools.has(t.name)||t.name==="task_update") : fileTaskMode ? toolSpecs.filter(t=>directFileTools.has(t.name)||["task_update",TOOL_RUN,TOOLS_OPEN].includes(t.name)) : toolSpecs;
     const task=trackedTasks.find(t => t.activeRunId === runId);
     if (task && !lightChat && !simpleFileMode && !fileTaskMode &&
@@ -2741,7 +2819,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       if(signal.aborted)throw signal.reason ?? new Error("Stopped.");
       if(!registrationValid() || (!offer && tools.isSwitchedOff(tool.name)))
         return fail(call,"The connection changed while validating this action. Nothing was done; no card was shown.",false);
-      if (why) stopOnFileConflict(tool.name, why);
+      if (why) stopOnConflict(call, why);
       if (why) return fail(call, `${quoted(tool, why)} Nothing was done; no card was shown.`, false, !backgroundMutation(call.name, toolGoal));
     }
     // Made from what the check found: only now is there something true to show.
@@ -2941,7 +3019,19 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       let fileReview: {version:1;fingerprint:string;mode:"independent"|"reused"}|undefined;
       if (overlap && actionClass==="read" && !tool.saves && !tool.takesForeground && !tool.ephemeral &&
           !tool.taskPermission && !tool.alwaysAsk && !offer && !signal.aborted) overlap();
-      const raw = await redact(await tool.run(parsed.value as Record<string, unknown>, { signal, ...(evidenceCapture?.id===call.id && evidenceCapture.url && (evidenceCapture.research?{expectedResearchUrl:evidenceCapture.url}:{expectedPageUrl:evidenceCapture.url})), ...(projection?.id===call.id && tool.name==="files_list" && {folderQuery:projection.query}), ...(call.id===runId+".folder.call" && tool.name==="files_list" && {folderQuery:(folder??mixed)?.query}), ...(adaptedBackground && tool.name==="desktop_background_describe" && {includeButtonBounds:true}), ...(tableCapture?.publicRead && {publicRead:tableCapture.publicRead}), callId:call.id, recordOutcomeEvidence, recordDesktopEvidence, recordDesktopAppendIntent:()=>{if(tool.name!=='desktop_background_document')throw Error('Invalid document intent source.');emit({type:'desktop.append-intent',runId,callId:call.id,at:now()});}, desktopDocumentState:()=>{
+      // Reuse only after normal preparation, authorization, pause and grant checks.
+      if(table && tool.name==="files_write"){
+        // Approval may have been left open while another app edited a source.
+        for(const [path,id] of observed)if(revision(path)!==id)throw Error(t("files.targetChanged"));
+      }
+      const inputPath=tool.name==="files_read" && actionClass==="read" && (batchSource || boundReads || composed)
+        ? fileCalls.get(call.id)?.path : undefined;
+      const before=inputPath?revision(inputPath):undefined;
+      const savedRead=inputPath?retained.get(inputPath):undefined;
+      const cached=before && savedRead?.revision===before ? savedRead.value : undefined;
+      if(cached && before && tool.consumeRead)
+        await tool.consumeRead(parsed.value as Record<string,unknown>,before,call.id,signal);
+      const raw = cached ? await redact(cached) : await redact(await tool.run(parsed.value as Record<string, unknown>, { signal, ...(evidenceCapture?.id===call.id && evidenceCapture.url && (evidenceCapture.research?{expectedResearchUrl:evidenceCapture.url}:{expectedPageUrl:evidenceCapture.url})), ...(projection?.id===call.id && tool.name==="files_list" && {folderQuery:projection.query}), ...(call.id===runId+".folder.call" && tool.name==="files_list" && {folderQuery:(folder??mixed)?.query}), ...(adaptedBackground && tool.name==="desktop_background_describe" && {includeButtonBounds:true}), ...(tableCapture?.publicRead && {publicRead:tableCapture.publicRead}), callId:call.id, recordOutcomeEvidence, recordDesktopEvidence, recordDesktopAppendIntent:()=>{if(tool.name!=='desktop_background_document')throw Error('Invalid document intent source.');emit({type:'desktop.append-intent',runId,callId:call.id,at:now()});}, desktopDocumentState:()=>{
         const operations=trackedTasks.find(t=>t.activeRunId===runId)?.operations??[];
         return {receipts:operations.filter(o=>o.status==='completed'&&o.desktopEvidence).map(o=>o.desktopEvidence!),uncertain:operations.some(o=>o.status==='unknown'&&(o.tool!=='desktop_background_document'||o.desktopAppendPending)&&!operations.some(r=>r.parentCallId===o.callId&&r.desktopEvidence?.kind==='verified-append'))};
       },
@@ -2955,6 +3045,10 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
         opts.taskPermissions!.store.assert(permissionTicket);
         if(!await tool.taskPermission!.revalidate(parsed.value as never,scoped!.descriptor,{runId,signal,userGoal:toolGoal,assertToolActive:()=>{opts.taskPermissions!.store.assert(permissionTicket!);if(signal.aborted||!registrationValid())throw new Error('Read no longer active.');}}))throw new Error('Read target changed; result discarded.');
         opts.taskPermissions!.store.assert(permissionTicket);
+      }
+      if(before && inputPath){
+        if(revision(inputPath)!==before)throw Error(t("files.targetChanged"));
+        observed.set(inputPath,before);
       }
       if (actionClass === "read" && tool.name !== "files_read" && !isTrackingTool(tool.name) && !["files_list","files_find"].includes(tool.name)) {
         const candidate=(parsed.value as {path?:unknown}).path;
@@ -3049,7 +3143,8 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       const fileEvidence=craftPaths.length ? {path:craftPaths[0]!,paths:craftPaths,kind:"write" as const} : file && (["files_write","files_edit"].includes(file.tool)
         ? {path:file.path,kind:"write" as const}
         : file.tool==="files_read" && !trackedTasks.some(t=>t.outputs.some(o=>o.kind==="file"&&o.path===file.path))
-          ? {path:file.path,kind:"source-read" as const}
+          ? {path:file.path,kind:"source-read" as const,...(before && {revision:before}),
+             ...(cached && {reused:true})}
           : file.tool==="files_read" && verifiedFileRead
             ? {path:file.path,kind:"verified-read" as const,checks:structuredClone((parsed.value as {checks:Record<string,unknown>}).checks),...(fileReview && {review:fileReview})} : undefined);
       const nextCursorHash=actionClass==="read" && !isTrackingTool(tool.name)
@@ -3083,7 +3178,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     } catch (err) {
       if (signal.aborted) throw err;
       const message = await redact(err instanceof Error ? err.message : String(err));
-      stopOnFileConflict(tool.name, message);
+      stopOnConflict(call, message);
       if (call.name === "calendar_events") {
         calendarReadSucceeded = false;
         calendarReadError = message;
@@ -3093,7 +3188,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       if (deliveryUnknown && opts.standingGrant) { opts.standingGrant.onUncertain?.(); stopWithReason(t("agent.grantUncertain", { tool: call.name })); }
       // What happened is unknown, so whatever comes next is the user's call again.
       if (deliveryUnknown && approvedAll.size > 0) { approvedAll.clear(); emit({ type: "approval.all_ended", runId, at: now() }); }
-      emit({ type: "tool.finished", runId, callId: call.id, ok: false, output, ...(deliveryUnknown?{deliveryUnknown:true as const}:actionClass === "read" && !(err instanceof Error && "retryable" in err && err.retryable===false) ? {retryable:true} : {}), durationMs: now() - started });
+      emit({ type: "tool.finished", runId, callId: call.id, ok: false, output, ...(conflicts.has(call.id)&&{targetChanged:true as const}), ...(deliveryUnknown?{deliveryUnknown:true as const}:actionClass === "read" && !(err instanceof Error && "retryable" in err && err.retryable===false) ? {retryable:true} : {}), durationMs: now() - started });
       return output;
     } finally {if(permissionTicket)opts.taskPermissions!.store.finish(permissionTicket);}
   }
@@ -3297,7 +3392,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       calendarReadSucceeded = false;
       calendarReadError = output;
     }
-    emit({ type: "tool.finished", runId, callId: call.id, ok: false, output, ...(retryable && { retryable: true }), durationMs: 0 });
+    emit({ type: "tool.finished", runId, callId: call.id, ok: false, output, ...(conflicts.has(call.id)&&{targetChanged:true as const}), ...(retryable && { retryable: true }), durationMs: 0 });
     return output;
   }
 }

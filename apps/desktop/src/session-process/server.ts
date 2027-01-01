@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {AgentSession,type SessionOptions} from '../main/session.js';
 import {setLocale,isLocale} from '@vunemi/i18n';
-import {Roots} from '@vunemi/files';
+import {Roots,readRevision} from '@vunemi/files';
 import {ToolRegistry,TaskPermissionStore,copyQuotedSource,foldTasks,type TaskRecord,type ApproveAllCover,type ChatModel,type ChatRequest,type ToolContext,type ToolDef,type AgentEvent,type OutputKeeper,type TaskPermissionEpoch} from '@vunemi/agent-core';
 import {SESSION_COMMANDS,sessionError,fromSessionError,type SessionConfiguration,type SessionState,type SessionService,type SessionContextMethod} from '../shared/session-coordinator.js';
 /**
@@ -39,6 +39,13 @@ export function serveSessionCoordinator(port:SessionWorkerPort):()=>void{
   const argsFor=(args:object,goal?:string)=>[meta.definition.name,handle(args).id,args,goal];
   const proxy:ToolDef={...meta.definition,...(meta.wantedFor&&{wantedFor:new RegExp(meta.wantedFor.source,meta.wantedFor.flags)}),...(meta.avoidFor&&{avoidFor:new RegExp(meta.avoidFor.source,meta.avoidFor.flags)}),
    preview:async args=>{const h=handle(args);if(!h.prepared)h.prepared=await rpc('tool.prepare',argsFor(args));if(meta.definition.previewAfterCheck)return (await rpc('tool.preview',argsFor(args)))??undefined;return h.prepared.preview;},
+   ...(meta.source==="files:read" && meta.definition.name==="files_read" && {
+     readRevision:(path:string)=>fileRoots?readRevision(fileRoots,path):undefined,
+     consumeRead:async(args:Record<string,unknown>,revision:string,callId:string,signal:AbortSignal)=>{
+       const reply=await rpc("tool.run",[...argsFor(args),randomUUID(),{readRevision:revision},callId],signal);
+       if(reply?.reused!==true)throw Error("Read permit expired.");
+     },
+   }),
    classify:args=>{const p=handle(args).prepared;if(!p)throw Error('Tool not prepared.');return p.actionClass;},alwaysAskWhen:args=>handle(args).prepared?.alwaysAsk===true,approvalScope:args=>handle(args).prepared?.scope,resolveFile:args=>{const path=handle(args).prepared?.path;if(path)return path;const access=FILE_ACCESS[meta.definition.name];if(!access||!fileRoots)throw Error('File not prepared.');return fileRoots.resolve(String(args.path??''),access);},
    approveAll:async args=>await rpc('tool.approveAll',argsFor(args)) as ApproveAllCover|null,
    check:async(args,c)=>{if(!handle(args).prepared)handle(args).prepared=await rpc('tool.prepare',argsFor(args),c?.signal);return rpc('tool.check',argsFor(args,c?.userGoal),c?.signal);},

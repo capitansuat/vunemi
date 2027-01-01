@@ -1,4 +1,4 @@
-import { WriteTargets } from "./verified-write.js";
+import { WriteTargets, readRevision } from "./verified-write.js";
 import {createOnlyTools} from "./create-only.js";
 import {createFileReadPermission,assertPreparedFileRead,readPreparedFile} from "./read-permission.js";
 import {safeMoveTool} from './safe-move-tool.js';
@@ -296,6 +296,7 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
     {
       name: "files_read",
       taskPermission:createFileReadPermission(roots),
+      readRevision: (path:string)=>readRevision(roots,path),
       resolveFile(args: {path:string}) { return roots.resolve(args.path, "read"); },
       description: "Read files. checks: nonempty/contains/excludes; rows CSV only; lines omit final newline.",
       parameters: {

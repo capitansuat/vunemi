@@ -150,7 +150,8 @@ export type AgentEvent =
       /** What the call left behind for the user; only on success. */
       produced?: Produced[];
       /** Controller evidence after successful execution and source review; local only. */
-      fileEvidence?: { path: string; paths?:string[]; kind: "source-read" | "write" | "verified-read"; checks?: Record<string, unknown>; review?: {version:1; fingerprint:string; mode:"independent"|"reused"} };
+      targetChanged?:true;
+      fileEvidence?: { path: string; revision?:string; reused?:boolean; paths?:string[]; kind: "source-read" | "write" | "verified-read"; checks?: Record<string, unknown>; review?: {version:1; fingerprint:string; mode:"independent"|"reused"} };
       desktopEvidence?: import('./desktop-progress.js').DesktopEvidence;
       outcomeEvidence?:import('./outcome-evidence.js').OutcomeEvidence;
       durationMs: number;

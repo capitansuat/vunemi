@@ -1554,6 +1554,12 @@ export const messages: Catalogue = {
     backgroundOnlyBlocked: "이 요청에는 백그라운드 제어가 필요합니다. 포커스를 바꿀 수 있는 대체 작업을 차단했으며 입력을 보내지 않았습니다.",
     backgroundAttemptStopped: "백그라운드 제어를 안전하게 완료하지 못했습니다. 작업을 반복하거나 전경으로 전환하지 않았습니다. 계속하기 전에 대상을 확인하세요.",
     navigationSent: "{browser}에 {url} 열기를 요청했습니다.",
+    changedTarget: "대상이 변경되었습니다. 이전 작업은 반복하지 않습니다.",
+    inspectTarget: "현재 상태 읽기",
+    skipTarget: "단계 건너뛰기",
+    cancelTarget: "취소",
+    skippedTarget: "단계를 건너뛰고 관련 작업을 중지했습니다.",
+    specifyTarget: "대상과 작업을 다시 지정하세요.",
     rejectionStopped: "작업이 거부되었습니다. 진행을 중단했습니다.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {
@@ -1885,6 +1891,7 @@ export const messages: Catalogue = {
     helperMissing: "데스크톱 도우미가 빌드되지 않았습니다(`pnpm build:helper`).",
     accessError: "접근 오류",
     accessibilityProbe: "macOS는 손쉬운 사용 권한이 있다고 표시하지만 Vunemi는 앱 창을 읽지 못합니다({probe}). 시스템 설정 목록에서 Vunemi를 −로 제거한 뒤 다시 연결하고 권한을 허용하세요.",
+    controlOverride: "시스템 설정 → 개인정보 보호 및 보안 → System & App Protection Override에서 +를 누르고 권한을 요청한 Vunemi 앱을 선택하세요. Mac 전체를 제어할 수 있는 권한입니다. 허용한 후 앱을 재시작하세요.",
     accessibilityMissing: "Vunemi가 macOS 손쉬운 사용 권한을 사용할 수 없습니다. 연결을 선택하세요. 시스템 설정에서 Vunemi가 이미 켜져 있다면 이전 항목을 −로 제거한 뒤 다시 연결하고 권한을 허용하세요.",
     noPermission: "macOS 권한이 없습니다. 먼저 '{button}'을 누르십시오. 창이 뜨지 않으면 이전에 권한을 거부한 것이므로, 시스템 설정 › 개인정보 보호 및 보안 › {pane}에서 Vunemi를 켜고 Vunemi를 다시 시작하십시오.",
     pane: { accessibility: "손쉬운 사용", calendars: "캘린더", reminders: "미리 알림", automation: "자동화" },

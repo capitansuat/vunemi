@@ -1554,6 +1554,12 @@ export const messages: Catalogue = {
     backgroundOnlyBlocked: "This request requires background control. A fallback that could change focus was blocked; no input was sent.",
     backgroundAttemptStopped: "Background control did not complete safely. No repeat or foreground fallback was sent. Inspect the target before continuing.",
     navigationSent: "Sent {browser} a request to open {url}.",
+    changedTarget: "The target changed. The previous action will not be repeated.",
+    inspectTarget: "Read current state",
+    skipTarget: "Skip step",
+    cancelTarget: "Cancel",
+    skippedTarget: "Step skipped. Dependent actions stopped.",
+    specifyTarget: "Specify the target and action again to continue.",
     rejectionStopped: "The user declined this action. The task was stopped.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {
@@ -1885,6 +1891,7 @@ export const messages: Catalogue = {
     helperMissing: "The desktop helper hasn't been built (`pnpm build:helper`).",
     accessError: "access error",
     accessibilityProbe: "macOS reports an Accessibility grant, but Vunemi cannot read app windows ({probe}). Remove Vunemi from the Accessibility list in System Settings with −, then choose Connect and grant permission again.",
+    controlOverride: "In System Settings → Privacy & Security → System & App Protection Override, choose + and select the requesting Vunemi app. This grants full Mac control. Restart that app after approval.",
     accessibilityMissing: "Vunemi cannot use macOS Accessibility. Choose Connect. If Vunemi already appears enabled in System Settings, remove its old entry with −, then choose Connect and grant permission again.",
     noPermission: "No macOS permission. Press \"{button}\" first; if no prompt appears, the permission was refused before — then turn Vunemi on under System Settings › Privacy & Security › {pane} and restart Vunemi.",
     pane: { accessibility: "Accessibility", calendars: "Calendars", reminders: "Reminders", automation: "Automation" },

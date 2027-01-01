@@ -128,3 +128,22 @@ it("refuses to overwrite a file changed during approval across the session broke
     expect(readFileSync(path,"utf8")).toBe("user revision");
   } finally {rmSync(root,{recursive:true,force:true});}
 });
+
+it("spends retained read handles once, checks main roots and refuses a revoked revision",async()=>{
+  let revision:string|undefined="v1:current";
+  const run=vi.fn(async()=>"not called");
+  const tools=new ToolRegistry().register({name:"files_read",description:"read",parameters:{type:"object",properties:{path:{type:"string"}}},
+    actionClass:"read",readRevision:()=>revision,run},"files:read");
+  const broker=new SessionServiceBroker({tools,grants:new Set<string>(),emit:()=>{},authorize:()=>({kind:"allow"}),onUntrustedOutput:()=>{}},()=>"session",()=>"en");
+  let id=0;
+  const send=(op:"tool.run"|"tool.prepare",args:unknown[])=>broker.invoke({kind:"service",epoch:"e",sessionId:"session",runId:"run",id:++id,op,args},channel());
+  const prepare=(handle:string)=>["files_read",handle,{path:"/example.txt"}];
+  const use=(handle:string)=>send("tool.run",[...prepare(handle),undefined,"ctx",{readRevision:"v1:current"},"run.evidence.0.call"]);
+  await send("tool.prepare",prepare("one"));
+  expect(await use("one")).toEqual({reused:true});
+  await expect(use("one")).rejects.toThrow();
+  await send("tool.prepare",prepare("two"));
+  revision=undefined;
+  await expect(use("two")).rejects.toThrow(/expired/);
+  expect(run).not.toHaveBeenCalled();
+});

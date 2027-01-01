@@ -1554,6 +1554,12 @@ export const messages: Catalogue = {
     backgroundOnlyBlocked: "Diese Anfrage erfordert Hintergrundsteuerung. Eine Alternative, die den Fokus ändern könnte, wurde blockiert; es wurde keine Eingabe gesendet.",
     backgroundAttemptStopped: "Die Hintergrundsteuerung wurde nicht sicher abgeschlossen. Es gab keine Wiederholung und keinen Wechsel in den Vordergrund. Prüfen Sie das Ziel, bevor Sie fortfahren.",
     navigationSent: "Ich habe {browser} gebeten, {url} zu öffnen.",
+    changedTarget: "Das Ziel hat sich geändert. Die Aktion wird nicht wiederholt.",
+    inspectTarget: "Aktuellen Stand lesen",
+    skipTarget: "Schritt überspringen",
+    cancelTarget: "Abbrechen",
+    skippedTarget: "Schritt übersprungen. Abhängige Aktionen gestoppt.",
+    specifyTarget: "Gib Ziel und Aktion erneut an.",
     rejectionStopped: "Die Aktion wurde abgelehnt. Die Aufgabe wurde gestoppt.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {
@@ -1885,6 +1891,7 @@ export const messages: Catalogue = {
     helperMissing: "Der Desktop-Helfer ist nicht gebaut (`pnpm build:helper`).",
     accessError: "Zugriffsfehler",
     accessibilityProbe: "macOS meldet eine Bedienungshilfen-Berechtigung, aber Vunemi kann App-Fenster nicht lesen ({probe}). Entferne Vunemi in den Systemeinstellungen mit − aus der Liste und erteile die Berechtigung über Verbinden erneut.",
+    controlOverride: "Unter Systemeinstellungen → Datenschutz & Sicherheit → System & App Protection Override mit + die anfragende Vunemi-App auswählen. Dies erlaubt volle Mac-Steuerung. Danach die App neu starten.",
     accessibilityMissing: "Vunemi kann die macOS-Bedienungshilfen nicht verwenden. Wähle Verbinden. Falls Vunemi in den Systemeinstellungen bereits aktiviert ist, entferne den alten Eintrag mit −, wähle erneut Verbinden und erteile die Berechtigung.",
     noPermission: "Keine macOS-Berechtigung. Drück zuerst auf „{button}“; erscheint keine Abfrage, wurde die Berechtigung schon einmal verweigert – dann schalte Vunemi unter Systemeinstellungen › Datenschutz & Sicherheit › {pane} ein und starte Vunemi neu.",
     pane: { accessibility: "Bedienungshilfen", calendars: "Kalender", reminders: "Erinnerungen", automation: "Automation" },

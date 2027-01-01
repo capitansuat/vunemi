@@ -9,6 +9,19 @@ function stamp(s: BigIntStats): string {
   return [s.dev, s.ino, s.size, s.mtimeNs, s.ctimeNs].join(":");
 }
 
+/** Never inspect paths outside the active read roots. A missing stamp is a cache miss. */
+export function readRevision(roots:import("./roots.js").Roots, path:string):string|undefined {
+  try {
+    const file=roots.resolve(path,"read");
+    const identity=stamp(lstatSync(file,{bigint:true}));
+    const fd=openSync(file,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+    try {
+      if(stamp(fstatSync(fd,{bigint:true}))!==identity)return;
+      return "v1:"+createHash("sha256").update(JSON.stringify([file,identity])).digest("hex");
+    } finally {closeSync(fd);}
+  } catch { return undefined; }
+}
+
 function version(path: string) {
   const s = lstatSync(path, { bigint: true, throwIfNoEntry: false });
   return s ? stamp(s) : null;

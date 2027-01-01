@@ -21,7 +21,7 @@ import { APP_GUIDE_INDEX, createEverydayTools, createWhatsAppTool, createShortcu
 import { BROWSER_INSTRUCTIONS, type BrowserController, createBrowserTools, type TrustedSites } from "@vunemi/browser";
 import { Connectors, type Capability, type Connector, type ConnectorStatus } from "@vunemi/connectors";
 import { createFileTools, FILE_INSTRUCTIONS, type Roots } from "@vunemi/files";
-import { CALENDAR_INSTRUCTIONS, calendarAccounts, createCalendarTools, createDesktopTools, DESKTOP_INSTRUCTIONS, type Helper } from "@vunemi/mac";
+import { usesControlOverride, CALENDAR_INSTRUCTIONS, calendarAccounts, createCalendarTools, createDesktopTools, DESKTOP_INSTRUCTIONS, type Helper } from "@vunemi/mac";
 import { createMailTools, MAIL_INSTRUCTIONS, MailAccounts, Outbox, gmailAppPassword, gmailConfig, mailTargets, validateMailConfig } from "@vunemi/mail";
 import { createMcpConnector, type McpServerConfig, type McpTool } from "@vunemi/mcp";
 import { unsealed } from "./mcp-secrets.js";
@@ -330,7 +330,7 @@ export function buildConnectors(opts: CatalogueOptions): Connectors {
       return {
         state: "blocked",
         settings: field,
-        reason: permissions.trusted
+        reason: usesControlOverride() ? t("connectors.controlOverride") : permissions.trusted
           ? t("connectors.accessibilityProbe", { probe: permissions.probe ?? t("connectors.accessError") })
           : t("connectors.accessibilityMissing"),
       };

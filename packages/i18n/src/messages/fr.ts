@@ -1554,6 +1554,12 @@ export const messages: Catalogue = {
     backgroundOnlyBlocked: "Cette demande nécessite un contrôle en arrière-plan. Une solution pouvant changer le focus a été bloquée ; aucune saisie n’a été envoyée.",
     backgroundAttemptStopped: "Le contrôle en arrière-plan ne s’est pas terminé de façon sûre. Aucune répétition ni bascule au premier plan n’a été effectuée. Vérifiez la cible avant de continuer.",
     navigationSent: "J’ai demandé à {browser} d’ouvrir {url}.",
+    changedTarget: "La cible a changé. L’action ne sera pas répétée.",
+    inspectTarget: "Lire l’état actuel",
+    skipTarget: "Ignorer cette étape",
+    cancelTarget: "Annuler",
+    skippedTarget: "Étape ignorée. Les actions dépendantes sont arrêtées.",
+    specifyTarget: "Précisez à nouveau la cible et l’action.",
     rejectionStopped: "L’action a été refusée. La tâche a été arrêtée.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {
@@ -1885,6 +1891,7 @@ export const messages: Catalogue = {
     helperMissing: "L’assistant de bureau n’est pas compilé (`pnpm build:helper`).",
     accessError: "erreur d’accès",
     accessibilityProbe: "macOS indique une autorisation d’accessibilité, mais Vunemi ne peut pas lire les fenêtres ({probe}). Retirez Vunemi de la liste Accessibilité avec −, puis reconnectez-le et accordez à nouveau l’autorisation.",
+    controlOverride: "Dans Réglages Système → Confidentialité et sécurité → System & App Protection Override, sélectionnez avec + la version de Vunemi qui demande l’accès. Elle pourra contrôler tout le Mac. Relancez-la après autorisation.",
     accessibilityMissing: "Vunemi ne peut pas utiliser l’accessibilité de macOS. Choisissez Connecter. Si Vunemi est déjà activé dans Réglages Système, retirez son ancienne entrée avec −, puis reconnectez-le et accordez l’autorisation.",
     noPermission: "Pas d’autorisation macOS. Appuyez d’abord sur « {button} » ; si aucune demande n’apparaît, l’autorisation a déjà été refusée — activez alors Vunemi dans Réglages Système › Confidentialité et sécurité › {pane} et redémarrez Vunemi.",
     pane: { accessibility: "Accessibilité", calendars: "Calendriers", reminders: "Rappels", automation: "Automatisation" },

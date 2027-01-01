@@ -176,11 +176,13 @@ function run(argv) {
       var expectedWindow = target.id(), expectedCount = target.tabs.length + 1;
       target.tabs.push(app.Tab({ url: a.url }));
       if (target.tabs.length !== expectedCount) return JSON.stringify({ok:true});
-      target.activeTabIndex = target.tabs.length;
+      var expectedTab = target.tabs[expectedCount - 1].id();
+      target.activeTabIndex = expectedCount;
     } else {
       var w = app.Window().make();
       expectedWindow = w.id();
       expectedCount = 1;
+      expectedTab = w.activeTab.id();
       w.activeTab.url = a.url;
     }
   } else {
@@ -188,10 +190,21 @@ function run(argv) {
   }
   app.activate();
   try {
-    var front=app.windows[0], isChrome=a.bundle==="com.google.Chrome";
-    var tab=isChrome?front.activeTab():front.currentTab();
-    if ((isChrome && (front.mode()!=="normal" || front.id()!==expectedWindow || front.tabs.length!==expectedCount || front.activeTabIndex()!==expectedCount)) || String(tab.url())!==a.url) return JSON.stringify({ok:true});
-    return JSON.stringify({ok:true,pin:{window:front.id(),tab:isChrome?tab.id():tab.index(),count:front.tabs.length,url:a.url}});
+    var isChrome=a.bundle==="com.google.Chrome";
+    // Chrome can expose the new tab before its first navigation commits.
+    // Only poll the same tab; never issue a second navigation or restore focus.
+    for (var attempt=0; attempt<=15; attempt++) {
+      var front=app.windows[0];
+      if (isChrome && (front.mode()!=="normal" || front.id()!==expectedWindow ||
+          front.tabs.length!==expectedCount || front.activeTabIndex()!==expectedCount)) break;
+      var tab=isChrome?front.activeTab():front.currentTab();
+      if (isChrome && (expectedTab==null || tab.id()!==expectedTab)) break;
+      var url=String(tab.url());
+      if (url===a.url) return JSON.stringify({ok:true,pin:{window:front.id(),tab:isChrome?expectedTab:tab.index(),count:front.tabs.length,url:a.url}});
+      if (!isChrome || attempt===15 || ["","undefined","about:blank","chrome://newtab/","chrome://new-tab-page/"].indexOf(url)<0) break;
+      delay(0.08);
+    }
+    return JSON.stringify({ok:true});
   } catch (_) { return JSON.stringify({ok:true}); }
 }`;
 

@@ -1554,6 +1554,12 @@ export const messages: Catalogue = {
     backgroundOnlyBlocked: "此请求需要后台控制。已阻止可能改变焦点的替代操作；未发送输入。",
     backgroundAttemptStopped: "后台控制未能安全完成。未重复操作或切换到前台。继续前请检查目标。",
     navigationSent: "已请求 {browser} 打开 {url}。",
+    changedTarget: "目标已更改。不会重复之前的操作。",
+    inspectTarget: "读取当前状态",
+    skipTarget: "跳过此步骤",
+    cancelTarget: "取消",
+    skippedTarget: "已跳过此步骤，依赖此步骤的操作已停止。",
+    specifyTarget: "请重新指定目标和操作。",
     rejectionStopped: "操作已被拒绝。任务已停止。",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {
@@ -1885,6 +1891,7 @@ export const messages: Catalogue = {
     helperMissing: "桌面助手尚未构建（`pnpm build:helper`）。",
     accessError: "访问错误",
     accessibilityProbe: "macOS 显示已授予辅助功能权限，但 Vunemi 无法读取应用窗口（{probe}）。请在系统设置的辅助功能列表中用 − 删除 Vunemi，再重新连接并授权。",
+    controlOverride: "在系统设置 → 隐私与安全性 → System & App Protection Override 中，点按 + 并选择请求访问的 Vunemi 应用。此权限可完全控制 Mac。授权后请重新启动该应用。",
     accessibilityMissing: "Vunemi 无法使用 macOS 辅助功能。请选择“连接”。如果系统设置中已启用 Vunemi，请用 − 删除旧条目，然后重新连接并授权。",
     noPermission: "没有 macOS 权限。请先点按“{button}”；如果没有弹出窗口，说明之前已拒绝过权限，这时请在系统设置 › 隐私与安全性 › {pane}中开启 Vunemi，然后重新启动 Vunemi。",
     pane: { accessibility: "辅助功能", calendars: "日历", reminders: "提醒事项", automation: "自动化" },

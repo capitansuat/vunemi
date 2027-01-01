@@ -1554,6 +1554,12 @@ export const messages: Catalogue = {
     backgroundOnlyBlocked: "Questa richiesta richiede il controllo in background. È stata bloccata un’alternativa che potrebbe cambiare il focus; nessun input è stato inviato.",
     backgroundAttemptStopped: "Il controllo in background non si è concluso in sicurezza. Nessuna ripetizione o passaggio in primo piano è stato eseguito. Controlla la destinazione prima di continuare.",
     navigationSent: "Ho chiesto a {browser} di aprire {url}.",
+    changedTarget: "La destinazione è cambiata. L’azione non verrà ripetuta.",
+    inspectTarget: "Leggi lo stato attuale",
+    skipTarget: "Salta passaggio",
+    cancelTarget: "Annulla",
+    skippedTarget: "Passaggio saltato. Azioni dipendenti interrotte.",
+    specifyTarget: "Specifica di nuovo la destinazione e l’azione.",
     rejectionStopped: "L’azione è stata rifiutata. L’attività è stata interrotta.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {
@@ -1885,6 +1891,7 @@ export const messages: Catalogue = {
     helperMissing: "L’assistente del desktop non è compilato (`pnpm build:helper`).",
     accessError: "errore di accesso",
     accessibilityProbe: "macOS segnala il permesso di Accessibilità, ma Vunemi non riesce a leggere le finestre ({probe}). Rimuovi Vunemi dall’elenco Accessibilità con −, poi ricollegalo e concedi nuovamente il permesso.",
+    controlOverride: "In Impostazioni di Sistema → Privacy e sicurezza → System & App Protection Override, usa + per selezionare la versione di Vunemi che ha richiesto accesso. Concedi così il controllo completo del Mac. Riavvia l’app dopo la conferma.",
     accessibilityMissing: "Vunemi non può usare Accessibilità di macOS. Seleziona Collega. Se Vunemi risulta già attivo in Impostazioni di Sistema, rimuovi la vecchia voce con −, poi ricollegalo e concedi il permesso.",
     noPermission: "Nessun permesso di macOS. Premi prima «{button}»; se non compare nessuna richiesta, il permesso è già stato negato: allora attiva Vunemi in Impostazioni di Sistema › Privacy e sicurezza › {pane} e riavvia Vunemi.",
     pane: { accessibility: "Accessibilità", calendars: "Calendari", reminders: "Promemoria", automation: "Automazione" },

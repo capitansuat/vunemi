@@ -1560,6 +1560,12 @@ export const messages = {
     backgroundOnlyBlocked: "Bu istek arka plan denetimi gerektiriyor. Odağı değiştirebilecek alternatif işlem engellendi; giriş gönderilmedi.",
     backgroundAttemptStopped: "Arka plan işlemi güvenle tamamlanamadı. İşlem tekrarlanmadı ve ön plana geçilmedi. Devam etmeden hedefi kontrol edin.",
     navigationSent: "{browser} uygulamasına {url} adresini açma isteği gönderdim.",
+    changedTarget: "Hedef değişti. Önceki işlem tekrarlanmayacak.",
+    inspectTarget: "Güncel durumu oku",
+    skipTarget: "Adımı atla",
+    cancelTarget: "İptal",
+    skippedTarget: "Adım atlandı. Bağlı işlemler durduruldu.",
+    specifyTarget: "Devam etmek için hedefi ve istediğin işlemi yeniden belirt.",
     rejectionStopped: "İşlem reddedildi. Görev durduruldu.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {
@@ -1891,6 +1897,7 @@ export const messages = {
     helperMissing: "Masaüstü yardımcısı derlenmemiş (`pnpm build:helper`).",
     accessError: "erişim hatası",
     accessibilityProbe: "macOS Erişilebilirlik iznini verilmiş gösteriyor, ancak Vunemi uygulama pencerelerini okuyamıyor ({probe}). Sistem Ayarları’ndaki Erişilebilirlik listesinden Vunemi’yi − ile kaldırın, sonra yeniden Bağla’yı seçip izin verin.",
+    controlOverride: "Sistem Ayarları → Gizlilik ve Güvenlik → System & App Protection Override altında + ile istekte bulunan Vunemi uygulamasını seçin. Bu izin Mac’in tam kontrolünü verir. Onaydan sonra uygulamayı yeniden açın.",
     accessibilityMissing: "Vunemi macOS Erişilebilirlik iznini kullanamıyor. Bağla’yı seçin. Vunemi Sistem Ayarları’nda zaten açık görünüyorsa eski kaydı − ile kaldırın, sonra yeniden Bağla’yı seçip izin verin.",
     noPermission: "macOS izni yok. Önce \"{button}\" düğmesine bas; pencere çıkmazsa izin daha önce reddedilmiştir, o zaman System Settings › Privacy & Security › {pane} bölümünde Vunemi'yi aç ve Vunemi'yi yeniden başlat.",
     // By the names macOS shows: this Mac's System Settings are in English.

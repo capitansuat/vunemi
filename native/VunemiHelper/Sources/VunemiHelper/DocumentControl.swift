@@ -47,11 +47,22 @@ func documentPath(_ window:AXUIElement) -> String? {
     guard let raw=string(window,"AXDocument"),let url=URL(string:raw),url.isFileURL else {return nil}
     return url.standardizedFileURL.resolvingSymlinksInPath().path
 }
+// A failed AX read must never be interpreted as permission to reopen a document.
+func uniqueDocumentWindow<T>(_ windows:[T]?) throws -> T? {
+    guard let windows, windows.count <= 1 else {throw Failure("Document identity mismatch. No input sent.")}
+    return windows.first
+}
+private func existingDocumentWindow(pid:Int32,url:URL) throws -> AXUIElement? {
+    let application=AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(application,0.75)
+    let windows=attribute(application,"AXWindows") as? [AXUIElement]
+    return try uniqueDocumentWindow(windows?.filter { documentPath($0) == url.path })
+}
 func documentWindow(pid:Int32,url:URL) throws -> AXUIElement {
-    let windows=attribute(AXUIElementCreateApplication(pid),"AXWindows") as? [AXUIElement] ?? []
-    let matches=windows.filter { documentPath($0) == url.path }
-    guard matches.count == 1 else {throw Failure("A unique window with the exact document URL is required; no focus fallback.")}
-    return matches[0]
+    guard let root=try existingDocumentWindow(pid:pid,url:url) else {
+        throw Failure("A unique window with the exact document URL is required; no focus fallback.")
+    }
+    return root
 }
 private final class DocumentOpenReply: @unchecked Sendable {
     private let lock=NSLock()
@@ -67,11 +78,99 @@ func waitForDocumentObservation(timeout:TimeInterval,read:()->JSON?) throws -> J
     }
     throw Failure("Opened document identity did not settle; no input sent.")
 }
-func backgroundOpenDocument(path:String) throws -> JSON {
+func checkExistingDocument(_ value:String?, expectedHash:String) throws {
+    guard let value else {throw Failure("Document identity mismatch. No input sent.")}
+    let digest=SHA256.hash(data:Data(value.utf8)).map {String(format:"%02x",$0)}.joined()
+    guard digest == expectedHash else {throw Failure("Document has unsaved changes. No input sent.")}
+}
+private func textEditSavePermission(prompt:Bool) throws {
+    var address=AEAddressDesc()
+    let bundle="com.apple.TextEdit"
+    let create=bundle.withCString { AECreateDesc(DescType(typeApplicationBundleID),$0,bundle.utf8.count,&address) }
+    guard create == noErr else {throw Failure("Automation target unavailable; no save sent.")}
+    defer {AEDisposeDesc(&address)}
+    let permission=AEDeterminePermissionToAutomateTarget(&address,AEEventClass(kAECoreSuite),AEEventID(kAESave),prompt)
+    guard permission == noErr else {throw Failure("TextEdit Automation permission is required (\(permission)); no save sent.")}
+}
+
+// Require consecutive stationary samples. Never move the pointer or suppress
+// the independent before/after check around the actual AX write.
+func documentPointerReady(read:()->CGPoint?, pause:()->Void) -> Bool {
+    guard var previous=read() else {return false}
+    var stable=0
+    for _ in 0..<24 {
+        pause()
+        guard let point=read() else {return false}
+        stable = point == previous ? stable+1 : 0
+        if stable == 6 {return true}
+        previous=point
+    }
+    return false
+}
+func backgroundOpenDocument(path:String, expectedHash:String? = nil, prepareSave:Bool = false) throws -> JSON {
     try checkBackgroundSession()
     guard accessibilityTrusted(prompt:false),let foreground=focusedApplicationPID() else {throw Failure("Accessibility or foreground state unavailable; no document opened.")}
     if let target=app(matching:"com.apple.TextEdit") {try requireBackgroundTarget(target:target.processIdentifier,foreground:foreground)}
     let url=try documentURL(path)
+    func rejected(_ reason:String) -> JSON {
+        ["status":"rejected","noInputSent":true,"detail":reason,"foregroundChanged":focusedApplicationPID() != foreground]
+    }
+    func observe(_ target:NSRunningApplication) throws -> JSON {
+        let pid=target.processIdentifier
+        func snapshot() throws -> JSON {
+            try waitForDocumentObservation(timeout:5) {
+                guard focusedApplicationPID()==foreground, !target.isTerminated,
+                      let window=try? documentWindow(pid:pid,url:url),
+                      let candidate=try? windowForAX(window,pid:pid),
+                      let value=try? describe(pid:pid,part:"window",windowId:candidate.id,background:true),
+                      value["documentPath"] as? String == url.path,
+                      value["windowTitle"] as? String == url.lastPathComponent else {return nil}
+                return value
+            }
+        }
+        var result=try snapshot()
+        if prepareSave {
+            if let expectedHash {
+                guard try diskHash(url)==expectedHash else {throw Failure("Document changed before consent. No input sent.")}
+            }
+            do {try textEditSavePermission(prompt:true)}
+            catch {throw Failure("TextEdit Automation permission is required. No input sent.")}
+            // Consent can outlive the observation. Never use its old target.
+            try checkBackgroundSession()
+            let fresh=try snapshot()
+            guard let id=result["windowId"] as? NSNumber, fresh["windowId"] as? NSNumber == id else {
+                throw Failure("Document identity changed during consent. No input sent.")
+            }
+            result=fresh
+            guard documentPointerReady(read:{CGEvent(source:nil)?.location},pause:{usleep(50_000)}) else {
+                throw Failure("Pointer did not settle. No input sent.")
+            }
+        }
+        try checkBackgroundSession()
+        guard focusedApplicationPID()==foreground else {throw Failure("Foreground changed while opening; no edit sent.")}
+        result["foregroundBefore"]=Int(foreground)
+        result["foregroundAfter"]=Int(foreground)
+        result["foregroundChanged"]=false
+        return result
+    }
+    // Reuse the exact document without sending another open event (which
+    // can trigger autosave). A resumed append still requires its receipt.
+    if let target=app(matching:"com.apple.TextEdit") {
+        do {
+            if let root=try existingDocumentWindow(pid:target.processIdentifier,url:url) {
+                if let expectedHash {
+                    let tree=Tree()
+                    tree.build(from:root)
+                    let fields=tree.elements.values.filter {string($0,"AXRole") == "AXTextArea" && (string($0,"AXSubrole") ?? "").isEmpty}
+                    guard fields.count==1 else {return rejected("Document identity mismatch. No input sent.")}
+                    try checkExistingDocument(attribute(fields[0],"AXValue") as? String,expectedHash:expectedHash)
+                }
+                return try observe(target)
+            }
+        } catch let failure as Failure {return rejected(failure.message)}
+    }
+    try checkBackgroundSession()
+    guard focusedApplicationPID()==foreground else {return rejected("Foreground changed before opening. No input sent.")}
     guard let appURL=NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.apple.TextEdit") else {throw Failure("TextEdit is unavailable.")}
     let configuration=NSWorkspace.OpenConfiguration();configuration.activates=false;configuration.addsToRecentItems=false;configuration.hides=false
     // Do not activate even when launching. Pump the run loop for completion;
@@ -84,16 +183,11 @@ func backgroundOpenDocument(path:String) throws -> JSON {
     while !reply.read().0 && Date()<deadline {RunLoop.main.run(until:Date(timeIntervalSinceNow:0.02))}
     let (answered,launched,openError)=reply.read()
     guard answered,openError == nil,let target=launched ?? app(matching:"com.apple.TextEdit") else {throw Failure("Background document open did not complete: \(String(describing:openError)).")}
-    var result=try waitForDocumentObservation(timeout:max(0,deadline.timeIntervalSinceNow)) {
-        guard let window=try? documentWindow(pid:target.processIdentifier,url:url),
-              let candidate=try? windowForAX(window,pid:target.processIdentifier),
-              let observation=try? describe(pid:target.processIdentifier,part:"window",windowId:candidate.id,background:true) else {return nil}
-        return observation
-    }
-    let after=focusedApplicationPID();try checkBackgroundSession()
-    guard after == foreground else {throw Failure("Foreground changed while opening; no edit sent.")}
-    result["documentPath"]=url.path;result["foregroundBefore"]=Int(foreground);result["foregroundAfter"]=after.map{Int($0)};result["foregroundChanged"]=false
-    return result
+    // The launch callback and the window becoming observable are distinct.
+    // Never replay an open. Only a settled callback can yield a known refusal.
+    guard target.bundleIdentifier=="com.apple.TextEdit" else {throw Failure("Unexpected document handler.")}
+    do {return try observe(target)}
+    catch let failure as Failure {return rejected(failure.message)}
 }
 func requireDocumentIdentity(expectedPID:Int32,currentPID:Int32,expectedWindow:UInt32,currentWindow:UInt32,expectedPath:String,currentPath:String?) throws {
     guard expectedPID == currentPID,expectedWindow == currentWindow,expectedPath == currentPath else {throw Failure("Document identity changed; no save sent.")}
@@ -139,15 +233,8 @@ func backgroundSaveDocument(_ args:JSON) throws -> JSON {
         }
         RunLoop.main.run(until:Date(timeIntervalSinceNow:0.05))
     } while Date()<autosaveDeadline
-    // Ask TCC only inside the already approved tool, before saving. Never
-    // activate TextEdit to obtain this privilege or dismiss a system refusal.
-    var address=AEAddressDesc()
-    let bundle="com.apple.TextEdit"
-    let create=bundle.withCString { AECreateDesc(DescType(typeApplicationBundleID),$0,bundle.utf8.count,&address) }
-    guard create == noErr else {throw Failure("Automation target unavailable; no save sent.")}
-    defer {AEDisposeDesc(&address)}
-    let permission=AEDeterminePermissionToAutomateTarget(&address,AEEventClass(kAECoreSuite),AEEventID(kAESave),true)
-    guard permission == noErr else {throw Failure("TextEdit Automation permission is required (\(permission)); macOS permission was requested. No save sent.")}
+    // Never block on a new consent dialog after modifying the field.
+    try textEditSavePermission(prompt:false)
     // A permission dialog is a wait: repeat every guard immediately afterwards.
     try checkBackgroundSession()
     _ = try waitForDocumentObservation(timeout:0.75) {

@@ -1554,6 +1554,12 @@ export const messages: Catalogue = {
     backgroundOnlyBlocked: "Esta solicitud requiere control en segundo plano. Se bloqueó una alternativa que podría cambiar el foco; no se envió ninguna entrada.",
     backgroundAttemptStopped: "El control en segundo plano no terminó de forma segura. No se repitió la acción ni se cambió al primer plano. Revise el destino antes de continuar.",
     navigationSent: "He pedido a {browser} que abra {url}.",
+    changedTarget: "El destino cambió. No se repetirá la acción.",
+    inspectTarget: "Leer el estado actual",
+    skipTarget: "Omitir paso",
+    cancelTarget: "Cancelar",
+    skippedTarget: "Paso omitido. Se detuvieron las acciones dependientes.",
+    specifyTarget: "Indica de nuevo el destino y la acción.",
     rejectionStopped: "La acción fue rechazada. La tarea se detuvo.",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {
@@ -1885,6 +1891,7 @@ export const messages: Catalogue = {
     helperMissing: "El asistente de escritorio no está compilado (`pnpm build:helper`).",
     accessError: "error de acceso",
     accessibilityProbe: "macOS indica que hay permiso de Accesibilidad, pero Vunemi no puede leer las ventanas ({probe}). Elimina Vunemi de la lista de Accesibilidad con − y vuelve a conceder el permiso desde Conectar.",
+    controlOverride: "En Ajustes del Sistema → Privacidad y seguridad → System & App Protection Override, selecciona con + la aplicación Vunemi que solicitó acceso. Esto concede control total del Mac. Reinicia la aplicación tras autorizarla.",
     accessibilityMissing: "Vunemi no puede usar Accesibilidad de macOS. Elige Conectar. Si Vunemi ya aparece activado en Ajustes del Sistema, elimina la entrada antigua con −, vuelve a Conectar y concede el permiso.",
     noPermission: "No hay permiso de macOS. Pulsa primero «{button}»; si no aparece ninguna ventana, el permiso ya se denegó antes: entonces activa Vunemi en Ajustes del Sistema › Privacidad y seguridad › {pane} y reinicia Vunemi.",
     pane: { accessibility: "Accesibilidad", calendars: "Calendarios", reminders: "Recordatorios", automation: "Automatización" },

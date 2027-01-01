@@ -14,7 +14,8 @@ export interface TaskStep {
 }
 export interface TaskOperation {
   runId: string; callId: string; tool: string; actionClass: ActionClass;
-  fileEvidence?: { path: string; paths?:string[]; kind: "source-read" | "write" | "verified-read"; checks?: Record<string, unknown>; review?: {version:1; fingerprint:string; mode:"independent"|"reused"} };
+  targetChanged?:true;
+  fileEvidence?: { path: string; revision?:string; reused?:boolean; paths?:string[]; kind: "source-read" | "write" | "verified-read"; checks?: Record<string, unknown>; review?: {version:1; fingerprint:string; mode:"independent"|"reused"} };
   filePath?: string;
   archiveId?: string;
   nextCursorHash?: string | null;
@@ -160,6 +161,7 @@ function foldTaskEvent(tasks: TaskRecord[], event: AgentEvent, owned?:WeakSet<Ta
         operation.nextCursorHash=event.nextCursorHash;
       if (operation?.tool === "task_delegate" && event.ok && event.subtask) operation.subtask = structuredClone(event.subtask);
       if (operation && event.ok && event.archiveId && /^o[0-9]+$/.test(event.archiveId)) operation.archiveId = event.archiveId;
+      if(operation && !event.ok && event.targetChanged)operation.targetChanged=true;
       if (operation && event.ok && event.fileEvidence) operation.fileEvidence = structuredClone(event.fileEvidence);
       if(operation&&event.ok&&!operation.fileEvidence&&operation.filePath&&['document_make','sheet_make','slides_make','document_edit','document_convert','slides_edit'].includes(operation.tool)&&event.produced?.some(o=>o.kind==='file'&&o.path===operation.filePath))operation.fileEvidence={path:operation.filePath,kind:'write'};
       if(operation&&event.ok&&validOutcomeEvidence(event.outcomeEvidence,operation.tool))operation.outcomeEvidence=structuredClone(event.outcomeEvidence);
@@ -296,7 +298,7 @@ export function taskProgressTool(): ToolDef<TaskProgressInput> {
  * or a cancelled proposal. Explicit recovery controls have their own gates. */
 export function canContinueTask(task: TaskRecord): boolean {
   if (!["stopped", "interrupted", "failed"].includes(task.status)) return false;
-  return task.planAccepted || task.operations.some(op => !isTrackingTool(op.tool) && (
+  return task.planAccepted || task.operations.some(op=>op.targetChanged) || task.operations.some(op => !isTrackingTool(op.tool) && (
     op.status === "completed" || op.status === "unknown" ||
     (task.status === "failed" && op.status === "failed" && op.actionClass === "read" && op.retryable === true)
   ));

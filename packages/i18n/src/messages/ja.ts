@@ -1554,6 +1554,12 @@ export const messages: Catalogue = {
     backgroundOnlyBlocked: "このリクエストにはバックグラウンド操作が必要です。フォーカスを変更する可能性がある代替操作をブロックしました。入力は送信していません。",
     backgroundAttemptStopped: "バックグラウンド操作を安全に完了できませんでした。再実行や前面への切り替えは行っていません。続行する前に対象を確認してください。",
     navigationSent: "{browser} に {url} を開くよう依頼しました。",
+    changedTarget: "対象が変わりました。前の操作は繰り返しません。",
+    inspectTarget: "現在の状態を読み取る",
+    skipTarget: "手順をスキップ",
+    cancelTarget: "キャンセル",
+    skippedTarget: "手順をスキップし、依存する操作を停止しました。",
+    specifyTarget: "対象と操作をもう一度指定してください。",
     rejectionStopped: "操作が拒否されました。タスクを停止しました。",
     /** The fixed plan for adding text to one document in the background, and what is said when it is done. */
     desktopPlan: {
@@ -1885,6 +1891,7 @@ export const messages: Catalogue = {
     helperMissing: "デスクトップヘルパーがビルドされていません（`pnpm build:helper`）。",
     accessError: "アクセスエラー",
     accessibilityProbe: "macOS はアクセシビリティを許可済みと表示していますが、Vunemi はアプリのウインドウを読めません（{probe}）。システム設定の一覧から Vunemi を − で削除し、再度接続して許可してください。",
+    controlOverride: "システム設定 → プライバシーとセキュリティ → System & App Protection Override で + を押し、要求元の Vunemi を選択します。Mac の完全な制御が許可されます。許可後にアプリを再起動してください。",
     accessibilityMissing: "Vunemi は macOS のアクセシビリティを使用できません。「接続」を選んでください。システム設定で Vunemi がすでにオンなら、古い項目を − で削除し、再度接続して許可してください。",
     noPermission: "macOS の権限がありません。まず「{button}」を押してください。ダイアログが出ない場合は以前に拒否されています。その場合はシステム設定 › プライバシーとセキュリティ › {pane}で Vunemi をオンにし、Vunemi を再起動してください。",
     pane: { accessibility: "アクセシビリティ", calendars: "カレンダー", reminders: "リマインダー", automation: "オートメーション" },
