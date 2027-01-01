@@ -1,3 +1,4 @@
+import { ToolRegistry } from "@vunemi/agent-core";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentEvent, ChoiceAnswer, ChoiceCard, RunResult } from "@vunemi/agent-core";
 
@@ -32,7 +33,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function session() {
   const events: AgentEvent[] = [];
-  return { events, session: new AgentSession({ tools: { list: () => [], get: () => undefined } as never, emit: (e) => events.push(e), authorize: async () => ({ kind: "allow" }), onUntrustedOutput: () => {}, grants: new Set() }) };
+  return { events, session: new AgentSession({ tools: new ToolRegistry(), emit: (e) => events.push(e), authorize: async () => ({ kind: "allow" }), onUntrustedOutput: () => {}, grants: new Set() }) };
 }
 
 describe("session choice wait", () => {

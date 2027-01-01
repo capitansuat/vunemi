@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { nativePhonePasskeys } from "../../src/main/browser-runtime-capabilities.js";
-const marker = { schemaVersion: 1, nativePhonePasskeys: true, electronVersion: "44.7.0", patchSha256: "b935dc2cd06f9379d9eb213990c30d73550e91bd243ed1bd604342f0f31517b0" };
-const supported = { packaged: true, platform: "darwin", arch: "arm64", electronVersion: "44.7.0", configureWebAuthn: () => {}, readMarker: () => JSON.stringify(marker) };
+const marker = { schemaVersion: 1, nativePhonePasskeys: true, electronVersion: "45.8.3", patchSha256: "1a456662ba5d240372c40d95c4b64f8716a70f9a8bd0cde3f482c22b3550f44e" };
+const supported = { packaged: true, platform: "darwin", arch: "arm64", electronVersion: "45.8.3", configureWebAuthn: () => {}, readMarker: () => JSON.stringify(marker) };
 describe("bundled native phone passkey capability", () => {
   it("accepts the pinned packaged ARM64 runtime independently of TouchID", () => {
     expect(nativePhonePasskeys(supported)).toBe(true);

@@ -85,8 +85,8 @@ importers:
         specifier: 5.2.0
         version: 5.2.0(vite@7.3.8(@types/node@26.6.2)(jiti@2.7.0)(lightningcss@1.33.0))
       electron:
-        specifier: 44.7.0
-        version: 44.7.0
+        specifier: 45.8.3
+        version: 45.8.3
       electron-builder:
         specifier: ^26.15.3
         version: 26.15.3(electron-builder-squirrel-windows@26.15.3)
@@ -2004,8 +2004,8 @@ packages:
     resolution: {integrity: sha512-bO3y10YikuUwUuDUQRM4KfwNkKhnpVO7IPdbsrejwN9/AABJzzTQ4GeHwyzNSrVO+tEH3/Np255a3sVZpZDjvg==}
     engines: {node: '>=8.0.0'}
 
-  electron@44.7.0:
-    resolution: {integrity: sha512-aUq9/zLAAFYc+a9gy6cd0C3Y/N/RmovLCD8TV8LhIzNhuND6HEgsu96jJz9cbAxvckSPv+Trf2PKEjktoZgFkw==}
+  electron@45.8.3:
+    resolution: {integrity: sha512-Vw6IddBVwV6xCBpdLPOl7aPUUhLI7ZWbA7733YU1TXKj16d2tJ+5/6IsRA9K37Y9JtHNDE7NRn6ufcHYH8KrtA==}
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -4838,7 +4838,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  electron@44.7.0:
+  electron@45.8.3:
     dependencies:
       '@electron-internal/extract-zip': 1.0.5
       '@electron/get': 5.1.0

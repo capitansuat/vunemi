@@ -386,6 +386,26 @@ export class TopicStore {
 
   // -- topics -------------------------------------------------------------------
 
+  /** Background passes only need names. Avoid opening every note before yielding. */
+  topicNames(): string[] {
+    if (!existsSync(this.root)) return [];
+    return readdirSync(this.root, { withFileTypes: true })
+      .filter(d => d.isDirectory() && !d.name.startsWith(".")).map(d => d.name);
+  }
+
+  async refreshIdle(goOn: () => boolean): Promise<boolean> {
+    const names = this.topicNames();
+    for (const [i, name] of names.entries()) {
+      if (i > 0) {
+        await new Promise<void>(resolve => setImmediate(resolve));
+        if (!goOn()) return false;
+      }
+      const topic = this.findTopic(name);
+      if (topic) this.sync(topic);
+    }
+    return true;
+  }
+
   /** Every folder in the topics folder is a topic, made by Vunemi or not. Newest first. */
   listTopics(): Topic[] {
     if (!existsSync(this.root)) return [];

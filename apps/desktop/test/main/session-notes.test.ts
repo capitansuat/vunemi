@@ -1,3 +1,4 @@
+import { ToolRegistry } from "@vunemi/agent-core";
 /** The notes index goes with a conversation's first request, and only with it. */
 import { describe, expect, it, vi } from "vitest";
 import type { AgentEvent, ChatMessage, RunResult } from "@vunemi/agent-core";
@@ -25,7 +26,7 @@ describe("notes index in a conversation", () => {
   it("is given with the first request, not the next, and again after a new conversation", async () => {
     let asked = 0;
     const session = new AgentSession({
-      tools: { list: () => [], get: () => undefined, register: () => {} } as never,
+      tools: new ToolRegistry(),
       emit: () => {},
       authorize: async () => ({ kind: "allow" }) as never,
       onUntrustedOutput: () => {},
@@ -47,7 +48,7 @@ describe("notes index in a conversation", () => {
     seen.length = 0;
     let topic: string | null = null;
     const session = new AgentSession({
-      tools: { list: () => [], get: () => undefined, register: () => {} } as never,
+      tools: new ToolRegistry(),
       emit: () => {},
       authorize: async () => ({ kind: "allow" }) as never,
       onUntrustedOutput: () => {},

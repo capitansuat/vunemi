@@ -171,10 +171,8 @@ function optional(value: unknown): string | null {
 }
 
 export const NOTES_INSTRUCTIONS = `Using Notes:
-- notes_search finds notes by words in the title or text and gives each note's id. notes_read needs that id.
-- notes_create makes a new note; notes_append adds lines to the end of one.
-- notes_edit changes one passage: give the exact text as notes_read showed it and what to put instead ("" removes it). notes_delete moves a note to Recently Deleted. The user approves each and can undo it.
-- Locked notes cannot be read.`;
+- notes_search matches title or body. Pass its id to notes_read. Locked notes are unreadable.
+- notes_create starts a note. notes_append adds lines. For notes_edit supply exact notes_read text and its replacement ("" removes). notes_delete moves to Recently Deleted. Edits and deletions require approval and support undo.`;
 
 export function createNotesTools(run: ScriptRunner): ToolDef[] {
   /** Note names by id, from searches and writes, so a card can say which note it changes. */

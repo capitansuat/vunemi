@@ -8,9 +8,9 @@ import {isDeepStrictEqual} from 'node:util';
 import {validate} from './browser-lab.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
-const commit = 'dc9f7a92072a2defd357cead5e72c6d69f56a449';
-const patchSha256 = 'b935dc2cd06f9379d9eb213990c30d73550e91bd243ed1bd604342f0f31517b0';
-const marker = Object.freeze({schemaVersion: 1, nativePhonePasskeys: true, electronVersion: '44.7.0', patchSha256});
+const commit = '3063fa910c04f81378d6d50fe1927cad605131bf';
+const patchSha256 = '1a456662ba5d240372c40d95c4b64f8716a70f9a8bd0cde3f482c22b3550f44e';
+const marker = Object.freeze({schemaVersion: 1, nativePhonePasskeys: true, electronVersion: '45.8.3', patchSha256});
 const inside = (base, file) => {
   const rel = path.relative(base, file);
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
@@ -40,11 +40,12 @@ async function snapshot(base) {
   return JSON.stringify(entries);
 }
 async function nativeProvenance(root) {
-  const p = await validate(root);
-  if (p.target.os !== 'mac' || p.target.cpu !== 'arm64' || p.electron.tag !== 'v44.7.0'
-    || p.electron.actualCommit !== commit || p.electron.patchProof?.head !== commit
-    || p.electron.patchProof.patches.length !== 1
-    || p.electron.patchProof.patches[0].sha256 !== patchSha256) throw Error('exact native phone-passkey Electron variant required');
+  const p = await validate(root, {manifestFile: new URL('../runtime/release-mac-arm64.json', import.meta.url)});
+  const patch = fileURLToPath(new URL('../runtime/patches/electron45-mac.patch', import.meta.url));
+  if (p.target.os !== 'mac' || p.target.cpu !== 'arm64' || p.electron.tag !== 'v45.8.3'
+    || p.electron.actualCommit !== commit || p.chromium.patchedHead !== '6f543bf448fe9ae6205ee964a5948d7bf8558d08'
+    || p.patches.length !== 1 || p.patches[0].sha256 !== patchSha256
+    || await hash(patch) !== patchSha256) throw Error('exact native phone-passkey Electron variant required');
   return p;
 }
 function bundleOf(p) { return path.resolve(p.artifacts.executable.path, '../../..'); }
@@ -155,7 +156,7 @@ export async function prepareRuntime({root, stage, platform = process.platform, 
   const notices = await runtimeNotices(root, bundle, noticeFile);
   const before = await snapshot(bundle);
   const pkg = JSON.parse(await fs.readFile(new URL('../apps/desktop/package.json', import.meta.url)));
-  if (pkg.devDependencies.electron !== '44.7.0') throw Error('desktop Electron version mismatch');
+  if (pkg.devDependencies.electron !== '45.8.3') throw Error('desktop Electron version mismatch');
   await fs.mkdir(stage); // Exclusive; never delete or reuse a caller-owned directory.
   const dist = path.join(stage, 'electron-dist');
   await fs.mkdir(dist);
@@ -168,7 +169,7 @@ export async function prepareRuntime({root, stage, platform = process.platform, 
   await fs.writeFile(markerFile, JSON.stringify(marker) + '\n');
   // Preserve all real Vunemi fuses, helper resources, ASAR and signing settings.
   // A string electronDist fails closed in electron-builder; a hook may fall back.
-  const config = {...pkg.build, electronVersion: '44.7.0', electronDist: dist,
+  const config = {...pkg.build, electronVersion: '45.8.3', electronDist: dist,
     extraResources: [...pkg.build.extraResources, ...notices.map(n => ({from: path.join(noticeDir, n.name), to: `licenses/${n.name}`})), {from: markerFile, to: 'vunemi-browser-runtime.json'}]};
   const configFile = path.join(stage, 'builder.json');
   await fs.writeFile(configFile, JSON.stringify(config, null, 2) + '\n');
@@ -193,7 +194,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   Promise.resolve().then(async () => {
     const {verify, ...options} = parseArgs(process.argv.slice(2));
     if (options.app !== undefined) return verifyPackage(options);
+    const p = await nativeProvenance(options.root);
+    const pins = JSON.parse(await fs.readFile(new URL('../runtime/release-mac-arm64.json', import.meta.url)));
+    for (const key of ['executable', 'framework']) {
+      if (p.artifacts[key].sha256 !== pins.artifacts[key]) throw Error('unapproved Electron binary');
+    }
+    const noticeFile = process.env.VUNEMI_CHROMIUM_NOTICES ?? path.join(options.root, 'LICENSES.chromium.html');
+    if (await hash(noticeFile) !== pins.creditsSha256) throw Error('unexpected Chromium credits');
     if (verify) await verifySource(options);
-    else console.log((await prepareRuntime({...options, noticeFile: process.env.VUNEMI_CHROMIUM_NOTICES})).configFile);
+    else console.log((await prepareRuntime({...options, noticeFile})).configFile);
   }).catch(e => { console.error(e.message); process.exitCode = 1; });
 }

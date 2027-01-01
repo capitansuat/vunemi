@@ -1,3 +1,4 @@
+import { ToolRegistry } from "@vunemi/agent-core";
 /** The lines about earlier conversations go with a request once, and not where nobody asked about the past. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentEvent, ChatMessage, RunResult } from "@vunemi/agent-core";
@@ -24,7 +25,7 @@ const { AgentSession } = await import("../../src/main/session.js");
 
 const make = (given: string[][]) =>
   new AgentSession({
-    tools: { list: () => [], get: () => undefined, register: () => {} } as never,
+    tools: new ToolRegistry(),
     emit: () => {},
     authorize: async () => ({ kind: "allow" }) as never,
     onUntrustedOutput: () => {},
@@ -72,7 +73,7 @@ describe("library index in a conversation", () => {
 
   it("goes on without the lines when finding them fails", async () => {
     const session = new AgentSession({
-      tools: { list: () => [], get: () => undefined, register: () => {} } as never,
+      tools: new ToolRegistry(),
       emit: () => {},
       authorize: async () => ({ kind: "allow" }) as never,
       onUntrustedOutput: () => {},

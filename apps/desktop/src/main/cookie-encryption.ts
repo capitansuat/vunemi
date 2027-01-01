@@ -1,3 +1,6 @@
+import { lstatSync } from "node:fs";
+import { join } from "node:path";
+
 import type { Cookie, CookiesSetDetails } from "electron";
 
 /** The part of Electron's cookie store this needs; faked in tests. */
@@ -45,4 +48,18 @@ export async function reencryptCookies(jar: CookieJar): Promise<{ rewritten: num
   }
   await jar.flushStore();
   return { rewritten, failed };
+}
+
+// Inspect metadata before Chromium creates its stores. Only a confirmed absence
+// of all legacy locations makes the one-time cookie rewrite unnecessary.
+export function needsCookieMigration(profile: string, inspect: (path: string) => unknown = lstatSync): boolean {
+  for (const name of ["Cookies", "Network", "Partitions", "Default"]) {
+    try {
+      inspect(join(profile, name));
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") return true;
+    }
+  }
+  return false;
 }

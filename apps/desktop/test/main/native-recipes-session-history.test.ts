@@ -1,3 +1,4 @@
+import { ToolRegistry } from "@vunemi/agent-core";
 import {expect,it,vi} from 'vitest';
 import type {RunOptions} from '@vunemi/agent-core';
 const received=vi.hoisted(()=>[] as RunOptions[]);
@@ -11,7 +12,7 @@ const {AgentSession}=await import('../../src/main/session.js');
 it('keeps a queued model message isolated after the recipe conversation boundary and native settlement',async()=>{
  received.length=0;const prepareModel=vi.fn(async()=>null);const onHistory=vi.fn();
  let finishNative!:(status:'done')=>void,settleNative!:()=>void;
- const session=new AgentSession({tools:{list:()=>[],get:()=>undefined} as never,emit:()=>{},authorize:async()=>({kind:'allow'}),onUntrustedOutput:()=>{},grants:new Set(),prepareModel,onHistory,
+ const session=new AgentSession({tools: new ToolRegistry(),emit:()=>{},authorize:async()=>({kind:'allow'}),onUntrustedOutput:()=>{},grants:new Set(),prepareModel,onHistory,
   onRunSettled:runId=>runId==='native'?new Promise<void>(resolve=>settleNative=resolve):Promise.resolve(),
  });
  session.load([{role:'user',content:'private prior conversation'}]);

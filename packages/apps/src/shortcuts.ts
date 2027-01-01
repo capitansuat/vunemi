@@ -53,9 +53,9 @@ function run(argv) {
   return JSON.stringify({ found: true, result: show(result, 0) });
 }`;
 
-export const SHORTCUTS_INSTRUCTIONS = `Shortcuts (the user's own, from the Shortcuts app):
-- shortcuts_list shows them: name, subtitle, number of steps, whether one takes input. Call it before running one and use the exact name.
-- shortcuts_run runs one, with optional text input. Only a shortcut the user asked for by name or clearly meant; never to get around a tool you don't have. It asks the user every time. You can't see what a shortcut does inside, so report only what it returned.`;
+export const SHORTCUTS_INSTRUCTIONS = `Mac Shortcuts:
+- First call shortcuts_list for names, subtitles, step counts and input support.
+- Use shortcuts_run with the exact name and optional text only for a shortcut the user named or clearly intended. Never bypass tool limits. Each run requires approval. Internals are hidden, so report only the result.`;
 
 /** How building one ended: the user adds it in Shortcuts themselves, or doesn't. */
 export type ShortcutBuilt = { state: "added" | "notAdded" | "exists"; name: string } | { state: "failed"; name: string; reason: string };

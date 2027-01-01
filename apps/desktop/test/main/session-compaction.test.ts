@@ -1,3 +1,4 @@
+import { ToolRegistry } from "@vunemi/agent-core";
 /**
  * Compaction after a task: the session makes room in what the model will
  * read next, while the user reads the answer, and never makes them wait
@@ -54,7 +55,7 @@ function makeSession() {
   const events: AgentEvent[] = [];
   const histories: ChatMessage[][] = [];
   const session = new AgentSession({
-    tools: { list: () => [], get: () => undefined, register: () => {} } as never,
+    tools: new ToolRegistry(),
     emit: (e) => events.push(e),
     authorize: async () => ({ kind: "allow" }) as never,
     onUntrustedOutput: () => {},

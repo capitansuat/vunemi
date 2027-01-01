@@ -79,7 +79,7 @@ export class TopicMeaning {
   catchUp(goOn: () => boolean = () => true): Promise<CatchUp> {
     if (!this.meaning.available()) return Promise.resolve("done");
     this.catching ??= (async (): Promise<CatchUp> => {
-      this.store.refresh();
+      if (!await this.store.refreshIdle(goOn)) return "paused";
       for (;;) {
         if (!goOn()) return "paused";
         if ((await this.embedSome(EMBED_BATCH)) === 0) return "done";

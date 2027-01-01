@@ -30,8 +30,7 @@ function run(argv) {
 }`;
 
 export const FINDER_INSTRUCTIONS = `Using Finder:
-- finder_selection tells you which files the user has selected in Finder, so "this file" can mean their selection.
-- finder_reveal opens a Finder window with a file selected, for the user to see.`;
+- finder_selection resolves “this file” from selected files. finder_reveal shows a file selected in Finder.`;
 
 export function createFinderTools(run: ScriptRunner, roots: Roots): ToolDef[] {
   const inside = (path: string): boolean => {

@@ -1,4 +1,17 @@
-# Source Electron runtime controller
+# macOS ARM64 release 0.6.15
+
+The distribution build uses Electron 45.8.3, Chromium 156.0.8078.159 and the native phone passkey patch in `patches/electron45-mac.patch`. The reviewed source revisions, GN settings, executable, framework and credits hashes are in `release-mac-arm64.json`. The older lab controller below still targets Electron 44.
+
+For a matching prebuilt tree with the patched Electron files, keep the generated Chromium notices at `$ROOT/LICENSES.chromium.html`. Run `node scripts/record-mac-runtime.mjs "$ROOT"` once to create the exclusive provenance record. A different build requires independent review of its binary hashes. Use an absolute non-cloud path for the root and a fresh stage outside the project and root.
+
+```sh
+node scripts/package-vunemi-runtime.mjs --prepare --root "$ROOT" --stage "$STAGE"
+node scripts/package-vunemi-runtime.mjs --verify --root "$ROOT" --stage "$STAGE"
+```
+
+Set `VUNEMI_BROWSER_RUNTIME_ROOT` to that root for `VUNEMI_DISTRIBUTION=1` packaging. The local development runtime alone does not provide phone passkeys.
+
+## Legacy lab runtime controller
 
 macOS ARM64 only. Node builtins only; no package installation or stock Electron fallback. Pins in `manifest.json` were supplied by the controller after upstream tag/commit and DEPS verification. This tool does not promise bit-identical builds. The selected compile SDK is installed CLT macOS 26.5 / 25F70, matching Chromium's declared baseline; SDK 27.2 is incompatible with the pinned lld's TAPI parser.
 

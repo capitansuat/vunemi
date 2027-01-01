@@ -1,3 +1,4 @@
+import { ToolRegistry } from "@vunemi/agent-core";
 /**
  * Memory in a conversation: each request is given its notes, the answer
  * says which, and a finished task the user watched is offered for proposals.
@@ -34,7 +35,7 @@ function makeSession(recall = async (_goal: string) => ({
   const events: AgentEvent[] = [];
   const after: { runId: string; words: string[]; status: RunStatus; answer: string }[] = [];
   const session = new AgentSession({
-    tools: { list: () => [], get: () => undefined, register: () => {} } as never,
+    tools: new ToolRegistry(),
     emit: (e) => events.push(e),
     authorize: async () => ({ kind: "allow" }) as never,
     onUntrustedOutput: () => {},

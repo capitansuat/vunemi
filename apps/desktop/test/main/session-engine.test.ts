@@ -1,3 +1,4 @@
+import { ToolRegistry } from "@vunemi/agent-core";
 /**
  * The session and the built-in engine: a run loads its model first, and a
  * window the engine could not report yet (it was not running) is asked for
@@ -33,7 +34,7 @@ const { AgentSession } = await import("../../src/main/session.js");
 
 function makeSession(prepareModel?: (spec: string) => Promise<unknown>, emit: (e: AgentEvent) => void = () => {}) {
   return new AgentSession({
-    tools: { list: () => [], get: () => undefined, register: () => {} } as never,
+    tools: new ToolRegistry(),
     emit,
     authorize: async () => ({ kind: "allow" }) as never,
     onUntrustedOutput: () => {},

@@ -1,3 +1,4 @@
+import { ToolRegistry } from "@vunemi/agent-core";
 import { expect, it, vi, beforeEach } from 'vitest';
 import { tasksFromEvents, type AgentEvent, type RunOptions, type TaskRecord } from '@vunemi/agent-core';
 const received:RunOptions[]=[];
@@ -17,7 +18,7 @@ function stopped():TaskRecord {
  ];return tasksFromEvents(events)[0]!;
 }
 function session(task:TaskRecord|undefined=stopped()) {
- return new AgentSession({tools:{list:()=>[],get:()=>undefined} as never,emit:()=>{},authorize:async()=>({kind:'allow'}),onUntrustedOutput:()=>{},grants:new Set(['files_write']),latestTask:()=>task} as ConstructorParameters<typeof AgentSession>[0]);
+ return new AgentSession({tools: new ToolRegistry(),emit:()=>{},authorize:async()=>({kind:'allow'}),onUntrustedOutput:()=>{},grants:new Set(['files_write']),latestTask:()=>task} as ConstructorParameters<typeof AgentSession>[0]);
 }
 beforeEach(()=>received.splice(0));
 const international = ['Mach weiter!', 'Continuez', 'Continúa', 'Continua', 'Prossiga', 'Продолжай', '继续。', '続けて！', '계속해'];

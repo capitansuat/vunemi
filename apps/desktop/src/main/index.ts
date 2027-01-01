@@ -52,7 +52,7 @@ import { carryOverBrowserData, EmbeddedBackend, EmbeddedBrowser, signInStartUrl 
 import { findSignInBrowser, whichSync } from "./sign-in-browser/find.js";
 import { SignInHandoff } from "./sign-in-browser/handoff.js";
 import { SignedInSites } from "./sign-in-browser/signed-in-sites.js";
-import { reencryptCookies } from "./cookie-encryption.js";
+import { needsCookieMigration, reencryptCookies } from "./cookie-encryption.js";
 import { quitBrowser, readProfileCookies, spawnPlain } from "./sign-in-browser/profile.js";
 import { browserHostObservation } from "./browser-host.js";
 import { Presence } from "./presence.js";
@@ -174,6 +174,7 @@ if (app.isPackaged) app.setPath("userData", join(app.getPath("appData"), "Vunemi
 // Sessions, checkpoints, the model server, and the embedded browser all use
 // this profile. Two processes must never read or write it at the same time.
 if (!app.requestSingleInstanceLock()) app.exit(0);
+const migrateCookies = app.isPackaged && needsCookieMigration(app.getPath("userData"));
 // Windows: toasts under the installer's id, with a vunemi:// URL a click in
 // Action Center still opens Vunemi with (toast-launch.ts). Before any toast.
 const toastLaunch = registerToastLaunch(app, { platform: platform.id, packaged: app.isPackaged, execPath: process.execPath, exists: existsSync });
@@ -1443,7 +1444,11 @@ function createWindow(): void {
     },
   });
 
-  win.once("ready-to-show", () => win?.show());
+  win.once("ready-to-show", () => {
+    win?.show();
+    // The first frame must not wait for Documents or cloud-backed topic files.
+    setImmediate(() => { if (!quitting && !topicsRetry) tendTopics(); });
+  });
   embedded.setHost(win, () => send(CH.embeddedLayoutInvalidated, undefined));
   browserExperience?.restoreStartup();
   // Closing the window hides it: the run keeps going, its tabs stay alive,
@@ -2394,12 +2399,12 @@ function tendTopics(): void {
   if (topicsRetry) clearTimeout(topicsRetry);
   topicsRetry = null;
   if (!topicMeaning) return;
-  const idle = nothingRuns;
+  const idle = (): boolean => !quitting && nothingRuns();
   const again = (how: CatchUp | "busy"): void => {
     if (how === "done") topicsFailures = 0;
     if (how === "failed") topicsFailures++;
     // Linked folders change without Vunemi: look at them again now and then.
-    const wait = tendAgainIn(how, topicsFailures) ?? (topics?.listTopics().some((tp) => topics.linkedFolders(tp.name).length > 0) ? FOLDERS_RESCAN_MS : null);
+    const wait = tendAgainIn(how, topicsFailures) ?? (linkedSync?.hasLinks ? FOLDERS_RESCAN_MS : null);
     // A newer call has already planned the next look.
     if (wait === null || topicsRetry) return;
     topicsRetry = setTimeout(tendTopics, wait);
@@ -2409,6 +2414,7 @@ function tendTopics(): void {
   void (async () => {
     // The folders first: what they hold is then searched by meaning in the same pass.
     const folders = linkedSync ? await linkedSync.run(idle) : "done";
+    if (!idle() || folders === "paused") return "paused";
     const meant = combined(folders, await topicMeaning.catchUp(idle));
     // A line about each file only once everything is searchable by meaning.
     if (meant !== "done" || !topics || !idle()) return meant;
@@ -3133,15 +3139,21 @@ async function encryptOldCookies(): Promise<void> {
   if (!app.isPackaged) return;
   const marker = join(app.getPath("userData"), "cookies-encrypted");
   if (existsSync(marker)) return;
+  if (!migrateCookies) {
+    writeFileSync(marker, new Date().toISOString(), { flag: "wx" });
+    return;
+  }
+  let complete = true;
   for (const [name, ses] of [
     ["window", electronSession.defaultSession],
     ["browser", electronSession.fromPartition("persist:vunemi-browser")],
     ["watches", electronSession.fromPartition("persist:vunemi-watch")],
   ] as const) {
     const { rewritten, failed } = await reencryptCookies(ses.cookies).catch(() => ({ rewritten: 0, failed: -1 }));
+    if (failed !== 0) complete = false;
     console.log(`[vunemi] cookies encrypted (${name}): ${rewritten} written again, ${failed} not`);
   }
-  writeFileSync(marker, new Date().toISOString());
+  if (complete) writeFileSync(marker, new Date().toISOString());
 }
 
 void app.whenReady().then(async () => {
@@ -3170,7 +3182,6 @@ void app.whenReady().then(async () => {
   setAppMenu();
   presence.start();
   tendLibrary();
-  tendTopics();
   // Add-ons the user has, brought to the version this Vunemi was tested with.
   setTimeout(() => void addons.updateOutdated(), 20_000);
   // The Mac locking locks Vunemi too, when the user asked for a lock at all.

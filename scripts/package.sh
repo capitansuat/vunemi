@@ -32,6 +32,10 @@ cleanup_package() {
 }
 trap cleanup_package EXIT
 runtime_config=()
+if [ "$distribution" = "1" ] && [ -z "${VUNEMI_BROWSER_RUNTIME_ROOT:-}" ]; then
+  echo "Distribution requires the verified Electron 45 phone-passkey runtime (VUNEMI_BROWSER_RUNTIME_ROOT)." >&2
+  exit 1
+fi
 if [ "${VUNEMI_BROWSER_RUNTIME_ROOT+x}" = "x" ]; then
   runtime_tmp="$(mktemp -d -t vunemi-browser-runtime)"
   # macOS /var is a symlink; provenance and staging use canonical paths.

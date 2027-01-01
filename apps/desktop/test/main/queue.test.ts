@@ -1,3 +1,4 @@
+import { ToolRegistry } from "@vunemi/agent-core";
 /**
  * The message queue. Typing while the agent works is the normal case, not an
  * error, and what matters here is the order things happen in: a waiting
@@ -52,7 +53,7 @@ const { AgentSession } = await import("../../src/main/session.js");
 function makeSession() {
   const events: AgentEvent[] = [];
   const session = new AgentSession({
-    tools: { list: () => [], get: () => undefined, register: () => {} } as never,
+    tools: new ToolRegistry(),
     emit: (e) => events.push(e),
     authorize: async () => ({ decision: "allow" }) as never,
     onUntrustedOutput: () => {},

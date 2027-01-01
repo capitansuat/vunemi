@@ -235,3 +235,17 @@ describe("a linked folder", () => {
     expect(await linkedParts()).toBe(1);
   });
 });
+
+it("yields between topics, resumes and notices the last unlink", async () => {
+  store.createTopic("Second", "");
+  let idle = true;
+  setImmediate(() => { idle = false; });
+  expect(await sync.run(() => idle)).toBe("paused");
+  expect(await sync.run(() => true)).toBe("done");
+  expect(sync.hasLinks).toBe(true);
+  store.setLinkedFolders("Library", []);
+  expect(await sync.run(() => true)).toBe("done");
+  expect(sync.hasLinks).toBe(false);
+  expect(await store.refreshIdle(() => false)).toBe(false);
+  expect(await store.refreshIdle(() => true)).toBe(true);
+});

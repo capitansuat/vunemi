@@ -117,10 +117,21 @@ export class LinkedSync {
     return this.running;
   }
 
+  private linksFound = false;
+  get hasLinks(): boolean { return this.linksFound; }
+
   private async pass(goOn: () => boolean): Promise<SyncOutcome> {
     const { store } = this.opts;
-    for (const topic of store.listTopics()) {
+    let links = false;
+    for (const [i, name] of store.topicNames().entries()) {
+      if (i > 0) {
+        await new Promise<void>(resolve => setImmediate(resolve));
+        if (!goOn()) return "paused";
+      }
+      const topic = store.findTopic(name);
+      if (!topic) continue;
       const folders = store.linkedFolders(topic.name);
+      if (folders.length) links = true;
       const linked = new Set(folders.map((f) => f.path));
       // An unlinked folder's files leave the index.
       const orphans = store.linkedRows(topic.name).filter((r) => !linked.has(r.folder)).map((r) => r.path);
@@ -135,6 +146,7 @@ export class LinkedSync {
       this.index(topic.name);
       this.check(topic.name);
     }
+    this.linksFound = links;
     return "done";
   }
 

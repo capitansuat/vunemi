@@ -1,3 +1,4 @@
+import { ToolRegistry } from "@vunemi/agent-core";
 /** What "@" brought in is read when the run starts, with the budget of the model about to run. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentEvent, ChatMessage, MentionRef, RunMention, RunResult } from "@vunemi/agent-core";
@@ -29,7 +30,7 @@ const rome: MentionRef = { kind: "conversation", id: "s_abc123", title: "Rome tr
 function make() {
   const asked: { refs: MentionRef[]; total: number }[] = [];
   const session = new AgentSession({
-    tools: { list: () => [], get: () => undefined, register: () => {} } as never,
+    tools: new ToolRegistry(),
     emit: () => {},
     authorize: async () => ({ kind: "allow" }) as never,
     onUntrustedOutput: () => {},

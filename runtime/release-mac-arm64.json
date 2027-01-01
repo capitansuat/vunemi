@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "electron": {
+    "url": "https://github.com/electron/electron",
+    "tag": "v45.8.3",
+    "tagObject": "72520c6d3c62f41ea51d319804625e77173a5e64",
+    "commit": "3063fa910c04f81378d6d50fe1927cad605131bf"
+  },
+  "chromium": {
+    "version": "156.0.8078.159",
+    "baseCommit": "cabfd9f86d24cac5d80b14fe5922086df8517f4d",
+    "patchedHead": "6f543bf448fe9ae6205ee964a5948d7bf8558d08"
+  },
+  "tooling": {
+    "depotToolsUrl": "https://chromium.googlesource.com/chromium/tools/depot_tools.git",
+    "depotToolsCommit": "ffab89f3900277245e0ab25be4471d2d7b3401c6",
+    "nodeVersion": "v24.24.0",
+    "macSdk": {
+      "version": "26.5",
+      "buildVersion": "25F70",
+      "path": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+    }
+  },
+  "target": {
+    "os": "mac",
+    "cpu": "arm64",
+    "ninjaTarget": "electron",
+    "jobs": 8,
+    "output": "src/out/LocalArm64",
+    "executable": "src/out/LocalArm64/Electron.app/Contents/MacOS/Electron",
+    "framework": "src/out/LocalArm64/Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework"
+  },
+  "gn": {
+    "import": "//electron/build/args/testing.gn",
+    "args": {
+      "target_os": "mac",
+      "target_cpu": "arm64",
+      "use_remoteexec": false,
+      "use_reclient": false,
+      "use_siso": false,
+      "symbol_level": 0,
+      "mac_sdk_path": "//out/LocalArm64/sdk/vunemi-selected/MacOSX26.5.sdk"
+    }
+  },
+  "patches": [
+    {
+      "name": "electron45-mac.patch",
+      "sha256": "1a456662ba5d240372c40d95c4b64f8716a70f9a8bd0cde3f482c22b3550f44e"
+    }
+  ],
+  "artifacts": {
+    "executable": "85dd5fc7ec20d317f43cb1c2781fcf00ac096289df095dfabc2a68f871afbbdd",
+    "framework": "09fb6c13bd81bfc6202ff4f8849814221dd8dc7ec98bb518548f338539c85a17"
+  },
+  "creditsSha256": "4df973080f25f6c981428780b1c589ebed64398961e8f689615e2c99e9bb9ef1"
+}
