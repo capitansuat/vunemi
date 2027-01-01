@@ -1391,6 +1391,7 @@ export const messages: Catalogue = {
     notText: "{name} 不是纯文本文件；在其上写入文本会损坏它。请使用该应用自己的工具。",
     tooDeep: "{path} 需要新建的文件夹太多（最多 {count} 个）。请使用更短的路径。",
     editEmpty: "请说明要替换的文本。",
+    targetChanged: "文件已更改或无法验证结果。请先重新读取文件再重试。",
     editNotFound: "在 {name} 中找不到要替换的文本。请重新读取文件并准确复制文本。",
     editAmbiguous: "要替换的文本在 {name} 中出现了 {count} 次。请加上前后几行，使其只匹配一处。",
     archiveUnsupported: "{name} 不是 Vunemi 能打开的归档类型。它可以打开 zip、7z、RAR 和 tar 文件。",

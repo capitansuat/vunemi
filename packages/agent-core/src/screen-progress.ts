@@ -30,7 +30,7 @@ export class ScreenProgress {
   private readonly presses = new Set<string>();
 
   pressKey(tool: string, args: Record<string,unknown>): string | undefined {
-    if (tool !== "desktop_background_click" || typeof args.snapshotId !== "string" ||
+    if ((tool !== "desktop_background_click" && tool !== "desktop_click") || typeof args.snapshotId !== "string" ||
         !args.snapshotId || !Number.isSafeInteger(args.ref)) return;
     return JSON.stringify([args.snapshotId, args.ref]);
   }

@@ -737,8 +737,14 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   let gridPlan: Extract<AgentEvent, {type:"run.finished"}>["gridPlan"];
   let toolChoiceFailure: Extract<AgentEvent, {type:"run.finished"}>["toolChoiceFailure"];
   // Reported with the stop: why it stopped, whatever finished the run.
-  let grantStop: string | null = null;
-  const stopForGrant = (reason: string): void => { grantStop = reason; approvalRejected = true; };
+  let terminalStop: string | null = null;
+  const stopWithReason = (reason: string): void => { terminalStop = reason; approvalRejected = true; };
+  // Broker transport preserves the localized message but not Error subclasses.
+  // Only a trusted file mutation can stop this run on a verification conflict.
+  function stopOnFileConflict(name: string, message: string) {
+    if ((name === "files_edit" || name === "files_write") && message === t("files.targetChanged"))
+      stopWithReason(message);
+  }
   const neverRuns = (tool: ToolDef, actionClass: ActionClass): boolean =>
     opts.unattended === true && UNATTENDED_NEVER.has(actionClass) && !(actionClass === "outbound" && opts.standingGrant?.covers(tool.name));
   const withinRun = (tool: ToolDef): boolean =>
@@ -948,9 +954,9 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
 
   const pages = new Pagination(toolGoal,opts.resumeTask);
   const finish = (status: RunStatus, detail: string): RunResult => {
-    if (status === "stopped" && grantStop) {
+    if (status === "stopped" && terminalStop) {
       const did = trackedTasks.find((t) => t.activeRunId === runId)?.operations.filter((o) => o.status === "completed" && o.actionClass !== "read").map((o) => o.tool) ?? [];
-      detail = did.length ? `${grantStop}\n${t("agent.grantDid", { tools: [...new Set(did)].join(", ") })}` : grantStop;
+      detail = did.length ? `${terminalStop}\n${t("agent.grantDid", { tools: [...new Set(did)].join(", ") })}` : terminalStop;
     }
     if(status==="done"&&trackedTasks.find(t=>t.activeRunId===runId)?.operations.some(o=>o.status==="completed"&&requiresOutcomeEvidence(o.tool)&&!validOutcomeEvidence(o.outcomeEvidence,o.tool)))detail=t("outcomeProgress.reviewNeeded");
     opts.taskPermissions?.store.expire(status==="stopped"?"stopped":"run-ended");
@@ -2718,7 +2724,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       const held = await opts.standingGrant.before(call.name, parsed.value, signal).catch(() => ({ refuse: `${call.name} could not be checked against what the user allowed. Nothing was done.` }));
       if (signal.aborted) throw signal.reason ?? new DOMException("Aborted", "AbortError");
       if (held && "stop" in held) {
-        stopForGrant(held.stop);
+        stopWithReason(held.stop);
         return fail(call, `${held.stop} The task is stopped. Nothing was done in this step.`, false);
       }
       if (held) return fail(call, held.refuse, false);
@@ -2735,6 +2741,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       if(signal.aborted)throw signal.reason ?? new Error("Stopped.");
       if(!registrationValid() || (!offer && tools.isSwitchedOff(tool.name)))
         return fail(call,"The connection changed while validating this action. Nothing was done; no card was shown.",false);
+      if (why) stopOnFileConflict(tool.name, why);
       if (why) return fail(call, `${quoted(tool, why)} Nothing was done; no card was shown.`, false, !backgroundMutation(call.name, toolGoal));
     }
     // Made from what the check found: only now is there something true to show.
@@ -3076,13 +3083,14 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     } catch (err) {
       if (signal.aborted) throw err;
       const message = await redact(err instanceof Error ? err.message : String(err));
+      stopOnFileConflict(tool.name, message);
       if (call.name === "calendar_events") {
         calendarReadSucceeded = false;
         calendarReadError = message;
       }
       const output = `Error: ${quoted(tool, message)}`;
       const deliveryUnknown=err instanceof Error&&'deliveryUnknown' in err&&err.deliveryUnknown===true;
-      if (deliveryUnknown && opts.standingGrant) { opts.standingGrant.onUncertain?.(); stopForGrant(t("agent.grantUncertain", { tool: call.name })); }
+      if (deliveryUnknown && opts.standingGrant) { opts.standingGrant.onUncertain?.(); stopWithReason(t("agent.grantUncertain", { tool: call.name })); }
       // What happened is unknown, so whatever comes next is the user's call again.
       if (deliveryUnknown && approvedAll.size > 0) { approvedAll.clear(); emit({ type: "approval.all_ended", runId, at: now() }); }
       emit({ type: "tool.finished", runId, callId: call.id, ok: false, output, ...(deliveryUnknown?{deliveryUnknown:true as const}:actionClass === "read" && !(err instanceof Error && "retryable" in err && err.retryable===false) ? {retryable:true} : {}), durationMs: now() - started });
@@ -3117,7 +3125,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
     if (opts.standingGrant && opts.unattended === true) {
       // Nobody is there to read a warning, and what it warns about was not what they allowed.
       if (verdict.alert === true) {
-        stopForGrant(verdict.reason);
+        stopWithReason(verdict.reason);
         return `${verdict.reason} The task is stopped. Nothing was done in this step.`;
       }
       if (!(await opts.standingGrant.allows(tool.name, args).catch(() => false))) return `${tool.name} with these arguments is not what the user allowed when setting this task up, so it can't run without them. Nothing was done. Say so in your answer.`;

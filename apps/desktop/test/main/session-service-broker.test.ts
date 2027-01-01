@@ -105,3 +105,26 @@ it.each(["before","during","stable"])("checks the approved browser URL %s the re
   else await expect(result).rejects.toThrow(/Active page changed/);
   expect(run).toHaveBeenCalledTimes(phase==="before"?0:1);
 });
+
+import {t as localized} from "@vunemi/i18n";
+import {createFileTools,Roots} from "@vunemi/files";
+import {mkdtempSync,readFileSync,writeFileSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+
+it("refuses to overwrite a file changed during approval across the session broker",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"broker619-"));
+  try {
+    const path=join(root,"draft.txt");
+    writeFileSync(path,"old");
+    const tool=createFileTools({roots:new Roots([root]),shadowDir:join(root,"backup")}).find(t=>t.name==="files_write")!;
+    const f=fixture(tool);
+    const call=()=>["files_write","target",{path,content:"replacement"}];
+    await f.request("tool.prepare",call());
+    expect(await f.request("tool.check",call())).toBeNull();
+    await f.request("tool.preview",call());
+    writeFileSync(path,"user revision");
+    await expect(f.request("tool.run",[...call(),"goal","ctx",{},"call1"])).rejects.toThrow(localized("files.targetChanged"));
+    expect(readFileSync(path,"utf8")).toBe("user revision");
+  } finally {rmSync(root,{recursive:true,force:true});}
+});

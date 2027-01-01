@@ -1,3 +1,4 @@
+import {explicitWriteTargets} from "./file-target.js";
 import {mixedResearch} from "./mixed-research.js";
 import type {ToolRegistry} from "./tools.js";
 import type {ChatModel,ChatResult} from "./provider.js";
@@ -20,6 +21,9 @@ export function enabled(source:EvidenceSource,tools:ToolRegistry) {
 /** Bind literal inputs before asking a model to order them. The model gets no path, URL or tool argument authority. */
 export function evidenceInputs(goal:string,tools:ToolRegistry,page?:{url:string}){
   if(goal.length>2000 || /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069<>]/u.test(goal))return;
+  // Never reinterpret a requested destination as a read-only source, even
+  // when the user also asks to verify the result.
+  if (explicitWriteTargets(goal).length) return;
   const comparison=!page && mixedResearch(goal);
   if(comparison){
     const pair:EvidenceSource[]=[
@@ -49,6 +53,7 @@ export function evidenceInputs(goal:string,tools:ToolRegistry,page?:{url:string}
     return " SOURCE ";
   });
   const question=rest.replace(/\b(?:the )?(?:web )?(?:page|tab) (?:I have open|I am viewing|on screen)\b|\bopen (?:browser )?(?:page|tab)\b/giu,"current tab");
+  if (/(?:^|[^\p{L}])(?:yaz|yazın|yaziniz|yazınız|schreib(?:e|en)?|speicher(?:e|n)?|écri(?:s|re|vez)|enregistre[rz]?|escrib[ae]|guarda|scrivi|salva|escreva|salve|запиши(?:те)?|сохрани(?:те)?)(?!\p{L})|写入|保存到|書き込|に保存|저장|작성/iu.test(question)) return;
   if(invalid || /["“”/\\]|\b(?:calculate|compute|sum|send|publish|create|save|edit|delete|open|click|download|upload|email|share|attach|print|overwrite|remove|submit|write|rename|append|move|copy|search|browse|execute|install|modify|run|post|forward|export|list files|count files)\b|(?:gönder|kaydet|oluştur|yayınla|sil|taşı|çalıştır|aç|düzenle|indir|kopyala)(?:\s|[.!?]|$)/iu.test(question))return;
   if(!/\b(?:what|which|when|why|how many|answer|walk me through|pull together|make sense of|report|summari[zs]e|check|compare|identify|explain|tell|give|extract|find|verify|reconcile|contrast|describe)\b|hangi|neden|kaç |ne zaman|özetle|karşılaştır|doğrula|belirt|açıkla|bildir|raporla/iu.test(question))return;
   const tab=/\b(?:current|active|open) (?:browser )?(?:tab|page)\b|(?:açık|etkin|mevcut) (?:tarayıcı )?(?:sekme|sayfa)/iu.test(question);

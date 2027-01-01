@@ -1397,6 +1397,7 @@ export const messages = {
     notText: "{name} düz metin dosyası değil; üzerine metin yazmak onu bozar. Uygulamanın kendi aracını kullan.",
     tooDeep: "{path} için çok fazla yeni klasör gerekiyor (en çok {count}). Daha kısa bir yol kullan.",
     editEmpty: "Değiştirilecek metni yaz.",
+    targetChanged: "Dosya değişti veya sonuç doğrulanamadı. Tekrar denemeden önce dosyayı oku.",
     editNotFound: "Değiştirilecek metin {name} içinde bulunamadı. Dosyayı yeniden oku ve metni aynen kopyala.",
     editAmbiguous: "Değiştirilecek metin {name} içinde {count} kez geçiyor. Tek bir yere uysun diye çevresindeki satırları da ekle.",
     archiveUnsupported: "{name}, Vunemi'nin açtığı bir arşiv türü değil. zip, 7z, RAR ve tar dosyalarını açar.",

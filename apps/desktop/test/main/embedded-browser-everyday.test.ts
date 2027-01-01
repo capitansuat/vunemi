@@ -358,3 +358,14 @@ describe("selected page commands",()=>{
     expect(browser.commandTarget(follow)).toBeUndefined();
   });
 });
+
+it("does not credit a redirected or displaced tab for an embedded site command", async()=>{
+  const {browser}=fixture();
+  browser.setBounds({x:0,y:0,width:700,height:600});
+  const first=browser.open("https://example.com/");
+  const redirected=browser.commandTarget(()=>{native.views[1].url="https://example.org/";})!;
+  await expect(redirected.perform("google")).rejects.toThrow(/not verified/);
+  const displaced=browser.commandTarget(()=>browser.activate(first))!;
+  await expect(displaced.perform("new")).rejects.toThrow(/not verified/);
+  expect(browser.state.activeId).toBe(first);
+});

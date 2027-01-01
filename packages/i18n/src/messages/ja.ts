@@ -1391,6 +1391,7 @@ export const messages: Catalogue = {
     notText: "{name} はテキストファイルではありません。上からテキストを書くと壊れます。アプリ専用のツールを使ってください。",
     tooDeep: "{path} には新しいフォルダが多すぎます（最大 {count} 個）。もっと短いパスを使ってください。",
     editEmpty: "置き換えるテキストを指定してください。",
+    targetChanged: "ファイルが変更されたか、結果を確認できませんでした。再試行する前にファイルを読み直してください。",
     editNotFound: "置き換えるテキストが {name} に見つかりません。ファイルを読み直し、テキストを正確にコピーしてください。",
     editAmbiguous: "置き換えるテキストが {name} に {count} 回あります。1 か所だけに一致するよう、前後の行も含めてください。",
     archiveUnsupported: "{name} は Vunemi が開けるアーカイブの種類ではありません。zip、7z、RAR、tar ファイルを開けます。",

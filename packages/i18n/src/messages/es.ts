@@ -1391,6 +1391,7 @@ export const messages: Catalogue = {
     notText: "{name} no es un archivo de texto; escribir texto encima lo dañaría. Usa la herramienta propia de la app.",
     tooDeep: "{path} necesitaría demasiadas carpetas nuevas (como máximo {count}). Usa una ruta más corta.",
     editEmpty: "Indica qué texto reemplazar.",
+    targetChanged: "El archivo cambió o no se pudo verificar el resultado. Lee el archivo antes de volver a intentarlo.",
     editNotFound: "No se encontró el texto a reemplazar en {name}. Vuelve a leer el archivo y copia el texto exactamente.",
     editAmbiguous: "El texto a reemplazar aparece {count} veces en {name}. Incluye las líneas de alrededor para que coincida solo una vez.",
     archiveUnsupported: "{name} no es un tipo de archivo comprimido que Vunemi abra. Abre archivos zip, 7z, RAR y tar.",

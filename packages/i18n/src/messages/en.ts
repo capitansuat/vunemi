@@ -1391,6 +1391,7 @@ export const messages: Catalogue = {
     notText: "{name} isn't a plain text file; writing text over it would break it. Use the app's own tool instead.",
     tooDeep: "{path} would need too many new folders (at most {count}). Use a shorter path.",
     editEmpty: "Say which text to replace.",
+    targetChanged: "The file changed or the result could not be verified. Read the file before trying again.",
     editNotFound: "The text to replace wasn't found in {name}. Read the file again and copy the text exactly.",
     editAmbiguous: "The text to replace appears {count} times in {name}. Include the lines around it so it matches only once.",
     archiveUnsupported: "{name} isn't a kind of archive Vunemi opens. It opens zip, 7z, RAR and tar files.",

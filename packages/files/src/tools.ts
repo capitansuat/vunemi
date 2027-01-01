@@ -1,3 +1,4 @@
+import { WriteTargets } from "./verified-write.js";
 import {createOnlyTools} from "./create-only.js";
 import {createFileReadPermission,assertPreparedFileRead,readPreparedFile} from "./read-permission.js";
 import {safeMoveTool} from './safe-move-tool.js';
@@ -19,7 +20,7 @@ import type {AtomicMoveAdapter} from './safe-move.js';
 
 import { folderAnswer } from "./folder-answer.js";
 import { execFile } from "node:child_process";
-import { constants,fstatSync,lstatSync,read as readAsync, closeSync, mkdirSync, openSync, readdirSync, rmdirSync, readFileSync, readSync, renameSync, statSync, writeFileSync, existsSync, rmSync, type Stats } from "node:fs";
+import { constants,fstatSync,lstatSync,read as readAsync, closeSync, mkdirSync, openSync, readdirSync, rmdirSync, readFileSync, readSync, renameSync, statSync, existsSync, rmSync, type Stats } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, relative } from "node:path";
 import { promisify } from "node:util";
@@ -171,6 +172,7 @@ const DOCUMENT_KINDS = new Set(["pdf", "docx", "doc", "xlsx", "xls", "pptx", "pp
 export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJournalPath, moveAdmission, moveGuard, archives, mdfind = "/usr/bin/mdfind", programs = ALLOWED }: FileToolOptions): ToolDef[] {
   const readPdf = pdfBatches(roots);
   const shadow = new Shadow(shadowDir);
+  const targets = new WriteTargets();
   const short = (path: string) => path.replace(homedir(), "~");
 
   const tools: ToolDef[] = [
@@ -418,6 +420,7 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
 
     {
       name: "files_write",
+      previewAfterCheck: true,
       resolveFile(args: {path:string}) { return roots.resolve(args.path); },
       // Replacing a file keeps its own card, even after "approve all".
       approveAll(args: {path:string}) { return existsSync(roots.resolve(args.path)) ? undefined : { key: LOCAL_WORK }; },
@@ -432,6 +435,8 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
       },
       actionClass: "write-local",
       check(args: { path: string; content: string }) {
+        try { targets.capture(args, roots.resolve(args.path)); }
+        catch (error) { return error instanceof Error ? error.message : String(error); }
         return extname(String(args.path)).toLowerCase() === ".csv" ? csvIssue(String(args.content ?? "")) : null;
       },
       async preview(args: { path: string; content: string }) {
@@ -449,6 +454,7 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
       },
       async run(args: { path: string; content: string }, ctx) {
         const file = roots.resolve(args.path);
+        targets.capture(args, file);
         const content = String(args.content ?? "");
         const shape = extname(file).toLowerCase() === ".csv" ? csvIssue(content) : null;
         if (shape) throw new Error(shape);
@@ -466,9 +472,12 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
 
         const existed = existsSync(file);
         const copy = shadow.keep(file);
-        writeFileSync(file, content, "utf8");
+        ctx.signal?.throwIfAborted();
+        ctx.assertToolActive?.();
+        const verifyUndo = targets.write(args, file, content);
 
         ctx.offerUndo(existed ? t("files.undo.restore", { name: basename(file) }) : t("files.undo.remove", { name: basename(file) }), async () => {
+          verifyUndo();
           if (copy) shadow.restore(copy, file);
           else if (!existed) rmSync(file, { force: true });
           // Deepest first, and only while empty: anything the user put there since stays.
@@ -487,6 +496,7 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
 
     {
       name: "files_edit",
+      previewAfterCheck: true,
       resolveFile(args: {path:string}) { return roots.resolve(args.path); },
       description:
         "Change part of a text file: replaces one exact piece of its text with new text, and keeps the old file so the user can undo it. Better than files_write for a small change to a long file.",
@@ -502,7 +512,7 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
       actionClass: "write-local",
       check(args: { path: string; old_text: string; new_text: string }) {
         if (!args.old_text) return "files_edit changes existing text, not a new file. Read a saved file and supply nonempty old_text. Use files_write for a new output after recording the earlier completed step.";
-        try { const file=roots.resolve(args.path); return existsSync(file) ? null : "This file does not exist. files_edit cannot create it; finish recording the earlier saved output before calling files_write."; }
+        try { const file=roots.resolve(args.path); return targets.capture(args,file) !== null ? null : "This file does not exist. files_edit cannot create it; finish recording the earlier saved output before calling files_write."; }
         catch(err) { return err instanceof Error ? err.message : String(err); }
       },
       async preview(args: { path: string; old_text: string; new_text: string }) {
@@ -514,6 +524,7 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
       },
       async run(args: { path: string; old_text: string; new_text: string }, ctx) {
         const file = roots.resolve(args.path);
+        targets.capture(args, file);
         const before = String(args.old_text ?? "");
         const after = String(args.new_text ?? "");
         if (before === "") throw new PathRefused(t("files.editEmpty"));
@@ -532,8 +543,11 @@ export function createFileTools({ roots, shadowDir, atomicMoveAdapter, moveJourn
         if (changed.length > MAX_WRITE_CHARS) throw new Error(t("files.tooBig", { count: changed.length }));
 
         const copy = shadow.keep(file);
-        writeFileSync(file, changed, "utf8");
+        ctx.signal?.throwIfAborted();
+        ctx.assertToolActive?.();
+        const verifyUndo = targets.write(args, file, changed);
         ctx.offerUndo(t("files.undo.restore", { name: basename(file) }), async () => {
+          verifyUndo();
           if (copy) shadow.restore(copy, file);
         });
         ctx.produced?.({ kind: "file", path: file, replaced: true });

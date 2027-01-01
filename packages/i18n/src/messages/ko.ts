@@ -1391,6 +1391,7 @@ export const messages: Catalogue = {
     notText: "{name}은(는) 일반 텍스트 파일이 아닙니다. 그 위에 텍스트를 쓰면 손상됩니다. 앱 전용 도구를 사용하세요.",
     tooDeep: "{path}에는 새 폴더가 너무 많이 필요합니다(최대 {count}개). 더 짧은 경로를 사용하세요.",
     editEmpty: "바꿀 텍스트를 지정하세요.",
+    targetChanged: "파일이 변경되었거나 결과를 확인할 수 없습니다. 다시 시도하기 전에 파일을 읽으세요.",
     editNotFound: "{name}에서 바꿀 텍스트를 찾을 수 없습니다. 파일을 다시 읽고 텍스트를 정확히 복사하세요.",
     editAmbiguous: "바꿀 텍스트가 {name}에 {count}번 나옵니다. 한 곳에만 맞도록 앞뒤 줄을 함께 넣으세요.",
     archiveUnsupported: "{name}은(는) Vunemi가 여는 압축 파일 형식이 아닙니다. zip, 7z, RAR, tar 파일을 열 수 있습니다.",

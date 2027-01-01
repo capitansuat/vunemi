@@ -247,3 +247,20 @@ it('reobserves a saved output after Stop interrupted its controller read without
  expect(result.status).toBe('done');expect(events.filter(e=>e.type==='tool.proposed'&&e.tool==='files_write')).toHaveLength(2);
  expect(tasksFromEvents(events)[0]!.steps.every(s=>s.status==='completed')).toBe(true);
 });
+
+it.each(['check','run'])('stops on a file conflict at %s without another model turn',async phase=>{
+ const {tools}=fixture();
+ const {t}=await import('@vunemi/i18n');
+ const message=t('files.targetChanged');
+ const tool=tools.getAny('files_write')!;
+ let writes=0;
+ if(phase==='check')tool.check=async()=>message;
+ tool.run=async()=>{writes++;throw Error(message);};
+ const {model:provider,requests}=model(['NONE',read('/tmp/source.csv'),write('/tmp/report.md')]);
+ const events:AgentEvent[]=[];
+ const result=await runAgent({goal,tools,model:provider,...profile,maxSteps:7,emit:e=>events.push(e),requestPlanApproval:async steps=>({kind:'go',steps}),requestApproval:async()=>({kind:'approve'})});
+ expect(result.status).toBe('stopped');
+ expect(events.find(e=>e.type==='run.finished')).toMatchObject({detail:message});
+ expect(writes).toBe(phase==='check'?0:1);
+ expect(requests).toHaveLength(3);
+});

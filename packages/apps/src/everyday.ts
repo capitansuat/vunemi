@@ -14,7 +14,7 @@ import type { Artifact, ToolContext, ToolDef } from "@vunemi/agent-core";
 import { checkNavigation, type TrustedSites } from "@vunemi/browser";
 import type { Roots } from "@vunemi/files";
 import { t } from "@vunemi/i18n";
-import type { ScriptRunner } from "./runner.js";
+import { AppScriptError, type ScriptRunner } from "./runner.js";
 
 const MUSIC = "Music";
 const PHOTOS = "Photos";
@@ -149,8 +149,17 @@ function run(argv) {
 export async function prepareChrome(run: ScriptRunner, ctx: ToolContext) {
   ctx.signal?.throwIfAborted();
   ctx.assertToolActive?.();
-  await run('function run(){return JSON.stringify(Application("com.google.Chrome").windows.length);}',
+  const probe = () => run('function run(){return JSON.stringify(Application("com.google.Chrome").windows.length);}',
     {app:"Google Chrome"}, {signal:ctx.signal, timeoutMs:120_000});
+  try { await probe(); }
+  catch (error) {
+    // A stale process reference can resolve after launch. Never replay the
+    // subsequent URL submission, a permission request timeout, or a denial.
+    if (!(error instanceof AppScriptError) || (error.code !== -600 && error.code !== -609)) throw error;
+    ctx.signal?.throwIfAborted();
+    ctx.assertToolActive?.();
+    await probe();
+  }
   ctx.signal?.throwIfAborted();
   ctx.assertToolActive?.();
 }
@@ -164,10 +173,14 @@ function run(argv) {
     var target = null;
     for (var i = 0; i < wins.length; i++) if (wins[i].mode() !== "incognito") { target = wins[i]; break; }
     if (target) {
+      var expectedWindow = target.id(), expectedCount = target.tabs.length + 1;
       target.tabs.push(app.Tab({ url: a.url }));
+      if (target.tabs.length !== expectedCount) return JSON.stringify({ok:true});
       target.activeTabIndex = target.tabs.length;
     } else {
       var w = app.Window().make();
+      expectedWindow = w.id();
+      expectedCount = 1;
       w.activeTab.url = a.url;
     }
   } else {
@@ -177,7 +190,7 @@ function run(argv) {
   try {
     var front=app.windows[0], isChrome=a.bundle==="com.google.Chrome";
     var tab=isChrome?front.activeTab():front.currentTab();
-    if ((isChrome && front.mode()!=="normal") || String(tab.url())!==a.url) return JSON.stringify({ok:true});
+    if ((isChrome && (front.mode()!=="normal" || front.id()!==expectedWindow || front.tabs.length!==expectedCount || front.activeTabIndex()!==expectedCount)) || String(tab.url())!==a.url) return JSON.stringify({ok:true});
     return JSON.stringify({ok:true,pin:{window:front.id(),tab:isChrome?tab.id():tab.index(),count:front.tabs.length,url:a.url}});
   } catch (_) { return JSON.stringify({ok:true}); }
 }`;
@@ -476,7 +489,9 @@ export function createEverydayTools(run: ScriptRunner, roots: Roots, opts: Every
         ctx.signal?.throwIfAborted();
         ctx.assertToolActive?.();
         const pin = opened?.ok === true && opened.pin?.url === href ? opened.pin : undefined;
-        if (opts.navigation?.(name, pin) && pin) ctx.confirmNavigation?.(name, href);
+        const accepted = opts.navigation?.(name, pin);
+        if (!pin || accepted === false) return t("agent.navigationSent", {browser:name,url:href});
+        if (accepted) ctx.confirmNavigation?.(name, href);
         return `Opened ${new URL(url).href} in ${name}.`;
       },
     },

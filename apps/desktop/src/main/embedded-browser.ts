@@ -556,8 +556,18 @@ export class EmbeddedBrowser {
       if (this.commandTarget(follow)?.key!==key)throw Error("Tab changed.");
       if (action==="new" || Object.hasOwn(quickSites,action)){
         const url=action==="new"?"about:blank":quickSites[action as Site];
-        const id=this.open(url);
+        let loaded: Promise<void> | undefined;
+        const id=this.open(url, {}, pending => { loaded=pending; });
         follow(id);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([loaded, new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(Error("Navigation not verified.")), 15000);
+          })]);
+        } finally { clearTimeout(timer); }
+        const wc=this.get(id).view.webContents;
+        if (this.active!==id || wc.isDestroyed() || wc.getURL()!==url || this.state.tabs.length!==tabs.length+1)
+          throw Error("Navigation not verified.");
         return "✓ Vunemi · "+url;
       }
       if(!current) throw Error("No selected tab.");
@@ -596,7 +606,7 @@ export class EmbeddedBrowser {
 
   // -- user and agent share these ------------------------------------------
 
-  open(raw: string, opts: { declineCookies?: boolean; postBody?: PostBody; referrer?: string; background?: boolean } = {}): string {
+  open(raw: string, opts: { declineCookies?: boolean; postBody?: PostBody; referrer?: string; background?: boolean } = {}, observeLoad?: (pending: Promise<void>) => void): string {
     const win = this.win;
     if (!win || win.isDestroyed()) throw new Error("The Vunemi window is closed.");
     const url = webUrl(raw);
@@ -607,7 +617,9 @@ export class EmbeddedBrowser {
     this.secureSession(session.fromPartition(PARTITION));
     const view = new WebContentsView({ webPreferences: this.tabPreferences() });
     const tab = this.adopt(view, opts, url);
-    void view.webContents.loadURL(url, newTabLoad(opts)).catch(() => {});
+    const loading = view.webContents.loadURL(url, newTabLoad(opts));
+    void loading.catch(() => {});
+    observeLoad?.(loading);
     return tab.id;
   }
 

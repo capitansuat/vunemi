@@ -62,7 +62,7 @@ describe("everyday app scripts", () => {
 
   it("opens a Chrome page in a normal window, never an incognito one", () => {
     const pushed: unknown[] = [];
-    const normal = { mode: fn("normal"), tabs: Object.assign([], { push: (t: unknown) => pushed.push(t) }), activeTabIndex: 0 };
+    const normal = { id: fn("1"), mode: fn("normal"), tabs: Object.assign([], { push: (t: unknown) => pushed.push(t) }), activeTabIndex: 0 };
     const incognito = { mode: fn("incognito"), tabs: { push: () => { throw new Error("used incognito"); } } };
     const chrome = { windows: fn([incognito, normal]), Tab: (p: unknown) => p, activate: () => {} };
     script(BROWSER_OPEN, { bundle: "com.google.Chrome", url: "https://example.com/" }, chrome);
