@@ -108,6 +108,8 @@ export class SpeechGate {
   }
 
   /** Someone is talking right now, and has been for long enough to mean it. */
+  quietForCommand(): boolean { return this.quietMs >= EDGE_MS + 75 && this.speechMs >= MIN_SPEECH_MS; }
+
   talking(): boolean {
     return this.runMs >= OVER_MS;
   }
@@ -224,6 +226,7 @@ export interface RecorderOptions {
   onLevel(level: number): void;
   /** Hands-free mode: the speaker stopped, so end the turn. */
   onSilence?: () => void;
+  onCommandPause?: (wav:ArrayBuffer) => void;
   /**
    * Opens the microphone while Vunemi is talking. Nothing is recorded until
    * the user speaks over it (told here once, with their first words kept)
@@ -261,6 +264,7 @@ export async function record(opts: RecorderOptions): Promise<Recorder> {
   let peak = 0;
   const floor = opts.near ? NEAR_FLOOR : FLOOR;
   let gate = new SpeechGate(floor);
+  let previewed = false;
   // While Vunemi talks, the microphone is only watched for a voice over it.
   let waiting = opts.onSpokenOver !== undefined;
   const leadIn = Math.round((LEAD_IN_MS / 1000) * SAMPLE_RATE);
@@ -306,6 +310,9 @@ export async function record(opts: RecorderOptions): Promise<Recorder> {
     if (gate.feed(level, (frame.length / SAMPLE_RATE) * 1000)) {
       done = true;
       opts.onSilence?.();
+    } else if (!previewed && opts.onCommandPause && frames < SAMPLE_RATE * 5 && gate.quietForCommand() && gate.spoke()) {
+      previewed = true;
+      opts.onCommandPause(encodeWav(said()));
     }
   };
   source.connect(node);

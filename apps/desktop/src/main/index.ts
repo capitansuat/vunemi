@@ -36,7 +36,10 @@ import { toolAreas } from "./areas.js";
 import { type StandingGrant, TaskPermissionStore, taskProgressTool, choiceTools, createModel, maskSecrets, KeptOutputs, keptOutputTools, type AgentEvent, type OutputKeeper, type ApprovalDecision, type ChoiceAnswer, type HandoffOutcome, type PlanDecision, type ChatModel } from "@vunemi/agent-core";
 import { BrowserController, checkNavigation, trustableHost } from "@vunemi/browser";
 import { defaultRoots, projectFolderProblem, Roots, type KnownFolders } from "@vunemi/files";
-import { spokenAppName } from "@vunemi/agent-core";
+import { voiceLaunchName } from "../shared/voice-launch.js";
+import { CommandSpeech } from "./command-speech.js";
+import { QuickBrowserChain } from "./quick-browser.js";
+import { quickCommand } from "@vunemi/agent-core";
 import { Helper, scheduledApp, openVoiceBundle } from "@vunemi/mac";
 import { HOLD_MS, MailAccounts, Outbox, type OutboxEvent, type StoredSend } from "@vunemi/mail";
 import { CH, emergencyStopAccelerator, type AddonId, type MeetingsSharedView, type SpeakersView, type Appearance, type ArtefactView, type AutomationView, type ContextInfo, type DownloadRequest, type LocalModelSettings, type LockAttempt, type LockState, type MailAccountInput, type MailAppAccount, type NewMcpServer, type PaneBounds, type PermissionSettings, type SessionList, type StartRunRequest, type TrustedSiteResult, type UpdateStatus, type VaultStatus, type WorkNoteView } from "../shared/ipc.js";
@@ -940,7 +943,12 @@ function openWatch(id: string): void {
   } else send(CH.watchesOpen, id);
 }
 
+const quickBrowser = new QuickBrowserChain(() => conversations.currentId,()=>performance.now(),()=>{
+  if(appLock.isLocked || macAway || !connectors.isOn("browser") || !connectors.isPartOn("browser","act"))return;
+  return embedded.commandTarget(id=>browser.follow(id));
+});
 const connectors = buildConnectors({
+  quickBrowser,
   move: nativeMove(platform, helper, { packaged: app.isPackaged, resourcesPath: process.resourcesPath, home: homedir() }),
   automations,
   watches: {
@@ -1861,6 +1869,7 @@ handle(CH.resolvePlan, (_e, decision: PlanDecision, owner:unknown) => {
  * conversation is not thereby allowed in the next.
  */
 async function switchConversation(history: Parameters<AgentSession["load"]>[0]): Promise<void> {
+  quickBrowser.clear();
   await session.load(history); // throws while a task runs
   sentinel.reset();
 }
@@ -2994,7 +3003,9 @@ handle(CH.voiceDownload, async () => {
   }
 });
 handle(CH.voiceDownloadCancel, () => voice.cancelDownload());
+const commandSpeech = new CommandSpeech(wav=>voice.transcribe(wav));
 handle(CH.requestMic, async (event, prepareCommand?: boolean) => {
+  commandSpeech.clear();
   // Linux has no per-app microphone permission for Electron to ask for: the
   // page's own getUserMedia is the only gate there.
   if (platform.id !== "darwin") return true;
@@ -3011,13 +3022,18 @@ handle(CH.requestMic, async (event, prepareCommand?: boolean) => {
 // application. Never accept a path, an arbitrary model call or a partial clip.
 let spokenLaunch: {session:string;text:string;until:number}|null=null;
 let speechGeneration=0;
-handle(CH.transcribe, async (e, wav: ArrayBuffer, finalCommand?:boolean) => {
+handle(CH.transcribe, async (e, wav: ArrayBuffer, finalCommand?:boolean|"preview") => {
   if(!win || e.sender!==win.webContents || e.senderFrame!==win.webContents.mainFrame)throw Error("Invalid window");
   const generation=finalCommand===true ? ++speechGeneration : 0;
   if(generation)spokenLaunch=null;
   const session=conversations.currentId;
-  const text=await voice.transcribe(Buffer.from(wav));
-  if(generation && generation===speechGeneration && session===conversations.currentId && spokenAppName(text))
+  const key=JSON.stringify([session,getLocale()]);
+  if(finalCommand==="preview"){
+    if(win.isFocused() && !appLock.isLocked && !macAway && nothingRuns())commandSpeech.preview(key,Buffer.from(wav));
+    return "";
+  }
+  const text=await (generation ? commandSpeech.final(key,Buffer.from(wav)) : voice.transcribe(Buffer.from(wav)));
+  if(generation && generation===speechGeneration && session===conversations.currentId && (quickCommand(text) || voiceLaunchName(text)))
     spokenLaunch={session,text:text.trim(),until:performance.now()+3000};
   return text;
 });
@@ -3025,7 +3041,16 @@ handle(CH.launchSpokenApp,async(e,text:unknown)=>{
   const ticket=spokenLaunch;
   spokenLaunch=null;
   if(!ticket || ticket.text!==text || !win || e.sender!==win.webContents || e.senderFrame!==win.webContents.mainFrame)return null;
-  const name=spokenAppName(ticket.text);
+  const command=quickCommand(ticket.text);
+  if(command && command.kind!=="switch"){
+    const tool=command.kind==="music"?"music_control":command.kind==="navigate"?"browser_open_url":"browser_step";
+    if (performance.now()>ticket.until || ticket.session!==conversations.currentId || appLock.isLocked || macAway ||
+        !win.isFocused() || !nothingRuns() || scheduledApps || settings.planBeforeRun ||
+        !tools.get(tool) || tools.sourceOf(tool)!=="apps:request" ||
+        (command.kind!=="page" && connectors.isOn("browser") && embedded.openPage())) return null;
+    return {submit:true};
+  }
+  const name=command?.kind==="switch"?command.app:voiceLaunchName(ticket.text);
   if(!name)return null;
   const permitted=()=>{
     if(performance.now()>ticket.until || ticket.session!==conversations.currentId || appLock.isLocked || macAway ||
@@ -3033,7 +3058,12 @@ handle(CH.launchSpokenApp,async(e,text:unknown)=>{
     const decision=sentinel.check({tool:"desktop_launch",actionClass:"write-local",args:{app:name},alwaysAsk:true});
     return decision.kind!=="deny" && !(decision.kind==="ask" && decision.alert);
   };
-  return await openVoiceBundle(name,()=>helper.apps(),permitted) ?? null;
+  const receipt=await openVoiceBundle(name,()=>helper.apps(),permitted);
+  if(receipt && ticket.session===conversations.currentId) {
+    quickBrowser.clear();
+    if(receipt==="Google Chrome" || receipt==="Safari")quickBrowser.remember(receipt);
+  }
+  return receipt ?? null;
 });
 handle(CH.synthesize, async (_e, text: string) => {
   if (!platform.features.speakAloud) throw new Error(t("linux.speakAloud"));

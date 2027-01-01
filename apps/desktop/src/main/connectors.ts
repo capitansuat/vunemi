@@ -44,7 +44,9 @@ import { t, type MessageKey } from "@vunemi/i18n";
 import { platform, type Platform } from "@vunemi/platform";
 import { nativeMove } from "./native-move.js";
 
+import type {QuickBrowserChain} from "./quick-browser.js";
 export interface CatalogueOptions {
+  quickBrowser?: QuickBrowserChain;
   tools: ToolRegistry;
   browser: BrowserController;
   /** Tools that keep what a lookup found (work/findings.ts); on and off with the browser's reading part. */
@@ -141,7 +143,7 @@ ${APP_GUIDE_INDEX}`;
  * the user once per app; a refusal is remembered here until a call to that
  * app works again, so the connection can say which app needs the switch.
  */
-export function appsConnector(opts: { roots: Roots; catalog: ScriptableCatalog; osascript?: string; shotDir?: string; trusted?: () => TrustedSites }): Connector {
+export function appsConnector(opts: { quickBrowser?:QuickBrowserChain; roots: Roots; catalog: ScriptableCatalog; osascript?: string; shotDir?: string; trusted?: () => TrustedSites }): Connector {
   const denied = new Set<string>();
   const run = createRunner({
     ...(opts.osascript && { osascript: opts.osascript }),
@@ -158,7 +160,7 @@ export function appsConnector(opts: { roots: Roots; catalog: ScriptableCatalog; 
       part("connectors.apps.notes", { id: "notes", tools: ["notes_search", "notes_read", "notes_create", "notes_append"], defaultOn: true }),
       part("connectors.apps.notesChange", { id: "notes-change", tools: ["notes_edit", "notes_delete"], defaultOn: false }),
       part("connectors.apps.finder", { id: "finder", tools: ["finder_selection", "finder_reveal"], defaultOn: true }),
-      part("connectors.apps.other", { id: "request", tools: ["app_guide", "apps_scriptable", "app_dictionary", "app_get", "app_command", "word_read", "word_export_pdf", "excel_read_range", "excel_write_range", "powerpoint_outline", "music_now_playing", "music_control", "music_play", "photos_search", "photos_export", "browser_tabs", "browser_open_url", "contacts_search", "messages_send", "whatsapp_compose"], defaultOn: true, hidden: true }),
+      part("connectors.apps.other", { id: "request", tools: ["app_guide", "apps_scriptable", "app_dictionary", "app_get", "app_command", "word_read", "word_export_pdf", "excel_read_range", "excel_write_range", "powerpoint_outline", "music_now_playing", "music_control", "music_play", "photos_search", "photos_export", "browser_tabs", "browser_open_url", ...(opts.quickBrowser?["browser_step"]:[]), "contacts_search", "messages_send", "whatsapp_compose"], defaultOn: true, hidden: true }),
     ],
     needs: { kind: "permission", get what() { return t("connectors.pane.automation"); } },
     // It acts in the user's own apps: an explicit yes.
@@ -171,7 +173,7 @@ export function appsConnector(opts: { roots: Roots; catalog: ScriptableCatalog; 
         : { state: "blocked", settings: "automation", reason: t("connectors.apps.denied", { apps: [...denied].join(", ") }) },
     tools: () => {
       // Inside the screenshots folder: the window may show pictures from there, and nothing else.
-      const everyday = createEverydayTools(run, opts.roots, { ...(opts.shotDir ? { thumbDir: join(opts.shotDir, "photos") } : {}), ...(opts.trusted && { trusted: opts.trusted }) });
+      const everyday = createEverydayTools(run, opts.roots, { navigation:(name,pin)=>opts.quickBrowser?.navigation(name,pin), ...(opts.shotDir ? { thumbDir: join(opts.shotDir, "photos") } : {}), ...(opts.trusted && { trusted: opts.trusted }) });
       const pick = (...names: string[]) => everyday.filter((tool) => names.includes(tool.name));
       return [
         ...createNotesTools(run),
@@ -181,6 +183,7 @@ export function appsConnector(opts: { roots: Roots; catalog: ScriptableCatalog; 
         ...onDemand("music", pick("music_now_playing", "music_control", "music_play")),
         ...onDemand("photos", pick("photos_search", "photos_export")),
         ...onDemand("browsers", pick("browser_tabs", "browser_open_url")),
+        ...(opts.quickBrowser ? onDemand("browsers",[opts.quickBrowser.tool(run,opts.trusted)]) : []),
         ...onDemand("contacts", pick("contacts_search")),
         ...onDemand("messages", [...pick("messages_send"), createWhatsAppTool()]),
         ...onDemand("other_apps", createGeneralTools({ catalog: opts.catalog, run })),
@@ -412,7 +415,7 @@ export function buildConnectors(opts: CatalogueOptions): Connectors {
       },
     },
 
-    appsConnector({ roots: opts.roots, catalog: opts.appCatalog, shotDir: opts.shotDir, trusted: opts.browser.trusted }),
+    appsConnector({ quickBrowser: opts.quickBrowser, roots: opts.roots, catalog: opts.appCatalog, shotDir: opts.shotDir, trusted: opts.browser.trusted }),
 
     shortcutsConnector(opts.shortcutBuild ? { build: opts.shortcutBuild } : {}),
 

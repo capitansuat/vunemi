@@ -60,6 +60,8 @@ export interface PublicRead {
   read?:(signal:AbortSignal)=>Promise<string|undefined>;
 }
 export interface ToolContext {
+  /** Only a verified active browser tab may complete a direct navigation. */
+  confirmNavigation?(browser: string, url: string): void;
   /** Host-selected projection for a standalone, read-only files_list call. */
   expectedPageUrl?: string;
   expectedResearchUrl?: string;

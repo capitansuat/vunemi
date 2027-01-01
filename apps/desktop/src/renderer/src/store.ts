@@ -3,7 +3,8 @@ import { createNativeRecipeSlice, type NativeRecipeState } from "./lib/native-re
 import { acceptsPermissionSnapshot, currentPermissionOffer } from "./lib/task-permissions.js";
 import type { TaskPermissionsSnapshot, TaskPermissionOfferView } from "@vunemi/agent-core";
 import { create } from "zustand";
-import { spokenAppName, foldTaskReadBatch, foldTasks, tasksFromEvents, type QuotedSource, type TaskRecord, type AgentEvent, type ApprovalDecision, type HandoffOutcome, type PlanDecision } from "@vunemi/agent-core";
+import { voiceLaunchName } from "../../shared/voice-launch.js";
+import { quickCommand, foldTaskReadBatch, foldTasks, tasksFromEvents, type QuotedSource, type TaskRecord, type AgentEvent, type ApprovalDecision, type HandoffOutcome, type PlanDecision } from "@vunemi/agent-core";
 import type { ArtefactView, ActivityEntry, AutomationLibraryView, ContextInfo, EmbeddedState, EngineView, MentionRef, VunemiApi, ProviderStatus, QueuedMessage, SessionList, VoiceStatus } from "../../shared/ipc.js";
 import { earcon, HeldButton, record, type Recorder } from "./lib/audio.js";
 import { foldReadBatch, foldEvent, replyText, type RunView } from "./lib/fold.js";
@@ -682,8 +683,14 @@ export const useStore = create<State>((set, get) => ({
     // Voice chat listening by itself: the microphone is open for as long as the chat is.
     const itself = get().voice.handsFree && !get().voice.hold;
     try {
+      let previewUntil = 0;
       const opened = await record({
         near: itself,
+        ...(appTurn && {onCommandPause:(wav:ArrayBuffer)=>{
+          if (!ownsTurn()) return;
+          previewUntil = performance.now() + 2000;
+          void window.vunemi.transcribe(wav, "preview").catch(() => {});
+        }}),
         onLevel: (level) => ownsTurn() && set((s) => (s.voice.state === "listening" ? { voice: { ...s.voice, level } } : s)),
         // Hands-free: silence ends the turn, and the task starts straight away.
         onSilence: () => {
@@ -699,7 +706,7 @@ export const useStore = create<State>((set, get) => ({
       }
       recorder = opened;
       recordingOwner = ownsTurn;
-      followAlong(set, appTurn);
+      followAlong(set, appTurn, () => performance.now() < previewUntil);
       if (itself) offWhenQuiet(set, get);
       if (released) {
         released = false;
@@ -747,15 +754,21 @@ export const useStore = create<State>((set, get) => ({
       const text = wav ? (await window.vunemi.transcribe(wav,shortcut && !send)).trim() : "";
       if (!owner()) { if (mine === turn) get().cancelListening(); return; }
       const launch = shortcut && !send && get().voiceApps && !get().running && !get().pendingStart &&
-        get().view==="chat" && spokenAppName(text) ? await window.vunemi.launchSpokenApp(text) : null;
+        get().view==="chat" && (quickCommand(text) || voiceLaunchName(text)) ? await window.vunemi.launchSpokenApp(text) : null;
       if (!owner()) { if (mine === turn) get().cancelListening(); return; }
-      set({voiceReceipt:launch});
+      const submit = typeof launch==="object" && launch?.submit===true;
+      set({voiceReceipt:typeof launch==="string"?launch:null});
       set((s) => ({
         voice: { ...s.voice, state: "off", partial: "", error: text ? null : t("mic.nothingHeard") },
         // Voice chat is a conversation: what was said goes straight out,
         // not into the text box as well.
         ...(text && !send && !launch && { dictated: text }),
       }));
+      if (submit && text && owner()) {
+        try { await get().send(text); }
+        catch (err) { if(owner()) set({dictated:text}); throw err; }
+        return;
+      }
       if (text && send) {
         set((s) => ({ voice: { ...s.voice, turn: true } }));
         await get().send(text);
@@ -976,13 +989,14 @@ type Set = (fn: (s: State) => Partial<State> | State) => void;
  * finishes instead of drifting. One request at a time; a slow pass just skips
  * a beat.
  */
-function followAlong(set: Set, shortCommand = false): void {
+function followAlong(set: Set, shortCommand = false, previewActive = () => false): void {
   stopFollowing();
   let busy = false;
-  // Leave the recognizer free for the final command. Resume live dictation at 3s.
-  let skipPreview = shortCommand;
+  // Reserve the first two ticks for command recognition, then resume dictation.
+  let reserved = shortCommand ? 2 : 0;
   following = setInterval(() => {
-    if (skipPreview) { skipPreview = false; return; }
+    if (reserved > 0) { reserved--; return; }
+    if (previewActive()) return;
     const owner = recordingOwner;
     const clip = !busy && owner?.() ? recorder?.snapshot() : null;
     if (!clip) return;

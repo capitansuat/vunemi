@@ -37,3 +37,5 @@ export {mixedResearch} from "./mixed-research.js";
 export {briefRequest} from "./web-brief.js";
 export {localApps,spokenAppName} from "./local-actions.js";
 export {folderPlan,plannedId} from "./folder-plan.js";
+
+export * from "./quick-command.js";

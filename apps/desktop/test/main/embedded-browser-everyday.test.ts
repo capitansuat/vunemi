@@ -334,3 +334,27 @@ it('retires an initial target after a failed main-frame destination rather than 
   native.views[0].webContents.emit('did-fail-load', {}, -105, 'DNS', 'https://example.com/callback?code=secret', true);
   expect(browser.userSession.tabs).toEqual([]);
 });
+
+describe("selected page commands",()=>{
+  it("verifies the selected user tab, zoom and stale targets",async()=>{
+    const {browser}=fixture();
+    browser.setBounds({x:0,y:0,width:700,height:600});
+    const first=browser.open("https://example.com");
+    const wc=native.views[0].webContents;
+    wc.getZoomFactor=()=>native.views[0].factor;
+    wc.executeJavaScriptInIsolatedWorld=vi.fn(async()=>true);
+    const follow=vi.fn();
+    const page=browser.commandTarget(follow)!;
+    await page.perform("zoom");
+    expect(browser.state.tabs[0]?.zoom).toBe(1.25);
+    await page.perform("down");
+    expect(wc.executeJavaScriptInIsolatedWorld).toHaveBeenCalledOnce();
+    await page.perform("new");
+    expect(browser.state.tabs).toHaveLength(2);
+    await expect(page.perform("down")).rejects.toThrow("Tab changed");
+    await browser.commandTarget(follow)!.perform("previous");
+    expect(browser.state.activeId).toBe(first);
+    browser.setBounds(null);
+    expect(browser.commandTarget(follow)).toBeUndefined();
+  });
+});

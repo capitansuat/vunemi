@@ -277,3 +277,23 @@ it("applies saved answer preferences in the child and restores the default after
    store.rateRun(id,"vunemi:b2","answer",null);
  }
 },15000);
+
+it.each([true,false])("real child completes a Chrome step only with matching main-process evidence (%s)", async verified=>{
+ const tools = new ToolRegistry().register({
+   name:"browser_open_url",description:"test browser",actionClass:"write-local",alwaysAsk:true,
+   parameters:{type:"object",properties:{browser:{type:"string"},url:{type:"string"}},required:["browser","url"]},
+   run:async(args,ctx)=>{
+     const target=args as {browser:string;url:string}; ctx.confirmNavigation?.(target.browser,verified?target.url:"https://example.com/");
+     return "Opened https://www.google.com/ in Google Chrome.";
+   },
+ },"apps:request");
+ const f=setup(async()=>{throw Error("No chat expected");},tools);
+ f.options.authorize=(req:any)=>req.alwaysAsk?{kind:"ask",reason:"test"} as never:{kind:"allow"};
+ const started=f.host.start("Open Chrome and go to Google","synthetic:model");
+ const card=()=>f.events.find(e=>e.type==="approval.required");
+ await vi.waitFor(()=>expect(card()).toBeDefined(),{timeout:5000});
+ const offer=card()!;
+ await f.host.resolveApproval(offer.callId,{kind:"approve"},{runId:offer.runId,requestId:offer.requestId!});
+ expect(await started).toBe("done");
+ expect(f.events.some(e=>e.type==="task.progress")).toBe(verified);
+},10000);

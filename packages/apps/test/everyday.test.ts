@@ -165,7 +165,8 @@ describe("everyday app tools", () => {
     await expect(get("browser_open_url").run({ browser: "Firefox", url: "https://x.test" }, ctx())).rejects.toThrow();
     expect(run).not.toHaveBeenCalled();
     await get("browser_open_url").run({ browser: "Google Chrome", url: "https://example.com" }, ctx());
-    expect(run.mock.calls[0]![1]).toMatchObject({ bundle: "com.google.Chrome", url: "https://example.com/" });
+    expect(run.mock.calls[0]![1]).toEqual({app:"Google Chrome"});
+    expect(run.mock.calls[1]![1]).toMatchObject({ bundle: "com.google.Chrome", url: "https://example.com/" });
   });
 
   it("shows the recipient, service and whole text before sending, and refuses unclear recipients", async () => {

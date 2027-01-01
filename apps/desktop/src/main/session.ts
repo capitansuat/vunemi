@@ -1,7 +1,7 @@
 import { preferenceChoice, prefersSoloResearch, recoveryCategory } from "./preference-memory.js";
 import {availableParallelism,freemem} from "node:os";
 import {linuxMemory,macMemory} from "./models/memory.js";
-import {pairedMetrics,routeKey,localCandidates,sourceResearch,tableWidth,supportsGrouping,composeReadPlan,directLocalAction,prefetchFolderQuery,directFolderQuery,directNavigation,directTableAnswer,localTableJob,copyQuotedSource,type QuotedSource} from '@vunemi/agent-core';
+import {quickCommand,pairedMetrics,routeKey,localCandidates,sourceResearch,tableWidth,supportsGrouping,composeReadPlan,directLocalAction,prefetchFolderQuery,directFolderQuery,directNavigation,directTableAnswer,localTableJob,copyQuotedSource,type QuotedSource} from '@vunemi/agent-core';
 import { findingsOption } from "./work/findings-option.js";
 import type {StandingGrant,TaskPermissionStore,TaskPermissionEpoch,TaskPermissionOfferView,TaskPermissionRevokeRequest,TaskPermissionsSnapshot} from "@vunemi/agent-core";
 import {randomUUID} from 'node:crypto';
@@ -487,7 +487,7 @@ export class AgentSession {
       const inline=!!inlineCandidate && !table && !research && !this.opts.openPage?.();
       const navigation=!!directNavigation({...candidate,quotedSource}) && !this.opts.openPage?.();
       const folder=!table && !research && !!directFolderQuery({...candidate,quotedSource}) && !this.opts.openPage?.();
-      const action=!table && !research && !!directLocalAction({...candidate,quotedSource,switchedOff:this.opts.switchedOff}) && !this.opts.openPage?.();
+      const action=!table && !research && !!directLocalAction({...candidate,quotedSource,switchedOff:this.opts.switchedOff}) && (quickCommand(goal)?.kind==="page" || !this.opts.openPage?.());
       const prefetch=!table && !research && !!prefetchFolderQuery({...candidate,quotedSource}) && !this.opts.openPage?.();
       const composed=!table && !research && !action && !folder && !prefetch && !inline && !this.opts.openPage?.()
         ? composeReadPlan({...candidate,quotedSource}) : undefined;

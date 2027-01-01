@@ -1,3 +1,4 @@
+import {quickSites,type Site,type BrowserAction} from "@vunemi/agent-core";
 import { t } from "@vunemi/i18n";
 import { safeBrowserUrl as sessionUrl } from "./browser-library.js";
 import { chooseWebAuthnAccount } from "./browser-webauthn.js";
@@ -542,6 +543,43 @@ export class EmbeddedBrowser {
     tab.view.webContents.stopFindInPage("clearSelection");
     tab.findRequest = undefined; tab.findText = undefined; tab.findResult = undefined;
     this.changed();
+  }
+
+  /** A page shortcut is bound to the same visible, user-owned tab throughout approval. */
+  commandTarget(follow: (id:string)=>void): {key:string;perform:(action:BrowserAction)=>Promise<string>} | undefined {
+    if (!this.available || this.covered) return;
+    const {tabs,activeId}=this.state;
+    const current=tabs.find(tab=>tab.id===activeId);
+    if (current && (!this.bounds || current.ownership!=="user" || current.agent || current.passkey || current.signInRefused))return;
+    const key=JSON.stringify([activeId,tabs.map(tab=>[tab.id,tab.url,tab.ownership])]);
+    return {key,perform:async(action:BrowserAction)=>{
+      if (this.commandTarget(follow)?.key!==key)throw Error("Tab changed.");
+      if (action==="new" || Object.hasOwn(quickSites,action)){
+        const url=action==="new"?"about:blank":quickSites[action as Site];
+        const id=this.open(url);
+        follow(id);
+        return "✓ Vunemi · "+url;
+      }
+      if(!current) throw Error("No selected tab.");
+      if(action==="previous" || action==="next"){
+        const adjacent=tabs[tabs.indexOf(current)+(action==="next"?1:-1)];
+        if(!adjacent || adjacent.ownership!=="user" || adjacent.agent)throw Error("No adjacent user tab.");
+        this.activate(adjacent.id);
+        follow(adjacent.id);
+        if(this.active!==adjacent.id)throw Error("Tab not verified.");
+      }else if(action==="zoom" || action==="reset"){
+        const factor=action==="zoom"?1.25:1;
+        this.zoom(current.id,factor);
+        if(Math.abs(this.get(current.id).view.webContents.getZoomFactor()-factor)>0.001)throw Error("Zoom not verified.");
+      }else if(action==="down" || action==="up"){
+        const wc=this.get(current.id).view.webContents;
+        if(!/^https?:/i.test(wc.getURL()) || wc.isLoading())throw Error("Page not ready.");
+        const moved=await wc.executeJavaScriptInIsolatedWorld(1001,[{code:
+          "(()=>{const y=scrollY;scrollBy({top:"+(action==="up"?"-500":"500")+",behavior:'instant'});return scrollY!==y})()"}]);
+        if(!moved || this.commandTarget(follow)?.key!==key)throw Error("Scroll not verified.");
+      }else throw Error("Unsupported page command.");
+      return "✓ Vunemi · "+action;
+    }};
   }
 
   zoom(id: string, factor: number): void {

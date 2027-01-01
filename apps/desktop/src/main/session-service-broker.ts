@@ -90,6 +90,14 @@ export class SessionServiceBroker {
    const notify=(method:SessionContextMethod,...args:unknown[])=>channel.context(contextId,method,args);
    const inform=(method:SessionContextMethod,...args:unknown[])=>{void notify(method,...args).catch(()=>{});};
    const ctx:ToolContext={...(h.tool.previewAfterCheck&&h.preview!==undefined&&{approvedPreview:h.preview}),runId:h.runId,callId:String(a[6]),userGoal:checkContext.userGoal,signal:channel.signal,assertToolActive:guard,handoff:reason=>notify('handoff',reason) as Promise<boolean>,offerUndo:(label,undo)=>{guard();o.onUndoOffered?.({callId:String(a[6]),tool:name,label,undo});},attach:artifact=>{inform('attach',artifact);},gallery:items=>{inform('gallery',items);},produced:item=>{inform('produced',item);},openTools:group=>{inform('openTools',group);},updateTask:input=>notify('updateTask',input) as Promise<void>,taskReceipts:()=>contextState?.taskReceipts as never??[],desktopDocumentState:()=>contextState?.desktopDocumentState as never??{receipts:[],uncertain:false},recordDesktopAppendIntent:()=>notify('recordDesktopAppendIntent') as Promise<void>,recordDesktopEvidence:evidence=>{inform('recordDesktopEvidence',evidence);},recordOutcomeEvidence:evidence=>{inform('recordOutcomeEvidence',evidence);}};
+   // Bind confirmation to this prepared call. Send only a flag with the
+   // successful reply, never browser identifiers or a separate racing event.
+   let navigationVerified = false;
+   if (name === "browser_open_url" && h.source === "apps:request" && ctx.callId === h.runId + ".navigation.call") {
+     ctx.confirmNavigation = (browser, url) => {
+       navigationVerified = browser === h.args.browser && url === h.args.url;
+     };
+   }
    if(contextState?.folderProjection===true){
      // Re-derive the query in main. No model-supplied filter, roots or projection.
      const goal=ctx.userGoal??"";
@@ -121,7 +129,7 @@ export class SessionServiceBroker {
        throw Error("Active page changed. Please check the current tab and retry.");
    };
    checkPage();
-   const output=await h.tool.run(h.args,ctx);guard();checkPage();let modelOutput=output;try{modelOutput=await h.tool.forModel?.(output)??output;}catch{/* A model-facing projection cannot invalidate an already completed tool effect. */}if(!h.scoped)this.retireRead(h,id);return{output,modelOutput};
+   const output=await h.tool.run(h.args,ctx);guard();checkPage();let modelOutput=output;try{modelOutput=await h.tool.forModel?.(output)??output;}catch{/* A model-facing projection cannot invalidate an already completed tool effect. */}if(!h.scoped)this.retireRead(h,id);return{output,modelOutput,...(navigationVerified ? {navigationVerified:true} : {})};
   }
   switch(request.op){
    case 'authorize':return done(o.authorize?.(a[0] as never));

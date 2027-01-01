@@ -1165,8 +1165,8 @@ export interface VunemiApi {
   /** Asks macOS for the microphone, once, on a click the user made. */
   requestMic(prepareCommand?: boolean): Promise<boolean>;
   /** 16 kHz mono WAV bytes in, transcript out. */
-  transcribe(wav: ArrayBuffer, finalCommand?: boolean): Promise<string>;
-  launchSpokenApp(transcript:string):Promise<string|null>;
+  transcribe(wav: ArrayBuffer, finalCommand?: boolean | "preview"): Promise<string>;
+  launchSpokenApp(transcript:string):Promise<string|{submit:true}|null>;
   /** A sentence as a WAV for the window to play; empty if the talking was stopped first. */
   synthesize(text: string): Promise<ArrayBuffer>;
   /** Sentences asked for and not yet made are dropped. */

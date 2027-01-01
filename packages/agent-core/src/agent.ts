@@ -8,6 +8,7 @@ import type {PublicRead} from "./tools.js";
 import { groupRequest, planGroup } from "./group-query.js";
 import {localAction,windowTitles} from "./local-actions.js";
 import { folderQuestion,mixedFolderQuestion } from "./folder-query.js";
+import { quickCommand } from "./quick-command.js";
 import { localNavigation } from "./local-navigation.js";
 import { inlineAnswer } from "./table-query.js";
 import { modelRoles } from "./model-roles.js";
@@ -485,7 +486,19 @@ function standalone(opts:StandaloneTableOptions) {
   return true;
 }
 export function directLocalAction(opts: StandaloneTableOptions & Pick<RunOptions,"tools"|"switchedOff">) {
-  return standalone(opts) ? localAction(opts.goal,opts.tools,opts.switchedOff) : undefined;
+  if(!standalone(opts))return;
+  const q=quickCommand(opts.goal);
+  if(q && q.kind!=="navigate"){
+    const name=q.kind==="music"?"music_control":"browser_step";
+    const tool=opts.tools.get(name);
+    if(tool?.alwaysAsk===true && tool.actionClass==="write-local" &&
+       opts.tools.sourceOf(name)==="apps:request"){
+      const args:Record<string,string>={action:q.kind==="switch"?q.app:q.action};
+      return {name,args};
+    }
+    return;
+  }
+  return localAction(opts.goal,opts.tools,opts.switchedOff);
 }
 export function composeReadPlan(opts: StandaloneTableOptions & Pick<RunOptions,"tools">) {
   const {resumeTask:task,...current}=opts;
@@ -676,6 +689,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   };
 
   // Asked once: whether pictures reach this model at all.
+  let navigationVerified = false;
   const navigation = opts.directNavigation && directNavigation(opts);
   const folder = opts.directFolder ? directFolderQuery(opts) : undefined;
   const action = opts.directAction ? directLocalAction(opts) : undefined;
@@ -1260,12 +1274,14 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       if (signal.aborted) return finish("stopped","Stopped by user.");
       const operation = trackedTasks.find(task => task.activeRunId === runId)?.operations.find(op => op.callId === call.id);
       if (operation?.status !== "completed") return finish("failed",output);
-      const answer = navigation ? t("agent.navigationSent",navigation) :
+      const answer = navigation
+        ? (navigationVerified ? "✓ " + navigation.browser + " · " + navigation.url : t("agent.navigationSent",navigation))
+        :
         action?.name==="desktop_windows" && localReply ? windowTitles(localReply) : localReply;
       if (!answer || (folder && !/^\d+$/.test(answer) && !answer.startsWith("```")))
         return finish("failed","Folder result unavailable.");
       const task = trackedTasks.find(t => t.activeRunId === runId);
-      if ((folder || action) && task?.steps.length === 1) {
+      if ((folder || action || navigationVerified) && task?.steps.length === 1) {
         const update = {step:1, status:"completed" as const, evidenceCallIds:[call.id]};
         validateTaskProgress(task,runId,update);
         emit({type:"task.progress",runId,...update,at:now()});
@@ -2921,7 +2937,13 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       const raw = await redact(await tool.run(parsed.value as Record<string, unknown>, { signal, ...(evidenceCapture?.id===call.id && evidenceCapture.url && (evidenceCapture.research?{expectedResearchUrl:evidenceCapture.url}:{expectedPageUrl:evidenceCapture.url})), ...(projection?.id===call.id && tool.name==="files_list" && {folderQuery:projection.query}), ...(call.id===runId+".folder.call" && tool.name==="files_list" && {folderQuery:(folder??mixed)?.query}), ...(adaptedBackground && tool.name==="desktop_background_describe" && {includeButtonBounds:true}), ...(tableCapture?.publicRead && {publicRead:tableCapture.publicRead}), callId:call.id, recordOutcomeEvidence, recordDesktopEvidence, recordDesktopAppendIntent:()=>{if(tool.name!=='desktop_background_document')throw Error('Invalid document intent source.');emit({type:'desktop.append-intent',runId,callId:call.id,at:now()});}, desktopDocumentState:()=>{
         const operations=trackedTasks.find(t=>t.activeRunId===runId)?.operations??[];
         return {receipts:operations.filter(o=>o.status==='completed'&&o.desktopEvidence).map(o=>o.desktopEvidence!),uncertain:operations.some(o=>o.status==='unknown'&&(o.tool!=='desktop_background_document'||o.desktopAppendPending)&&!operations.some(r=>r.parentCallId===o.callId&&r.desktopEvidence?.kind==='verified-append'))};
-      }, assertToolActive:()=>{if(permissionTicket)opts.taskPermissions!.store.assert(permissionTicket);if(signal.aborted)throw signal.reason ?? new Error("Stopped.");if(!registrationValid() || (!offer && tools.isSwitchedOff(tool.name)))throw new Error("Tool connector changed; no further action sent.");}, userGoal: toolGoal, runId, updateTask, taskReceipts, handoff, offerUndo, attach, gallery, produced, openTools: opened, ...(approvedPreview !== undefined && { approvedPreview }) }));
+      },
+        ...(navigation && tool.name === "browser_open_url" && call.id === runId + ".navigation.call" && {
+          confirmNavigation: (browser:string, url:string) => {
+            navigationVerified = browser === navigation.browser && url === navigation.url;
+          },
+        }),
+        assertToolActive:()=>{if(permissionTicket)opts.taskPermissions!.store.assert(permissionTicket);if(signal.aborted)throw signal.reason ?? new Error("Stopped.");if(!registrationValid() || (!offer && tools.isSwitchedOff(tool.name)))throw new Error("Tool connector changed; no further action sent.");}, userGoal: toolGoal, runId, updateTask, taskReceipts, handoff, offerUndo, attach, gallery, produced, openTools: opened, ...(approvedPreview !== undefined && { approvedPreview }) }));
       if(permissionTicket){
         opts.taskPermissions!.store.assert(permissionTicket);
         if(!await tool.taskPermission!.revalidate(parsed.value as never,scoped!.descriptor,{runId,signal,userGoal:toolGoal,assertToolActive:()=>{opts.taskPermissions!.store.assert(permissionTicket!);if(signal.aborted||!registrationValid())throw new Error('Read no longer active.');}}))throw new Error('Read target changed; result discarded.');

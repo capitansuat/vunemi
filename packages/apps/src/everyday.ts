@@ -144,6 +144,17 @@ function run(argv) {
   return JSON.stringify({ running: true, tabs: tabs, skippedPrivate: skipped });
 }`;
 
+// The first Apple Event may be held by macOS until the user answers.
+// No URL or write operation is queued while that decision is outstanding.
+export async function prepareChrome(run: ScriptRunner, ctx: ToolContext) {
+  ctx.signal?.throwIfAborted();
+  ctx.assertToolActive?.();
+  await run('function run(){return JSON.stringify(Application("com.google.Chrome").windows.length);}',
+    {app:"Google Chrome"}, {signal:ctx.signal, timeoutMs:120_000});
+  ctx.signal?.throwIfAborted();
+  ctx.assertToolActive?.();
+}
+
 export const BROWSER_OPEN = `
 function run(argv) {
   var a = JSON.parse(argv[0]);
@@ -163,7 +174,12 @@ function run(argv) {
     app.documents.push(app.Document({ url: a.url }));
   }
   app.activate();
-  return JSON.stringify({ ok: true });
+  try {
+    var front=app.windows[0], isChrome=a.bundle==="com.google.Chrome";
+    var tab=isChrome?front.activeTab():front.currentTab();
+    if ((isChrome && front.mode()!=="normal") || String(tab.url())!==a.url) return JSON.stringify({ok:true});
+    return JSON.stringify({ok:true,pin:{window:front.id(),tab:isChrome?tab.id():tab.index(),count:front.tabs.length,url:a.url}});
+  } catch (_) { return JSON.stringify({ok:true}); }
 }`;
 
 export const CONTACTS_SEARCH = `
@@ -276,6 +292,7 @@ const REPEAT_WINDOW_MS = 30 * 60_000;
 const MAX_CONTACTS = 10;
 
 export interface EverydayOptions {
+  navigation?: (browser:Browser,pin:unknown)=>boolean | void;
   /** Vunemi's own folder for small pictures of found photos; none, none shown. */
   thumbDir?: string;
   /** Private-network sites the user trusts; see checkNavigation. */
@@ -445,13 +462,21 @@ export function createEverydayTools(run: ScriptRunner, roots: Roots, opts: Every
       actionClass: "write-local",
       alwaysAsk: true,
       preview: async (a) => t("apps.browser.open", { browser: String(a.browser ?? "Safari"), url: String(a.url ?? "").slice(0, 200) }),
-      async run(a) {
+      async run(a, ctx) {
         const name = browser(a.browser);
         const url = String(a.url ?? "").trim();
         // The same rule as Vunemi's own browser: public http(s) pages, and the sites the user trusts.
         const refused = url === "about:blank" ? "Give a full http(s) address." : checkNavigation(url, opts.trusted?.());
         if (refused) throw new Error(refused);
-        await run(BROWSER_OPEN, { app: name, bundle: BROWSERS[name], url: new URL(url).href });
+        const href = new URL(url).href;
+        if (name === "Google Chrome") await prepareChrome(run, ctx);
+        if (checkNavigation(href, opts.trusted?.())) throw Error("Site blocked.");
+        const opened = await run(BROWSER_OPEN, { app: name, bundle: BROWSERS[name], url: href },
+          {signal:ctx.signal}) as {ok?:boolean;pin?:{url?:string}};
+        ctx.signal?.throwIfAborted();
+        ctx.assertToolActive?.();
+        const pin = opened?.ok === true && opened.pin?.url === href ? opened.pin : undefined;
+        if (opts.navigation?.(name, pin) && pin) ctx.confirmNavigation?.(name, href);
         return `Opened ${new URL(url).href} in ${name}.`;
       },
     },

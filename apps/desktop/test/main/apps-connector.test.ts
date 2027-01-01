@@ -98,3 +98,16 @@ describe("the Shortcuts connection", () => {
     expect(building.provides).toHaveLength(2);
   });
 });
+
+it.skipIf(onWindows)("registers browser follow-ups only through the enabled Mac apps connection", async () => {
+  const { QuickBrowserChain } = await import("../../src/main/quick-browser.js");
+  const quickBrowser = new QuickBrowserChain(() => "test");
+  const registry = new ToolRegistry();
+  const connections = new Connectors({ tools: registry });
+  connections.add(appsConnector({ quickBrowser, roots: new Roots([dir]), catalog: new ScriptableCatalog(join(dir, "cache"), []), osascript: fake }));
+  expect(registry.get("browser_step")).toBeUndefined();
+  connections.setOn("apps", true);
+  expect(registry.get("browser_step")).toMatchObject({ alwaysAsk: true, takesForeground: true });
+  connections.setOn("apps", false);
+  expect(registry.get("browser_step")).toBeUndefined();
+});

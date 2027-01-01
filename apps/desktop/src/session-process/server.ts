@@ -49,6 +49,10 @@ export function serveSessionCoordinator(port:SessionWorkerPort):()=>void{
        ctx.runId && ctx.callId?.startsWith(ctx.runId+".table") && /\.table\d+\.call$/.test(ctx.callId);
      const contextState=tableRead ? {} : {...(ctx.expectedResearchUrl && {expectedResearchUrl:ctx.expectedResearchUrl}),...(ctx.expectedPageUrl && {expectedPageUrl:ctx.expectedPageUrl}),...(ctx.folderQuery && {folderProjection:true}),taskReceipts:ctx.taskReceipts?.(),desktopDocumentState:ctx.desktopDocumentState?.()};
      const result=await rpc('tool.run',[...argsFor(args,ctx.userGoal),id,contextState,ctx.callId],ctx.signal);
+     if (result.navigationVerified === true && meta.definition.name === "browser_open_url" &&
+         typeof args.browser === "string" && typeof args.url === "string") {
+       ctx.confirmNavigation?.(args.browser, args.url);
+     }
      handle(args).modelOutputs.set(result.output,result.modelOutput);return result.output;}finally{contexts.delete(id);}},
    forModel:raw=>raw,
   };
