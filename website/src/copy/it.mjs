@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novità di questa versione",
-    highlights: ["Risolto un arresto anomalo all’apertura del menu dei modelli su macOS. Migliorati i controlli sul confronto tra file e fonti web."],
+    highlights: ["Il browser integrato usa Chromium 156 ed Electron 45. Resta disponibile l’accesso via QR con il telefono. Avvio più rapido con cartelle di memoria grandi."],
     title: "Scarica Vunemi",
     intro: "Gratuito e open source. Per Mac con Apple Silicon e macOS 14 o successivo.",
     requirementsTitle: "Ti serve",

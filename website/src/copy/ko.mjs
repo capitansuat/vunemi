@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
-    highlights: ["macOS에서 모델 메뉴를 열 때 발생하는 비정상 종료 문제를 수정했습니다. 파일을 웹 자료와 비교할 때 검증 절차를 개선했습니다."],
+    highlights: ["내장 브라우저를 Chromium 156과 Electron 45로 업데이트했습니다. 휴대폰 QR 로그인도 계속 지원합니다. 메모리 폴더가 클 때 앱이 더 빠르게 시작됩니다."],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",
     requirementsTitle: "필요한 것",

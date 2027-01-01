@@ -1,51 +1,51 @@
 {
-  "currentRelease": "0.6.14",
+  "currentRelease": "0.6.15",
   "releases": [
     {
-      "version": "0.6.14",
+      "version": "0.6.15",
       "updateTo": {
-        "version": "0.6.14",
-        "name": "Vunemi 0.6.14",
-        "pub_date": "2026-12-29T00:00:00Z",
+        "version": "0.6.15",
+        "name": "Vunemi 0.6.15",
+        "pub_date": "2027-01-01T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.14/Vunemi-0.6.14-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.15/Vunemi-0.6.15-arm64.zip"
       }
     }
   ],
-  "sizeMb": 315,
+  "sizeMb": 300,
   "notes": {
     "en": [
-      "Fixes a macOS crash when opening the model menu. Improves checks when comparing files with web sources."
+      "The built-in browser now uses Chromium 156 and Electron 45. QR sign-in by phone remains available. Vunemi opens faster with large memory folders."
     ],
     "de": [
-      "Ein Absturz beim Öffnen des Modellmenüs unter macOS wurde behoben. Vergleiche von Dateien mit Webquellen werden besser geprüft."
+      "Der integrierte Browser nutzt Chromium 156 und Electron 45. Die Anmeldung per QR-Code mit dem Smartphone bleibt verfügbar. Große Speicherordner verzögern den Start weniger."
     ],
     "es": [
-      "Se corrigió un cierre inesperado al abrir el menú de modelos en macOS. Se mejoró la verificación al comparar archivos con fuentes web."
+      "El navegador integrado usa Chromium 156 y Electron 45. Se mantiene el inicio de sesión por QR con el móvil. El inicio es más rápido con carpetas de memoria grandes."
     ],
     "fr": [
-      "Correction d’un plantage à l’ouverture du menu des modèles sur macOS. Les comparaisons entre fichiers et sources web sont mieux vérifiées."
+      "Le navigateur intégré utilise Chromium 156 et Electron 45. La connexion par QR code avec un téléphone reste disponible. Le démarrage est plus rapide avec de grands dossiers de mémoire."
     ],
     "it": [
-      "Risolto un arresto anomalo all’apertura del menu dei modelli su macOS. Migliorati i controlli sul confronto tra file e fonti web."
+      "Il browser integrato usa Chromium 156 ed Electron 45. Resta disponibile l’accesso via QR con il telefono. Avvio più rapido con cartelle di memoria grandi."
     ],
     "tr": [
-      "macOS’te model menüsü açılırken oluşan çökme düzeltildi. Dosyaları web kaynaklarıyla karşılaştırırken yapılan kontroller iyileştirildi."
+      "Yerleşik tarayıcı Chromium 156 ve Electron 45’e güncellendi. Telefonla QR girişi korunuyor. Büyük bellek klasörlerinde açılış hızlandı."
     ],
     "pt": [
-      "Corrigida uma falha ao abrir o menu de modelos no macOS. Melhoradas as verificações ao comparar ficheiros com fontes da Web."
+      "O navegador integrado usa Chromium 156 e Electron 45. O acesso por código QR com o celular continua disponível. A inicialização é mais rápida com pastas de memória grandes."
     ],
     "ru": [
-      "Исправлен сбой при открытии меню моделей в macOS. Улучшена проверка при сравнении файлов с веб-источниками."
+      "Встроенный браузер обновлён до Chromium 156 и Electron 45. Вход по QR-коду с телефона сохранён. При больших папках памяти приложение запускается быстрее."
     ],
     "zh": [
-      "修复了在 macOS 上打开模型菜单时应用崩溃的问题。改进了文件与网络来源比对时的核验。"
+      "内置浏览器已升级至 Chromium 156 和 Electron 45，保留手机扫码登录功能。记忆文件夹较大时，应用启动更快。"
     ],
     "ja": [
-      "macOSでモデルメニューを開くとクラッシュする問題を修正しました。ファイルとウェブ上の情報を比較する際の検証を改善しました。"
+      "内蔵ブラウザを Chromium 156 と Electron 45 に更新しました。スマートフォンでの QR コードログインも引き続き利用できます。メモリフォルダが大きい場合の起動が速くなりました。"
     ],
     "ko": [
-      "macOS에서 모델 메뉴를 열 때 발생하는 비정상 종료 문제를 수정했습니다. 파일을 웹 자료와 비교할 때 검증 절차를 개선했습니다."
+      "내장 브라우저를 Chromium 156과 Electron 45로 업데이트했습니다. 휴대폰 QR 로그인도 계속 지원합니다. 메모리 폴더가 클 때 앱이 더 빠르게 시작됩니다."
     ]
   }
 }

@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Neu in dieser Version",
-    highlights: ["Ein Absturz beim Öffnen des Modellmenüs unter macOS wurde behoben. Vergleiche von Dateien mit Webquellen werden besser geprüft."],
+    highlights: ["Der integrierte Browser nutzt Chromium 156 und Electron 45. Die Anmeldung per QR-Code mit dem Smartphone bleibt verfügbar. Große Speicherordner verzögern den Start weniger."],
     title: "Vunemi herunterladen",
     intro: "Kostenlos und Open Source. Für Macs mit Apple Silicon und macOS 14 oder neuer.",
     requirementsTitle: "Du brauchst",
