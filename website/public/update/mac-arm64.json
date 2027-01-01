@@ -1,51 +1,51 @@
 {
-  "currentRelease": "0.6.16",
+  "currentRelease": "0.6.17",
   "releases": [
     {
-      "version": "0.6.16",
+      "version": "0.6.17",
       "updateTo": {
-        "version": "0.6.16",
-        "name": "Vunemi 0.6.16",
+        "version": "0.6.17",
+        "name": "Vunemi 0.6.17",
         "pub_date": "2027-01-01T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.16/Vunemi-0.6.16-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.17/Vunemi-0.6.17-arm64.zip"
       }
     }
   ],
   "sizeMb": 300,
   "notes": {
     "en": [
-      "Fixed copying answers. Local models can reassess available memory on the first task. Improved checks for two-source research summaries."
+      "Tap Talk and say “Open Apple Notes” to bring the app forward. With desktop access enabled, matching voice commands run without a second confirmation. Vunemi also checks for unsaved TextEdit changes before writing."
     ],
     "de": [
-      "Das Kopieren von Antworten wurde korrigiert. Lokale Modelle können den verfügbaren Speicher bei der ersten Aufgabe erneut prüfen. Zusammenfassungen aus zwei Quellen werden genauer geprüft."
+      "Mit „Öffne Apple Notes“ lässt sich die App per Sprache in den Vordergrund holen. Bei aktiviertem Desktopzugriff entfällt für eindeutige Startbefehle die zweite Bestätigung. Vunemi prüft TextEdit vor dem Schreiben auf ungesicherte Änderungen."
     ],
     "es": [
-      "Se corrigió la copia de respuestas. Los modelos locales pueden volver a comprobar la memoria disponible en la primera tarea. Se mejoró la verificación de resúmenes de dos fuentes."
+      "Di «Abre Apple Notes» para mostrar la app. Con el acceso al escritorio activado, los comandos de voz reconocidos para abrir apps no requieren otra confirmación. Vunemi comprueba si hay cambios sin guardar en TextEdit antes de escribir."
     ],
     "fr": [
-      "La copie des réponses a été corrigée. Les modèles locaux peuvent réévaluer la mémoire disponible dès la première tâche. La vérification des synthèses de deux sources a été améliorée."
+      "Dites « Ouvre Apple Notes » pour afficher l’application. Si l’accès au bureau est activé, les commandes vocales reconnues pour ouvrir une application ne demandent pas de seconde confirmation. Vunemi vérifie les modifications non enregistrées dans TextEdit avant d’écrire."
     ],
     "it": [
-      "Corretta la copia delle risposte. I modelli locali possono ricontrollare la memoria disponibile alla prima attività. Migliorata la verifica dei riassunti basati su due fonti."
+      "Di’ «Apri Apple Notes» per portare l’app in primo piano. Con l’accesso al desktop attivo, i comandi vocali riconosciuti per aprire app non richiedono una seconda conferma. Vunemi verifica le modifiche non salvate in TextEdit prima di scrivere."
     ],
     "tr": [
-      "Yanıt kopyalama düzeltildi. Yerel modeller ilk görevde kullanılabilir belleği yeniden değerlendirebilir. İki kaynaklı araştırma özetlerinde doğrulama iyileştirildi."
+      "Talk düğmesine basıp “Notlar uygulamasını aç” diyerek uygulamayı öne getirebilirsin. Masaüstü erişimi açıksa eşleşen sesli komutlar ikinci onay istemez. Vunemi, TextEdit’e yazmadan önce kaydedilmemiş değişiklikleri de kontrol eder."
     ],
     "pt": [
-      "A cópia de respostas foi corrigida. Os modelos locais podem reavaliar a memória disponível na primeira tarefa. A verificação de resumos de duas fontes foi aprimorada."
+      "Diga “Abra Apple Notes” para trazer o app para a frente. Com o acesso à mesa ativado, os comandos de voz reconhecidos para abrir apps dispensam uma segunda confirmação. O Vunemi verifica alterações não salvas no TextEdit antes de escrever."
     ],
     "ru": [
-      "Исправлено копирование ответов. Локальные модели могут повторно оценить доступную память при первом задании. Улучшена проверка сводок по двум источникам."
+      "Скажите «Открой Apple Notes», чтобы вывести приложение на передний план. Если доступ к рабочему столу включён, распознанные голосовые команды открытия приложений не требуют повторного подтверждения. Перед записью Vunemi проверяет несохранённые изменения в TextEdit."
     ],
     "zh": [
-      "修复了复制回答的问题。本地模型可在首次任务时重新评估可用内存。改进了对双来源研究摘要的核查。"
+      "说“打开Apple Notes”即可将应用切换到前台。启用桌面访问后，识别成功的应用启动语音命令无需再次确认。Vunemi 在写入 TextEdit 前也会检查是否有未保存的更改。"
     ],
     "ja": [
-      "回答のコピーに関する問題を修正しました。初回のタスクでローカルモデルが使用可能なメモリを再確認できるようになりました。2つの情報源に基づく要約の検証も改善しました。"
+      "「Apple Notesを開いて」と話すとアプリが前面に表示されます。デスクトップへのアクセスが有効な場合、認識されたアプリ起動の音声コマンドは再確認なしで実行されます。TextEdit への書き込み前には未保存の変更を確認します。"
     ],
     "ko": [
-      "답변 복사 문제를 수정했습니다. 로컬 모델이 첫 작업에서 사용 가능한 메모리를 다시 확인할 수 있습니다. 두 출처를 바탕으로 한 요약 검증도 개선했습니다."
+      "“Apple Notes 열어 줘”라고 말하면 앱이 앞으로 표시됩니다. 데스크톱 접근이 켜져 있으면 인식된 앱 실행 음성 명령에 추가 확인이 필요 없습니다. Vunemi는 TextEdit에 쓰기 전에 저장하지 않은 변경 사항을 확인합니다."
     ]
   }
 }

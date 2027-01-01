@@ -193,7 +193,7 @@ export default {
     title: "Vunemi'yi indir",
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
-    highlights: ["Yanıt kopyalama düzeltildi. Yerel modeller ilk görevde kullanılabilir belleği yeniden değerlendirebilir. İki kaynaklı araştırma özetlerinde doğrulama iyileştirildi."],
+    highlights: ["Talk düğmesine basıp “Notlar uygulamasını aç” diyerek uygulamayı öne getirebilirsin. Masaüstü erişimi açıksa eşleşen sesli komutlar ikinci onay istemez. Vunemi, TextEdit’e yazmadan önce kaydedilmemiş değişiklikleri de kontrol eder."],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],
     installTitle: "Kurulum",

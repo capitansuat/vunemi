@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "このバージョンの新機能",
-    highlights: ["回答のコピーに関する問題を修正しました。初回のタスクでローカルモデルが使用可能なメモリを再確認できるようになりました。2つの情報源に基づく要約の検証も改善しました。"],
+    highlights: ["「Apple Notesを開いて」と話すとアプリが前面に表示されます。デスクトップへのアクセスが有効な場合、認識されたアプリ起動の音声コマンドは再確認なしで実行されます。TextEdit への書き込み前には未保存の変更を確認します。"],
     title: "Vunemi をダウンロード",
     intro: "無料でオープンソース。Apple シリコン搭載、macOS 14 以降の Mac 向けです。",
     requirementsTitle: "必要なもの",

@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novità di questa versione",
-    highlights: ["Corretta la copia delle risposte. I modelli locali possono ricontrollare la memoria disponibile alla prima attività. Migliorata la verifica dei riassunti basati su due fonti."],
+    highlights: ["Di’ «Apri Apple Notes» per portare l’app in primo piano. Con l’accesso al desktop attivo, i comandi vocali riconosciuti per aprire app non richiedono una seconda conferma. Vunemi verifica le modifiche non salvate in TextEdit prima di scrivere."],
     title: "Scarica Vunemi",
     intro: "Gratuito e open source. Per Mac con Apple Silicon e macOS 14 o successivo.",
     requirementsTitle: "Ti serve",

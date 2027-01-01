@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
-    highlights: ["답변 복사 문제를 수정했습니다. 로컬 모델이 첫 작업에서 사용 가능한 메모리를 다시 확인할 수 있습니다. 두 출처를 바탕으로 한 요약 검증도 개선했습니다."],
+    highlights: ["“Apple Notes 열어 줘”라고 말하면 앱이 앞으로 표시됩니다. 데스크톱 접근이 켜져 있으면 인식된 앱 실행 음성 명령에 추가 확인이 필요 없습니다. Vunemi는 TextEdit에 쓰기 전에 저장하지 않은 변경 사항을 확인합니다."],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",
     requirementsTitle: "필요한 것",
