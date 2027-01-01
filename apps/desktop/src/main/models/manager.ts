@@ -22,7 +22,17 @@ export interface Resident {
   unload(): Promise<void>;
 }
 
+export interface FitResult {
+  context: number;
+  tight: boolean;
+  fallback?: number;
+  memory?: { available: number; required: number; pressure: number | null };
+}
+
 export interface FitRequest {
+  /** Only the primary chat can use the bounded macOS context policy. */
+  chat?: boolean;
+  growingFrom?: number;
   wanted: number;
   /** Bytes a launch with this context takes (memory.ts, need). */
   need: (context: number) => number;
@@ -72,20 +82,49 @@ export class ModelManager {
   }
 
   /** The context the chat model can open with, after the room idle helpers give. */
-  fit(req: FitRequest): Promise<{ context: number; tight: boolean }> {
+  fit(req: FitRequest): Promise<FitResult> {
     return this.serial(async () => {
+      const macChat = !!req.chat && !!this.opts.reader.rss;
+      const pressure = macChat ? await this.opts.reader.pressure() : null;
+      // Never restart a working server to grow its cache under pressure.
+      if (req.growingFrom && macChat && pressure !== 1)
+        return { context: req.growingFrom, tight: false };
       let free = await this.free(req.replacing);
+      if (req.growingFrom && macChat && free === null)
+        return { context: req.growingFrom, tight: false };
       if (free === null || req.need(req.wanted) <= free) return { context: req.wanted, tight: false };
       if ((await this.unloadIdle(HELPERS)).length > 0) free = (await this.free(req.replacing)) ?? free;
-      for (const context of candidates(req.wanted)) {
-        if (req.need(context) > free) continue;
-        if (context < req.wanted) this.decide({ kind: "lowered", context, wanted: req.wanted });
-        return { context, tight: false };
+      const lengths = candidates(req.wanted);
+      const fits = (bytes: number) => lengths.find(c => req.need(c) <= bytes);
+      let context = fits(free);
+      let level = pressure;
+      const required = req.need(req.wanted);
+      // vm_stat is an estimate. Only tolerate a small KV difference on a
+      // large Mac when the original policy already admits at least 16K.
+      const limit = Math.min(1024 ** 3, required * 0.03);
+      if (macChat && !req.replacing && pressure === 1 && this.opts.totalMemory >= 64 * 1024 ** 3 &&
+          required <= this.opts.totalMemory * 0.6 && context && context >= 16384 &&
+          context < req.wanted && required - req.need(context) <= limit) {
+        await new Promise(resolve => setTimeout(resolve, 150));
+        const again = await this.free();
+        level = await this.opts.reader.pressure();
+        if (again !== null) {
+          const stable = again >= free - 128 * 1024 ** 2;
+          free = again;
+          context = fits(free);
+          if (level === 1 && stable && context && context >= 16384 && context < req.wanted &&
+              required - req.need(context) <= limit) {
+            return { context: req.wanted, tight: false, fallback: context,
+              memory: { available: free, required, pressure: level } };
+          }
+        }
       }
-      // Not even the floor fits: open with it anyway, and let the user know it will be slow.
-      const context = Math.min(req.wanted, FLOOR_CONTEXT);
-      if (context < req.wanted) this.decide({ kind: "lowered", context, wanted: req.wanted });
-      return { context, tight: true };
+      const tight = context === undefined;
+      context ??= Math.min(req.wanted, FLOOR_CONTEXT);
+      if (context < req.wanted && (!req.growingFrom || context > req.growingFrom))
+        this.decide({ kind: "lowered", context, wanted: req.wanted });
+      return { context, tight, ...(macChat && (tight || context < req.wanted) &&
+        { memory: { available: free, required, pressure: level } }) };
     });
   }
 
@@ -135,7 +174,10 @@ export class ModelManager {
     const r = replacing ? this.residents.get(replacing) : undefined;
     const pid = r?.pid() ?? null;
     if (!r || pid === null) return available;
-    return available + ((await this.opts.reader.footprint(pid)) ?? 0) + r.mapped();
+    const rss = await this.opts.reader.rss?.(pid);
+    if (this.opts.reader.rss && (rss == null || r.pid() !== pid)) return available;
+    const estimate = ((await this.opts.reader.footprint(pid)) ?? 0) + r.mapped();
+    return rss == null ? available + estimate : Math.min(this.opts.totalMemory, available + Math.min(rss, estimate));
   }
 
   /** `spareRecent` keeps a chat model that worked in the last few minutes. */

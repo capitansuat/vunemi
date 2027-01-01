@@ -40,7 +40,9 @@ export function MemoryInUse() {
         {view.residents.map((r) => (
           <li key={r.id} className="flex justify-between gap-3">
             <span>{t(`modelsMemory.${r.id}`)}</span>
-            <span className="tabular-nums">{r.loaded ? size(r.bytes) : t("modelsMemory.notLoaded")}</span>
+            <span className="tabular-nums">{r.id === "chat" && view.rss && view.estimated
+              ? t("context.resident", { required: size(view.estimated), rss: size(view.rss) })
+              : r.loaded ? size(r.bytes) : t("modelsMemory.notLoaded")}</span>
           </li>
         ))}
         {view.subagent && <li className="flex justify-between gap-3">

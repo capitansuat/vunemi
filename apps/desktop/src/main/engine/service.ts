@@ -12,7 +12,7 @@ import { Engine, type Endpoint, type LaunchSpec } from "./engine.js";
 import { isGguf, modelShape, type ModelShape } from "./gguf.js";
 import { ModelStore, projectorFile, type InstalledModel, type PendingDownload, type ToolTest } from "./models.js";
 import { HF, inspectRepo, pickProjector, popularModels, searchModels, type HubOptions, type RepoFile } from "./search.js";
-import type { FitRequest } from "../models/manager.js";
+import type { FitRequest, FitResult } from "../models/manager.js";
 import { linuxMemory, macMemory, need } from "../models/memory.js";
 
 /**
@@ -36,7 +36,7 @@ export interface EngineServiceOptions {
   /** Test seam for the native completion benchmark. */
   benchmark?: typeof measure;
   /** Fits the context to the memory there is (models/manager.ts); without it the wanted length is used. */
-  manager?: { fit(req: FitRequest): Promise<{ context: number; tight: boolean }> };
+  manager?: { fit(req: FitRequest): Promise<FitResult> };
 }
 
 const PREFIX = "vunemi:";
@@ -59,6 +59,7 @@ interface PopularCache {
 
 /** What `prepare` opened the chat model with. */
 export interface PreparedModel {
+  memory?: FitResult["memory"];
   context: number;
   /** The length the model's setting asks for. */
   wanted: number;
@@ -111,7 +112,7 @@ export class EngineService {
    * length is unchanged. `told` is false while a lowered or tight launch is
    * still to be told to the conversation, whoever launched it.
    */
-  private launched: { wanted: number; tight: boolean; told: boolean } | null = null;
+  private launched: { memory?: FitResult["memory"]; wanted: number; tight: boolean; told: boolean } | null = null;
   /** Loads and tests in flight; while any runs the model is busy and not unloaded. */
   private holds = 0;
   private readonly profiles: TuningProfiles;
@@ -602,22 +603,51 @@ export class EngineService {
       // when no one else is using the model, and opens it with the longer context memory now has room for.
       // Grid planning sends schema and question only. Preserve a usable warm context.
       if (!(compactGrid && loaded.context>=8192) && announce && loaded.context < wanted && this.opts.manager && this.holds === 1) {
-        const fit = await this.opts.manager.fit({ wanted, need: (context) => need(weights, kv, context), replacing: "chat" });
+        const fit = await this.opts.manager.fit({ chat: true, growingFrom: loaded.context, wanted, need: (context) => need(weights, kv, context), replacing: "chat" });
         if (fit.context > loaded.context) {
-          this.launched = { wanted, tight: fit.tight, told: fit.context >= wanted && !fit.tight };
+          this.launched = { memory: fit.memory, wanted, tight: fit.tight, told: fit.context >= wanted && !fit.tight };
           await this.engine.ensure({ ...loaded, context: fit.context, tuning: this.profile(m, fit.context)?.best.settings });
-          return { context: fit.context, wanted, tight: fit.tight, announce: this.tell(announce) };
+          return { context: fit.context, wanted, tight: fit.tight, ...(this.launched.memory && { memory: this.launched.memory }), announce: this.tell(announce) };
         }
       }
       await this.engine.ensure(loaded);
-      return { context: loaded.context, wanted, tight: this.launched.tight, announce: this.tell(announce) };
+      return { context: loaded.context, wanted, tight: this.launched.tight, ...(this.launched.memory && { memory: this.launched.memory }), announce: this.tell(announce) };
     }
-    const fit = this.opts.manager
-      ? await this.opts.manager.fit({ wanted, need: (context) => need(weights, kv, context), ...(loaded && { replacing: "chat" as const }) })
+    let fit: FitResult = this.opts.manager
+      ? await this.opts.manager.fit({ chat: true, wanted, need: (context) => need(weights, kv, context), ...(loaded && { replacing: "chat" as const }) })
       : { context: wanted, tight: false };
-    this.launched = { wanted, tight: fit.tight, told: fit.context >= wanted && !fit.tight };
-    await this.engine.ensure({ id, path, context: fit.context, tuning: this.profile(m, fit.context)?.best.settings, ...(projector && { projector }) });
-    return { context: fit.context, wanted, tight: fit.tight, announce: this.tell(announce) };
+    const launch = (context: number) => this.engine.ensure({
+      id, path, context, tuning: this.profile(m, context)?.best.settings, ...(projector && { projector }),
+    });
+    const initial = fit;
+    try {
+      await launch(fit.context);
+      // Before the first token the floor server has no conversation cache.
+      // Recheck once with its measured RSS, just as for a later task. Only
+      // replace it when the full request fits without any KV tolerance.
+      const floor = initial;
+      if (!loaded && announce && !compactGrid && this.holds === 1 && this.opts.manager &&
+          floor.tight && floor.context < wanted && floor.memory?.pressure === 1 &&
+          this.opts.totalMemory >= 64 * 1024 ** 3 && floor.memory.required <= this.opts.totalMemory * 0.6) {
+        const pid = this.pid();
+        const measured = await this.opts.manager.fit({
+          chat: true, growingFrom: floor.context, replacing: "chat", wanted,
+          need: context => need(weights, kv, context),
+        });
+        if (pid && pid === this.pid() && this.holds === 1 && measured.context === wanted && !measured.tight) {
+          fit = { ...measured, fallback: floor.context };
+          await launch(wanted);
+        }
+      }
+    } catch (error) {
+      // Only the bounded extension can retry. Never retry a cancellation or a corrupt model.
+      const state = this.engine.snapshot;
+      if (!fit.fallback || state.state !== "failed" || state.model !== id || state.cause !== "memory") throw error;
+      fit = initial.tight ? initial : { context: fit.fallback, tight: false, memory: fit.memory };
+      await launch(fit.context);
+    }
+    this.launched = { memory: fit.memory, wanted, tight: fit.tight, told: fit.context >= wanted && !fit.tight };
+    return { context: fit.context, wanted, tight: fit.tight, ...(this.launched.memory && { memory: this.launched.memory }), announce: this.tell(announce) };
   }
 
   /** True for the first announcing caller after a lowered or tight launch. */
@@ -648,6 +678,12 @@ export class EngineService {
   }
 
   /** The chat model's server while one runs, for the model manager. */
+  estimatedBytes(): number | null {
+    const loaded = this.engine.loaded();
+    const m = loaded && this.store.get(loaded.id);
+    return loaded && m ? need(this.weightsOf(m), this.shapeOf(loaded.path).kvBytesPerToken, loaded.context) : null;
+  }
+
   pid(): number | null {
     return this.engine.pid();
   }

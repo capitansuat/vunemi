@@ -654,6 +654,8 @@ export type ModelsDecision =
 
 /** "Now in memory" on the models page. Bytes are null when they could not be measured. */
 export interface ModelsMemoryView {
+  rss?: number;
+  estimated?: number | null;
   subagent?: { model: string; bytes: number | null };
   chatModel?: string;
   total: number;
@@ -831,6 +833,7 @@ export interface PreferenceRow {
 
 /** Exposed on `window.vunemi` by the preload script. */
 export interface VunemiApi {
+  resetPreference(target: "answer"|"work"): Promise<PreferenceRow[]>;
   preferenceMemory(): Promise<PreferenceRow[]>;
   nativeRecipeTargets():Promise<NativeRecipeTargetView[]>;
   beginNativeRecipeSetup(input:NativeRecipeSetupInput):Promise<NativeRecipeReadOffer|NativeRecipeOffsetChoice>;
@@ -1014,6 +1017,7 @@ export interface VunemiApi {
   forgetEverything(): Promise<void>;
   /** This copy's version, shown so the user knows which one runs. */
   appVersion(): Promise<string>;
+  copyAnswer(text: string): Promise<void>;
   reportProblem(): Promise<void>;
   updatesStatus(): Promise<UpdateStatus>;
   checkUpdates(): Promise<UpdateStatus>;
@@ -1280,6 +1284,7 @@ export const CH = {
   attentionOpen:"attention:open",
   attentionDismiss:"attention:dismiss",
   sessionsDelete: "sessions:delete",
+  resetPreference: "sessions:reset-preference",
   sessionsPreferences: "sessions:preferences",
   sessionsRateRun: "sessions:rate-run",
   sessionsRename: "sessions:rename",
@@ -1351,6 +1356,7 @@ export const CH = {
   meetingsLine: "meetings:line",
   forgetEverything: "data:forget-everything",
   appVersion: "app:version",
+  copyAnswer: "app:copy-answer",
   reportProblem: "app:report-problem",
   updatesStatus: "updates:status",
   updatesCheck: "updates:check",

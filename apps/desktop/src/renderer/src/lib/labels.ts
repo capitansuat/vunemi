@@ -59,5 +59,6 @@ export function formatMs(ms: number): string {
 }
 
 export function formatTokens(n: number): string {
-  return n < 1000 ? String(n) : `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}K`;
+  if (n < 1024) return String(n);
+  return `${Number((n / 1024).toFixed(n < 10240 ? 1 : 0))}K`;
 }

@@ -6,6 +6,25 @@ export const localApps = {
   Preview:"com.apple.Preview", Calendar:"com.apple.iCal",
 } as const;
 
+// The same closed vocabulary accepts typed input and final speech transcripts.
+// Every match still goes through desktop_launch and its normal confirmation.
+export const launchPhrases = {
+  en:["Open Calculator","Open Calendar","Open TextEdit"],
+  tr:["Hesap makinesini aç","Takvimi aç","TextEdit’i aç"],
+  de:["Öffne den Taschenrechner","Öffne den Kalender","Öffne TextEdit"],
+  fr:["Ouvre la calculatrice","Ouvre le calendrier","Ouvre TextEdit"],
+  es:["Abre la calculadora","Abre el calendario","Abre TextEdit"],
+  it:["Apri la calcolatrice","Apri il calendario","Apri TextEdit"],
+  pt:["Abra a calculadora","Abra o calendário","Abra o TextEdit"],
+  ru:["Открой калькулятор","Открой календарь","Открой TextEdit"],
+  zh:["打开计算器","打开日历","打开文本编辑"],
+  ja:["計算機を開いて","カレンダーを開いて","テキストエディットを開いて"],
+  ko:["계산기를 열어 줘","캘린더를 열어 줘","텍스트 편집기를 열어 줘"],
+} satisfies Record<import("@vunemi/i18n").Locale,[string,string,string]>;
+const spoken = (s:string)=>s.normalize("NFC").replace(/[’]/g,"'").replace(/ +/g," ").toLowerCase();
+const launches = new Map(Object.values(launchPhrases).flatMap(row =>
+  row.map((phrase,i)=>[spoken(phrase),(["Calculator","Calendar","TextEdit"] as const)[i]!] as const)));
+
 export function localAction(goal:string, tools:ToolRegistry) {
   if(goal.length>1600 || /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(goal)) return;
   const text=goal.trim().replace(/[.!?]$/u,"");
@@ -14,6 +33,8 @@ export function localAction(goal:string, tools:ToolRegistry) {
     if(tool && tools.sourceOf(name)===source && (read ? tool.actionClass==="read" :
         tool.actionClass==="write-local" && tool.alwaysAsk===true)) return {name,args};
   }
+  const exact = launches.get(spoken(goal.trim().replace(/[.!?。！？]$/u,"").trim()));
+  if(exact) return action("desktop_launch","desktop:act",{app:exact});
   const launch=/^open ([a-z]+)(?: in the background)?$/i.exec(text) ??
     /^(calculator|preview|textedit|calendar|hesap makinesi)(?:['’]?(?:nı|ni|yı|yi|ı|i|u|ü))?(?: uygulamasını)? (?:arka planda )?aç$/iu.exec(text);
   if(launch){

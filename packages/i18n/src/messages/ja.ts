@@ -231,6 +231,8 @@ export const messages: Catalogue = {
   },
   chatTask: {
     preferences: {
+      reset: "リセット",
+      confirm: "「{role}」の評価がモデル選択に与える影響をリセットしますか？チャットの評価は残ります。",
       title: "設定した好みの記録",
       description: "タスクの評価はローカル補助モデルの自動選択に、回答の評価はモデル変更を依頼した際の選択に反映されます。各候補に最低3件の評価が必要です。手動選択が優先されます。",
       empty: "まだ評価はありません。",
@@ -532,8 +534,14 @@ export const messages: Catalogue = {
     compactNow: "今すぐ圧縮",
     compactHint: "会話の前半を要約して、モデルの空きを作ります。",
     estimated: "モデルが上限を報告しなかったため、{budget} トークンと仮定しています。",
-    lowered: "メモリ不足：この会話は {wanted} ではなく {context} のコンテキストで動いています。",
-    tight: "メモリが非常に不足しています。ほかのアプリを閉じると Vunemi が速くなります。",
+    lowered: "メモリの制約によりコンテキストを {wanted} から {context} に縮小しました。",
+    budget: "推定必要量 {required} · 利用可能な容量 {available} · メモリプレッシャー {level}",
+    resident: "推定必要量 {required} · RSS {rss}",
+    normal: "正常",
+    warning: "高い",
+    critical: "危険",
+    unknown: "不明",
+    tight: "最短のコンテキストでも推定メモリ予算を超えます。応答が遅くなる場合があります。",
     lastRequest: "直近のリクエスト",
     parts: {
       system: "システムプロンプト",

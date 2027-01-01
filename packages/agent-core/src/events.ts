@@ -180,7 +180,7 @@ export type AgentEvent =
   /** The model saved a work note (worknote_write); the timeline shows its title. */
   | { type: "note.saved"; runId: string; noteId: string; title: string; scope: "project" | "conversation"; at: number }
   /** The chat model opened with a shorter context than its setting, for lack of memory (`tight`: not even the shortest fitted). */
-  | { type: "model.context"; runId: string; context: number; wanted: number; tight: boolean; at: number }
+  | { type: "model.context"; memory?: { available: number; required: number; pressure: number | null }; runId: string; context: number; wanted: number; tight: boolean; at: number }
   /** Older turns are being condensed; the UI shows it under the run it follows. */
   | { type: "context.compacting"; runId: string; at: number }
   | {
@@ -199,6 +199,7 @@ export type AgentEvent =
   | {
       type: "run.finished";
       /** Local annotations, written by the session store after completion. */
+      preferenceGeneration?: Partial<Record<"answer"|"work",string>>;
       satisfaction?: import("./task-quality.js").Satisfaction;
       modelRoles?: import("./model-roles.js").ModelRoles;
       /** Bounded generation diagnostics; never arguments, model text, or target values. */

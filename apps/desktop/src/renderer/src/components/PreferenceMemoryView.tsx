@@ -20,6 +20,18 @@ export function PreferenceMemoryView() {
     <div aria-busy={pending} className="mt-3 text-xs">
       {failed ? <p role="alert" className="text-danger">{t("chatTask.preferences.error")}</p>
         : rows && <PreferenceRows rows={rows} />}
+      {rows && rows.length>0 && <div className="mt-3 flex flex-wrap gap-3">
+        {(["answer","work"] as const).filter(role=>rows.some(row=>row.target===role)).map(role=>
+          <button key={role} type="button" disabled={pending} className="rounded-md border border-line px-2 py-1"
+            onClick={async()=>{
+              if(!window.confirm(t("chatTask.preferences.confirm",{role:t(`chatTask.feedback.${role}`)})))return;
+              setPending(true);
+              setFailed(false);
+              try {setRows(await window.vunemi.resetPreference(role));}
+              catch {setFailed(true);}
+              finally {setPending(false);}
+            }}>{t("chatTask.preferences.reset")} · {t(`chatTask.feedback.${role}`)}</button>)}
+      </div>}
     </div>
   </details>;
 }

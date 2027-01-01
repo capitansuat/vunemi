@@ -231,6 +231,8 @@ export const messages: Catalogue = {
   },
   chatTask: {
     preferences: {
+      reset: "重置",
+      confirm: "重置“{role}”评分对模型选择的影响吗？聊天中的评分会保留。",
       title: "偏好记忆",
       description: "任务评价可影响本地辅助模型的自动选择。回答评价可在你要求更换模型时提供参考。每个选项至少需要三次评价。手动选择优先。",
       empty: "暂无评价。",
@@ -532,8 +534,14 @@ export const messages: Catalogue = {
     compactNow: "立即压缩",
     compactHint: "压缩对话的前半部分，为模型腾出空间。",
     estimated: "模型未报告其上限；按 {budget} 个 token 估算。",
-    lowered: "内存不足：此对话使用 {context} 上下文，而不是 {wanted}。",
-    tight: "内存非常紧张；关闭其他应用可以让 Vunemi 更快。",
+    lowered: "受内存预算限制，上下文从 {wanted} 缩减至 {context}。",
+    budget: "预计需要 {required} · 可用预算 {available} · 内存压力 {level}",
+    resident: "预计需要 {required} · RSS {rss}",
+    normal: "正常",
+    warning: "较高",
+    critical: "严重",
+    unknown: "未知",
+    tight: "即使最短的上下文也超出了预计内存预算。回复可能会变慢。",
     lastRequest: "上一次请求",
     parts: {
       system: "系统提示",

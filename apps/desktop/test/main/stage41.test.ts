@@ -80,3 +80,17 @@ it("keeps the last saved votes if the atomic write fails",()=>{
   expect(store.tasks()[0]?.quality?.satisfaction.answer).toBe("up");
   expect(store.peek(id)?.events.at(-1)).toMatchObject({satisfaction:{answer:"up"}});
 });
+
+it("resets only one routing role across restart, retaining votes and allowing new feedback",()=>{
+ const id=record();
+ store.rateRun(id,"r","work","up");
+ store.rateRun(id,"r","answer","down");
+ expect(store.resetPreference("answer").map(r=>r.target)).toEqual(["work"]);
+ const reopened=new SessionStore(dir);
+ expect(reopened.preferenceMemory().map(r=>r.target)).toEqual(["work"]);
+ expect(reopened.open(id).events.find(e=>e.type==="run.finished")).toMatchObject({satisfaction:{answer:"down",work:"up"}});
+ reopened.rateRun(id,"r","answer","up");
+ expect(reopened.resetPreference("work")).toMatchObject([{target:"answer",up:1}]);
+ expect(new SessionStore(dir).preferenceMemory()).toMatchObject([{target:"answer",up:1}]);
+ expect(()=>reopened.resetPreference("all")).toThrow();
+});

@@ -196,3 +196,55 @@ describe("what the models page shows", () => {
     expect(view.residents.at(-1)).toEqual({ id: "chat", loaded: true, bytes: null });
   });
 });
+
+describe("macOS primary chat memory budget", () => {
+  const request = { chat: true, wanted: 65536, need: (n: number) => 35075050016 + GB / 2 + n * 20480 };
+  const make = (totalMemory = 64 * GB) => new ModelManager({
+    totalMemory, reader: { ...reader, rss: async () => 24 * GB },
+  });
+  beforeEach(() => { mem.available = 36e9; });
+
+  it("keeps Qwen 64K on a stable, normal Mac without extending the worker budget", async () => {
+    const m = make();
+    expect((await m.fit(request)).context).toBe(65536);
+    expect((await m.fit({...request, chat:false})).context).toBe(16384);
+    expect((await make(32 * GB).fit(request)).context).toBe(16384);
+    expect((await m.view()).last).toMatchObject({kind:"lowered"});
+  });
+  it.each([null, 2, 4])("does not exceed budget or grow at pressure %s", async pressure => {
+    mem.pressure = pressure;
+    const m = make();
+    expect(await m.fit(request)).toMatchObject({context:16384, memory:{available:36e9, required:36954098208, pressure}});
+    mem.available = 40e9;
+    expect((await m.fit({...request, growingFrom:16384, replacing:"chat"})).context).toBe(16384);
+  });
+  it("rechecks pressure before committing the extra cache", async () => {
+    vi.mocked(reader.pressure).mockResolvedValueOnce(1).mockResolvedValueOnce(2);
+    expect(await make().fit(request)).toMatchObject({context:16384, memory:{pressure:2}});
+  });
+  it("respects the floor and large KV deltas even under normal pressure", async () => {
+    mem.available = 30e9;
+    expect(await make().fit(request)).toMatchObject({context:8192,tight:true});
+    mem.available = 12 * GB;
+    expect((await make().fit({...request,need})).context).toBe(16384);
+  });
+  it("caps reclaim credit at measured RSS and grows on recovery", async () => {
+    const m = make();
+    m.register(resident("chat",{mapped: 33 * GB}));
+    mem.available = 9 * GB;
+    const grow = {...request,growingFrom:16384,replacing:"chat" as const};
+    expect((await m.fit(grow)).context).toBeLessThanOrEqual(16384);
+    mem.available = 16 * GB;
+    expect((await m.fit(grow)).context).toBe(65536);
+  });
+});
+
+it("does not extend when a second reading is falling or unavailable", async () => {
+  for (const next of [35.8e9, null]) {
+    const available = vi.fn().mockResolvedValueOnce(36e9).mockResolvedValueOnce(next);
+    const m = new ModelManager({reader:{...reader,available,rss:async()=>null},totalMemory:64*GB});
+    const result = await m.fit({chat:true,wanted:65536,need:n=>35075050016+GB/2+n*20480});
+    expect(result.context).toBe(next===null ? 16384 : 8192);
+    expect(result.fallback).toBeUndefined();
+  }
+});

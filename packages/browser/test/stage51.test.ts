@@ -33,3 +33,14 @@ it("requires an exact title when the search endpoint is unavailable",async()=>{
  const wrong=[undefined,{...wiki[1],title:"Different topic"}];
  await expect(researchSearch("Gezeiten","de",signal,async()=>wrong.shift())).rejects.toThrow("No matching article");
 });
+it("rejects acronym-only and substring matches for ordinary topic names",async()=>{
+ const results=[...wiki,{}, {resultList:{result:["TIDES","peptides"].map(word=>({...article,title:word,abstractText:(word+" is a medical instrument used in a study. ").repeat(3)}))}}];
+ await expect(researchSearch("Gezeiten","de",signal,async()=>results.shift())).rejects.toThrow("No matching second publisher");
+});
+it("keeps the title retry on the same publisher and checks its caption",async()=>{
+ const results=[...wiki,{collection:{items:[]}},{collection:{items:[{data:[{nasa_id:"NEW-001",title:"Tides",description:article.abstractText}]}]}}];
+ const get=vi.fn(async(_url:URL)=>results.shift());
+ const hits=await researchSearch("Gezeiten","de",signal,get);
+ expect(hits[1]?.url).toBe("https://images.nasa.gov/details/NEW-001");
+ expect(get.mock.calls[4]![0].searchParams.get("title")).toBe("Tides");
+});

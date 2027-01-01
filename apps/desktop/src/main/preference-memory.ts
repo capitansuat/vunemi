@@ -27,7 +27,7 @@ function add(rows: Map<string, PreferenceRow>, row: PreferenceRow) {
   } else rows.set(key, {...row, workers:[...row.workers]});
 }
 
-function summarize(events: readonly AgentEvent[]): PreferenceRow[] {
+function summarize(events: readonly AgentEvent[], generation: Partial<Record<FeedbackTarget,string>>): PreferenceRow[] {
   if (!events.some(e => e?.type === "run.finished" && e.satisfaction)) return [];
   const rows = new Map<string, PreferenceRow>();
   const categories = new Map<string, PreferenceTask>();
@@ -65,6 +65,7 @@ function summarize(events: readonly AgentEvent[]): PreferenceRow[] {
     if (!event.satisfaction || start.executionMode === "native-recipe" ||
         typeof primary !== "string" || !primary.trim() || primary === "ChatGPT" || primary === "Claude") continue;
     const record = (target: FeedbackTarget, workers: string[]) => {
+      if (event.preferenceGeneration?.[target] !== generation[target]) return;
       const vote = event.satisfaction?.[target];
       if (vote !== "up" && vote !== "down") return;
       add(rows,{task,target,primary,workers,up:Number(vote === "up"),down:Number(vote === "down")});
@@ -85,9 +86,19 @@ function summarize(events: readonly AgentEvent[]): PreferenceRow[] {
 export class PreferenceMemory {
   private readonly sessions = new Map<string, PreferenceRow[]>();
   private cached?: PreferenceRow[];
+  constructor(private generation: Partial<Record<FeedbackTarget,string>> = {}) {}
+  reset(target: FeedbackTarget, token: string) {
+    this.generation = {...this.generation,[target]:token};
+    for (const [id,rows] of this.sessions) {
+      const keep = rows.filter(row => row.target !== target);
+      if (keep.length) this.sessions.set(id,keep);
+      else this.sessions.delete(id);
+    }
+    this.cached = undefined;
+  }
   update(id: string, events: readonly AgentEvent[]) {
     this.cached = undefined;
-    const rows = summarize(events);
+    const rows = summarize(events,this.generation);
     if (rows.length) this.sessions.set(id,rows);
     else this.remove(id);
   }

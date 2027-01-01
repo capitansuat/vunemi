@@ -85,6 +85,13 @@ export function planLabel(step:FolderStep){
 
 // A continuation can reuse a completed, redacted result only from this task,
 // with its original call and exact arguments still present in conversation.
+// Some providers insert JSON whitespace or escape the path on a model switch.
+// Reuse only a single unambiguous path, never a changed read or duplicate key.
+function sameReadArgs(args:string,path:string) {
+  if(args===JSON.stringify({path}))return true;
+  if(args.length>16384 || !/^\s*\{\s*"path"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}\s*$/u.test(args))return false;
+  try {return JSON.parse(args).path===path;}catch{return false;}
+}
 export function priorResult(task:TaskRecord,history:ChatMessage[],step:FolderStep,index:number,callId=plannedId){
   for(const owner of [...task.runIds].reverse()){
     const id=callId(owner,index);
@@ -92,7 +99,7 @@ export function priorResult(task:TaskRecord,history:ChatMessage[],step:FolderSte
         o.tool===step.name && o.actionClass==="read"))continue;
     const i=history.findIndex(m=>m.role==="assistant" && m.toolCalls?.length===1 &&
       m.toolCalls[0]?.id===id && m.toolCalls[0].name===step.name &&
-      m.toolCalls[0].argumentsText===JSON.stringify({path:step.path}));
+      sameReadArgs(m.toolCalls[0].argumentsText,step.path));
     const msg=history[i+1];
     if(i<0 || msg?.role!=="tool" || msg.toolCallId!==id || msg.toolName!==step.name)continue;
     const receipt="\n[Vunemi successful call receipt: "+JSON.stringify(id)+"]";

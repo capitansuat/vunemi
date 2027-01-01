@@ -21,7 +21,8 @@ import { TopicAsk } from "./TopicAsk.js";
 import { SavedNotes } from "./WorkNotes.js";
 import { Markdown } from "./Markdown.js";
 import { useStore } from "../store.js";
-import { t } from "@vunemi/i18n";
+import { getLocale, t } from "@vunemi/i18n";
+import { formatGB } from "../lib/format.js";
 import {attentionTaskAnchor,focusAttentionTarget} from '../lib/task-attention.js';
 
 // Render variable-height groups only near the viewport. Keep the measured
@@ -180,6 +181,12 @@ function Replies({ options }: { options: string[] }) {
 function Lowered({ l }: { l: NonNullable<RunView["lowered"]> }) {
   const parts = [
     ...(l.context < l.wanted ? [t("context.lowered", { context: formatTokens(l.context), wanted: formatTokens(l.wanted) })] : []),
+    ...(l.memory ? [t("context.budget", {
+      required: formatGB(l.memory.required, getLocale()),
+      available: formatGB(l.memory.available, getLocale()),
+      level: t(l.memory.pressure === 1 ? "context.normal" : l.memory.pressure === 2 ? "context.warning" :
+        l.memory.pressure === 4 ? "context.critical" : "context.unknown"),
+    })] : []),
     ...(l.tight ? [t("context.tight")] : []),
   ];
   return <p className="mt-2 text-[11.5px] text-faint">{parts.join(" ")}</p>;
@@ -361,7 +368,7 @@ function AnswerActions({ text }: { text: string }) {
   return <div className="flex flex-wrap items-center gap-2">
     <button type="button" disabled={state === "busy"} className="rounded-md border border-line px-2.5 py-1.5 text-[12px] text-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-ember disabled:opacity-50" onClick={() => {
       setState("busy");
-      void Promise.resolve().then(() => copyAnswer(text, navigator.clipboard)).then(() => setState("copied"), () => setState("error"));
+      void copyAnswer(text).then(() => setState("copied"), () => setState("error"));
     }}>{t(state === "copied" ? "turn.copied" : "turn.copy")}</button>
     {state === "error" && <span role="alert" className="text-[12px] text-danger">{t("turn.copyFailed")}</span>}
   </div>;

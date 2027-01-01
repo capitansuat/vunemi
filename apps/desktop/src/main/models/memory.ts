@@ -15,6 +15,7 @@ export interface MemoryReader {
   /** A process's own memory. It leaves out files the process maps, such as a model's weights. */
   footprint(pid: number): Promise<number | null>;
   /** 1 normal, 2 warning, 4 critical. */
+  rss?(pid: number): Promise<number | null>;
   pressure(): Promise<number | null>;
 }
 
@@ -74,6 +75,13 @@ export function macMemory(run: Run = execRun): MemoryReader {
   return {
     available: () => read("/usr/bin/vm_stat", [], parseVmStat),
     footprint: (pid) => read("/usr/bin/footprint", ["-p", String(pid)], parseFootprint),
+    rss: async (pid) => {
+      if (!Number.isSafeInteger(pid) || pid < 1) return null;
+      return read("/bin/ps", ["-p", String(pid), "-o", "rss="], text => {
+        const bytes = Number(text.trim()) * 1024;
+        return Number.isSafeInteger(bytes) && bytes > 0 ? bytes : null;
+      });
+    },
     pressure: () => read("/usr/sbin/sysctl", ["-n", "kern.memorystatus_vm_pressure_level"], parsePressure),
   };
 }

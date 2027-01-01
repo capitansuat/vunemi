@@ -62,3 +62,14 @@ describe("reading macOS memory", () => {
     expect(asked).toEqual(["/usr/bin/vm_stat", "/usr/bin/footprint -p 42", "/usr/sbin/sysctl -n kern.memorystatus_vm_pressure_level"]);
   });
 });
+
+it("reads resident KiB for the one requested PID, failing closed for unavailable processes", async () => {
+  const reader = macMemory(async (cmd,args) => {
+    expect(cmd).toBe("/bin/ps");
+    expect(args).toEqual(["-p","123","-o","rss="]);
+    return "  1024\n";
+  });
+  expect(await reader.rss!(123)).toBe(1048576);
+  expect(await reader.rss!(-1)).toBeNull();
+  expect(await macMemory(async () => "no process").rss!(123)).toBeNull();
+});

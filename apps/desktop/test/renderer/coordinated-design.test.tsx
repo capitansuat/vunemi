@@ -78,3 +78,13 @@ it('integrates handoff and choices while retaining failed results and ordinary c
  expect(ordinary).not.toContain('data-turn-actions');
  expect(ordinary).toContain('Human handoff marker');expect(ordinary).toContain('>Unique option</button>');
 });
+it("uses the desktop bridge when web clipboard permissions are denied",async()=>{
+ const copy=vi.fn().mockResolvedValue(undefined);
+ vi.stubGlobal("window",{vunemi:{copyAnswer:copy}});
+ try{
+  await copyAnswer("  Kadro\nve fikstür  ");
+  expect(copy).toHaveBeenCalledExactlyOnceWith("  Kadro\nve fikstür  ");
+  copy.mockRejectedValueOnce(new Error("locked"));
+  await expect(copyAnswer("locked")).rejects.toThrow("locked");
+ }finally{vi.unstubAllGlobals()}
+});

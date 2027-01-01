@@ -515,3 +515,39 @@ describe("a GGUF file from this Mac", () => {
     await small.dispose();
   });
 });
+
+it.skipIf(onWindows)("retries just the original fit on a memory allocation failure", async () => {
+  const memory = {available:36e9,required:37e9,pressure:1};
+  service = new EngineService({
+    dir, binary: FAKE, totalMemory: 64 * GiB, isBusy: () => false, testModel: async () => true, onChange: () => {},
+    hub: { base }, allowUrl: () => true, freeBytes: async () => 1e12,
+    manager: { fit: async () => ({context:65536,tight:false,fallback:16384,memory}) },
+  });
+  const spec = (await service.download({repo:"org/tiny-GGUF"}))!;
+  await service.unload();
+  vi.stubEnv("FAKE_ENGINE_MODE","nomem64");
+  try {
+    expect(await service.prepare(spec,{announce:true})).toMatchObject({context:16384,announce:true,memory});
+  } finally { vi.unstubAllEnvs(); }
+});
+
+it.skipIf(onWindows).each([
+  [1,65536,false,65536], [1,16384,false,8192], [2,65536,false,8192], [1,65536,true,8192],
+] as const)("checks cold floor before inference (pressure %i, room %i, allocation fails %s)", async (pressure, room, fail, expected)=>{
+  const memory={available:33599275008,required:36954098208,pressure};
+  const fit=vi.fn(async (req:{growingFrom?:number})=>req.growingFrom ?
+    {context:room,tight:false} : {context:8192,tight:true,memory});
+  service=new EngineService({
+    dir,binary:FAKE,totalMemory:64*GiB,isBusy:()=>false,testModel:async()=>true,onChange:()=>{},
+    hub:{base},allowUrl:()=>true,freeBytes:async()=>1e12,manager:{fit},
+  });
+  const spec=(await service.download({repo:"org/tiny-GGUF"}))!;
+  await service.unload();
+  fit.mockClear();
+  if(fail)vi.stubEnv("FAKE_ENGINE_MODE","nomem64");
+  try {
+    expect(await service.prepare(spec,{announce:true})).toMatchObject({context:expected,tight:expected===8192,announce:expected===8192});
+    expect(fit).toHaveBeenCalledTimes(pressure===1?2:1);
+    if(pressure===1)expect(fit.mock.calls[1]?.[0]).toMatchObject({growingFrom:8192,replacing:"chat",chat:true});
+  } finally {vi.unstubAllEnvs();}
+});

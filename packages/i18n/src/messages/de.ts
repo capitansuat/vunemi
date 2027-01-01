@@ -231,6 +231,8 @@ export const messages: Catalogue = {
   },
   chatTask: {
     preferences: {
+      reset: "Zurücksetzen",
+      confirm: "Einfluss der Stimmen für „{role}“ auf die Modellwahl zurücksetzen? Die Stimmen bleiben im Chat.",
       title: "Gespeicherte Präferenzen",
       description: "Aufgabenbewertungen können die automatische Wahl lokaler Hilfsmodelle beeinflussen, Antwortbewertungen einen angeforderten Modellwechsel. Jede Option benötigt mindestens drei Bewertungen. Manuelle Auswahl hat Vorrang.",
       empty: "Noch keine Bewertungen.",
@@ -532,8 +534,14 @@ export const messages: Catalogue = {
     compactNow: "Jetzt verdichten",
     compactHint: "Verdichtet den früheren Teil des Gesprächs, um dem Modell Platz zu schaffen.",
     estimated: "Das Modell hat sein Limit nicht gemeldet; es werden {budget} Token angenommen.",
-    lowered: "Wenig Speicher: Diese Unterhaltung läuft mit {context} statt {wanted} Kontext.",
-    tight: "Sehr wenig Speicher; wenn du andere Apps schließt, wird Vunemi schneller.",
+    lowered: "Der Speicherrahmen begrenzt den Kontext auf {context} statt {wanted}.",
+    budget: "Geschätzter Bedarf {required} · Verfügbares Budget {available} · Speicherdruck {level}",
+    resident: "Geschätzter Bedarf {required} · RSS {rss}",
+    normal: "normal",
+    warning: "erhöht",
+    critical: "kritisch",
+    unknown: "unbekannt",
+    tight: "Selbst der kürzeste Kontext überschreitet das geschätzte Speicherbudget. Antworten können länger dauern.",
     lastRequest: "Letzte Anfrage",
     parts: {
       system: "Systemanweisung",

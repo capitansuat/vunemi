@@ -236,6 +236,8 @@ export const messages = {
   },
   chatTask: {
     preferences: {
+      reset: "Sıfırla",
+      confirm: "{role} oylarının model seçimine etkisi sıfırlansın mı? Sohbetlerdeki oylar korunur.",
       title: "Tercih hafızası",
       description: "Görev oyları otomatik yerel yardımcı model seçimini, yanıt oyları ise istediğiniz model değişikliğini etkileyebilir. Her seçenek için en az üç oy gerekir. Elle yaptığınız seçim önceliklidir.",
       empty: "Henüz oy yok.",
@@ -538,8 +540,14 @@ export const messages = {
     compactNow: "Şimdi sıkıştır",
     compactHint: "Konuşmanın eski kısmını özetleyip modelde yer açar.",
     estimated: "Model sınırını bildirmedi; {budget} token varsayıldı.",
-    lowered: "Bellek dar: bu konuşma {wanted} yerine {context} bağlamla çalışıyor.",
-    tight: "Bellek çok dar; diğer uygulamaları kapatırsan Vunemi hızlanır.",
+    lowered: "Bellek bütçesine göre bağlam {wanted} yerine {context} olarak ayarlandı.",
+    budget: "Tahmini ihtiyaç {required} · Kullanılabilir bütçe {available} · Bellek baskısı {level}",
+    resident: "Tahmini ihtiyaç {required} · RSS {rss}",
+    normal: "normal",
+    warning: "yüksek",
+    critical: "kritik",
+    unknown: "ölçülemedi",
+    tight: "En kısa bağlamın tahmini bellek ihtiyacı bile bütçeyi aşıyor. Yanıtlar yavaşlayabilir.",
     lastRequest: "Son istek",
     parts: {
       system: "Sistem talimatı",

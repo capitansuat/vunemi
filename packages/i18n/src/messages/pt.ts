@@ -231,6 +231,8 @@ export const messages: Catalogue = {
   },
   chatTask: {
     preferences: {
+      reset: "Redefinir",
+      confirm: "Redefinir a influência dos votos de «{role}» na escolha do modelo? Os votos ficam nas conversas.",
       title: "Memória de preferências",
       description: "Os votos nas tarefas podem orientar a seleção automática do modelo auxiliar local. Os votos nas respostas podem orientar uma troca de modelo solicitada. Cada opção exige pelo menos três votos. A seleção manual tem prioridade.",
       empty: "Ainda não há votos.",
@@ -532,8 +534,14 @@ export const messages: Catalogue = {
     compactNow: "Compactar agora",
     compactHint: "Resume a parte anterior da conversa para liberar espaço para o modelo.",
     estimated: "O modelo não informou seu limite; supondo {budget} tokens.",
-    lowered: "Pouca memória: esta conversa usa um contexto de {context} em vez de {wanted}.",
-    tight: "Memória muito baixa; fechar outros apps deixaria o Vunemi mais rápido.",
+    lowered: "A memória disponível limita o contexto a {context} em vez de {wanted}.",
+    budget: "Estimativa {required} · Memória disponível {available} · Pressão de memória {level}",
+    resident: "Estimativa {required} · RSS {rss}",
+    normal: "normal",
+    warning: "alta",
+    critical: "crítica",
+    unknown: "desconhecida",
+    tight: "Até o contexto mínimo excede o orçamento de memória estimado. As respostas podem demorar mais.",
     lastRequest: "Último pedido",
     parts: {
       system: "Prompt do sistema",

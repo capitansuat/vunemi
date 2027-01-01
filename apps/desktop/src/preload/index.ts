@@ -77,6 +77,7 @@ const api: VunemiApi = {
   resumeInterrupted: (model, sessionId) => ipcRenderer.invoke(CH.sessionsResume, model, sessionId),
   dismissInterrupted: (sessionId) => ipcRenderer.invoke(CH.sessionsDismiss, sessionId),
   deleteSession: (id) => ipcRenderer.invoke(CH.sessionsDelete, id),
+  resetPreference: target => ipcRenderer.invoke(CH.resetPreference,target),
   preferenceMemory: () => ipcRenderer.invoke(CH.sessionsPreferences),
   rateRun: (sessionId, runId, target, vote) => ipcRenderer.invoke(CH.sessionsRateRun, sessionId, runId, target, vote),
   renameSession: (id, title) => ipcRenderer.invoke(CH.sessionsRename, id, title),
@@ -133,6 +134,10 @@ const api: VunemiApi = {
     return () => ipcRenderer.removeListener(CH.meetingsLine, handler);
   },
   appVersion: () => ipcRenderer.invoke(CH.appVersion),
+  copyAnswer: async (text) => {
+    if (!(navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive) throw new Error("Copy requires user activation");
+    await ipcRenderer.invoke(CH.copyAnswer, text);
+  },
   reportProblem: () => ipcRenderer.invoke(CH.reportProblem),
   updatesStatus: () => ipcRenderer.invoke(CH.updatesStatus),
   checkUpdates: () => ipcRenderer.invoke(CH.updatesCheck),

@@ -317,7 +317,7 @@ export interface RunOptions {
   /** Only automatic, resource-approved local routes may retry isolated analysis. */
   allowSubtaskFallback?: boolean;
   automaticLocal?: boolean;
-  /** Opt into local claim checks without an automatic fallback (evaluation). */
+  /** Check local single-writer briefs and allow one independently checked rewrite. */
   auditSingleModelBrief?: boolean;
   /** Work feedback may favor the already selected local parent. */
   preferPrimaryBrief?: boolean;

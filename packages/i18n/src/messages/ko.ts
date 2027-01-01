@@ -231,6 +231,8 @@ export const messages: Catalogue = {
   },
   chatTask: {
     preferences: {
+      reset: "초기화",
+      confirm: "{role} 평가가 모델 선택에 미치는 영향을 초기화할까요? 채팅의 평가는 유지됩니다.",
       title: "선호도 기록",
       description: "작업 평가는 로컬 보조 모델 자동 선택에, 답변 평가는 요청한 모델 변경에 반영될 수 있습니다. 각 후보에 최소 3개의 평가가 필요합니다. 수동 선택이 우선합니다.",
       empty: "아직 평가가 없습니다.",
@@ -532,8 +534,14 @@ export const messages: Catalogue = {
     compactNow: "지금 압축",
     compactHint: "대화의 앞부분을 요약해 모델에 여유를 만듭니다.",
     estimated: "모델이 한도를 알려 주지 않아 {budget} 토큰으로 가정합니다.",
-    lowered: "메모리 부족: 이 대화는 {wanted} 대신 {context} 컨텍스트로 실행됩니다.",
-    tight: "메모리가 매우 부족합니다. 다른 앱을 닫으면 Vunemi가 빨라집니다.",
+    lowered: "메모리 한도에 따라 컨텍스트를 {wanted}에서 {context}로 줄였습니다.",
+    budget: "예상 사용량 {required} · 사용 가능 용량 {available} · 메모리 압력 {level}",
+    resident: "예상 사용량 {required} · RSS {rss}",
+    normal: "정상",
+    warning: "높음",
+    critical: "위험",
+    unknown: "알 수 없음",
+    tight: "가장 짧은 컨텍스트도 예상 메모리 한도를 초과합니다. 응답이 느려질 수 있습니다.",
     lastRequest: "마지막 요청",
     parts: {
       system: "시스템 프롬프트",

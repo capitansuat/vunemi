@@ -245,7 +245,7 @@ export class AgentSession {
   /** Notes to announce once the run has its id. */
   private given: MemoryNote[] | null = null;
   /** A shorter context the last launch had to take; told to the run once it has an id. */
-  private lowered: { context: number; wanted: number; tight: boolean } | null = null;
+  private lowered: Omit<PreparedModel, "announce"> | null = null;
 
   constructor(private readonly opts: SessionOptions) {}
 
@@ -640,6 +640,7 @@ export class AgentSession {
         ...(readWidth && {tableReadWidth:readWidth}),
         maxSteps: eligible ? eligible.count+4 : 30,
         ...(automatic && (comparison || research?.kind==="analysis" || research?.kind==="web" || eligible?.mixed) && modelSpec.startsWith("vunemi:") && {automaticLocal:true}),
+        ...(comparison && research?.kind==="brief" && {auditSingleModelBrief:true}),
         ...(automatic && research?.kind==="brief" && childSpec && this.opts.preferenceRows &&
           prefersSoloResearch(this.opts.preferenceRows(),modelSpec,childSpec) && {preferPrimaryBrief:true}),
         ...(childSpec && childSpec !== modelSpec && {
@@ -771,7 +772,7 @@ export class AgentSession {
     const prepared = await (compactGrid ? this.opts.prepareModel?.(spec,false,true) : this.opts.prepareModel?.(spec))?.catch(() => null);
     if (!prepared) return;
     if (this.windows.get(spec)?.window !== prepared.context) this.windows.delete(spec);
-    if (prepared.announce) this.lowered = { context: prepared.context, wanted: prepared.wanted, tight: prepared.tight };
+    if (prepared.announce) this.lowered = { context: prepared.context, wanted: prepared.wanted, tight: prepared.tight, ...(prepared.memory && { memory: prepared.memory }) };
   }
 
   private async windowOf(spec: string, model: ChatModel): Promise<{ window: number; known: boolean }> {

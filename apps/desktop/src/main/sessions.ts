@@ -25,6 +25,7 @@
 
 import { appendFileSync, chmodSync, mkdirSync, readdirSync, readFileSync, statSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { randomUUID } from "node:crypto";
 import { PreferenceMemory } from "./preference-memory.js";
 import { isTrackingTool, foldTaskReadBatch, sealInterrupted, tasksFromEvents, type TaskRecord, type AgentEvent, type ChatMessage } from "@vunemi/agent-core";
 import {taskAttention} from "./task-attention.js";
@@ -85,7 +86,21 @@ const MAX_STORED_OUTPUT = 20_000;
 const TITLE_CHARS = 80;
 
 export class SessionStore {
-  private readonly preferences = new PreferenceMemory();
+  private readonly preferences: PreferenceMemory;
+  private generation: Partial<Record<"answer"|"work",string>> = {};
+  // Forget the routing effect, without rewriting or deleting conversation history.
+  resetPreference(target: unknown) {
+    if (target !== "answer" && target !== "work") throw Error("Invalid role");
+    const token = randomUUID();
+    const next = {...this.generation,[target]:token};
+    const path = join(this.dir,".preference-generation");
+    const tmp = path+"."+token;
+    writeFileSync(tmp,JSON.stringify(next),{mode:0o600,flag:"wx"});
+    renameSync(tmp,path);
+    this.generation = next;
+    this.preferences.reset(target,token);
+    return this.preferenceMemory();
+  }
   preferenceMemory() { return this.preferences.snapshot(); }
 
   private attentionCache=new Map<string,{signature:string;items:AttentionItem[]}>();
@@ -113,6 +128,19 @@ export class SessionStore {
     private readonly now: () => number = Date.now,
   ) {
     mkdirSync(dir, { recursive: true });
+    try {
+      const state=JSON.parse(readFileSync(join(dir,".preference-generation"),"utf8"));
+      if (!state || typeof state !== "object" || Array.isArray(state)) throw Error("Invalid preference state");
+      for (const role of ["answer","work"] as const) {
+        if (state[role] === undefined) continue;
+        if (typeof state[role] !== "string" || !/^[a-f0-9-]{36}$/.test(state[role])) throw Error("Invalid generation");
+        this.generation[role]=state[role];
+      }
+    } catch(error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+        this.generation={answer:"invalid",work:"invalid"};
+    }
+    this.preferences=new PreferenceMemory(this.generation);
     for (const name of readdirSync(dir)) {
       if (!name.endsWith(".json")) continue;
       const stored = this.read(name.slice(0, -".json".length));
@@ -221,6 +249,7 @@ export class SessionStore {
     if (!eligible) throw Error("Feedback target unavailable.");
     const satisfaction = { ...(end.satisfaction ?? {work:null, answer:null}), [target]: vote };
     const updated: typeof end = { ...end, satisfaction };
+    if (this.generation[target]) updated.preferenceGeneration = {...end.preferenceGeneration,[target]:this.generation[target]};
     if (!satisfaction.work && !satisfaction.answer) delete updated.satisfaction;
     const events = session.events.slice();
     events[index] = updated;

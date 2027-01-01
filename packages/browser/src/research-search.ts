@@ -64,16 +64,28 @@ export async function researchSearch(topic:string,lang:Locale,signal:AbortSignal
     new RegExp("\\b"+w+"\\b","u").test(body.toLowerCase()));
   return shared.length>=2;
  };
- const items=list(record(nasa.collection).items).map(item=>list(item.data)[0]).flatMap(row=>{
+ const images=(nasa:Record<string,unknown>)=>list(record(nasa.collection).items).map(item=>list(item.data)[0]).flatMap(row=>{
   const title=text(row?.title),body=excerpt(text(row?.description)),id=text(row?.nasa_id);
   if(!/^[a-z0-9_.-]{3,110}$/i.test(id)||body.length<75||!matches(body)||!relevant(body))return [];
   return [{title,body,url:"https://images.nasa.gov/details/"+id}];
  }).sort((a,b)=>Number(matches(b.title))-Number(matches(a.title)));
+ let items=images(nasa);
+ // A broad search can return images of related objects only. Try one
+ // title search on the same public endpoint before switching publishers.
+ if(!items.length && !science && Array.isArray(record(nasa.collection).items)){
+  items=images(record(await read("https://images-api.nasa.gov/search?title="+query+"&media_type=image&page_size=15")));
+ }
  if(items.length)return [first,items[0]!];
  const search=await read("https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=5&query="+encodeURIComponent('TITLE_ABS:"'+english+'" AND HAS_ABSTRACT:Y'));
  for(const row of list(record(record(search).resultList).result)){
   const title=text(row.title),body=excerpt(text(row.abstractText)),source=text(row.source),id=text(row.id);
   if(!/^[A-Z]{2,6}$/.test(source)||!/^\w{3,30}$/.test(id)||body.length<100||!matches(body)||!relevant(body))continue;
+  // A biomedical acronym is not evidence for a similarly named subject.
+  // Preserve genuine acronym queries and require an exact token match.
+  if(words.length===1){
+   const mentions=(title+" "+body).match(/[a-z0-9]+/gi)?.filter(w=>w.toLowerCase()===words[0])??[];
+   if(!mentions.length || (english!==english.toUpperCase() && mentions.every(w=>w===w.toUpperCase())))continue;
+  }
   return [first,{title,body,url:"https://europepmc.org/article/"+source+"/"+id}];
  }
  throw Error("No matching second publisher");

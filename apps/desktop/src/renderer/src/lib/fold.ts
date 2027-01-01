@@ -124,7 +124,7 @@ export interface RunView {
   /** Work notes the run saved; a note saved twice shows once, with its last title. */
   notes?: { id: string; title: string; scope: "project" | "conversation"; deleted?: boolean }[];
   /** The model opened with a shorter context than its setting, for lack of memory. */
-  lowered?: { context: number; wanted: number; tight: boolean };
+  lowered?: Pick<Extract<AgentEvent, {type: "model.context"}>, "context" | "wanted" | "tight" | "memory">;
   steps: StepView[];
 }
 
@@ -319,7 +319,7 @@ function foldIntoRun(run: RunView, e: AgentEvent): RunView {
       return { ...run, notes: [...notes, { id: e.noteId, title: e.title, scope: e.scope }] };
     }
     case "model.context":
-      return { ...run, lowered: { context: e.context, wanted: e.wanted, tight: e.tight } };
+      return { ...run, lowered: { context: e.context, wanted: e.wanted, tight: e.tight, ...(e.memory && {memory: e.memory}) } };
     case "memory.proposed":
       return {
         ...run,

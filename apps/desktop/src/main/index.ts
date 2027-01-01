@@ -18,7 +18,8 @@ import {installNativeRecipes} from './native-recipes/install.js';
 import {installNativeRecipesUnavailable} from './native-recipes/unavailable.js';
 import {assertModelRecoveryAllowed} from './task-recovery.js';
 import {scopedApprovalRequest,permissionListRequest,permissionRevokeRequest} from "./task-permissions-ipc.js";
-import { app, autoUpdater, BrowserWindow, session as electronSession, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, safeStorage, shell, systemPreferences, utilityProcess, type IpcMainInvokeEvent } from "electron";
+import { writeAnswerClipboard } from "./answer-copy.js";
+import { app, autoUpdater, clipboard, BrowserWindow, session as electronSession, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, safeStorage, shell, systemPreferences, utilityProcess, type IpcMainInvokeEvent } from "electron";
 import { execFile, execFileSync, spawn as spawnProcess } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -1960,6 +1961,10 @@ handle(CH.projectsReveal, async (_e, id: string) => {
   if (project) await shell.openPath(project.folder);
 });
 handle(CH.sessionsDelete, (_e, id: string) => forgetConversation(String(id)));
+handle(CH.resetPreference,(event,target:unknown)=>{
+  if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame) throw Error("Invalid window");
+  return conversations.resetPreference(target);
+});
 handle(CH.sessionsPreferences, () => conversations.preferenceMemory());
 handle(CH.sessionsRateRun, (_e, sessionId: unknown, runId: unknown, target: unknown, vote: unknown) =>
   conversations.rateRun(sessionId, runId, target, vote));
@@ -2057,10 +2062,12 @@ handle(CH.workNotesList, (_e, scope: unknown) => workNoteViews(workScope(scope))
 handle(CH.modelsMemory, async () => {
   const child = engine.subagentResident();
   const main = engine.residentSpec();
+  const pid = engine.pid();
+  const rss = pid ? await modelMemoryReader.rss?.(pid) : null;
   const [view, own] = await Promise.all([models.view(), child ? modelMemoryReader.footprint(child.pid) : null]);
   return {
     ...view,
-    ...(main && main === engine.residentSpec() && {chatModel: main}),
+    ...(main && main === engine.residentSpec() && {chatModel: main, ...(rss && pid === engine.pid() && {rss, estimated: engine.estimatedBytes()})}),
     ...(child && child.pid === engine.subagentResident()?.pid &&
       {subagent: {model: child.model, bytes: own === null ? null : child.mapped + own}}),
   };
@@ -2513,6 +2520,8 @@ handle(CH.meetingsLevels, () => meetings.levels());
 handle(CH.meetingsDevices, () => (platform.features.meetings ? meetingCall(() => recorder.devices()) : []));
 
 handle(CH.appVersion, () => app.getVersion());
+handle(CH.copyAnswer, (event, text: unknown) =>
+  writeAnswerClipboard(win, event, text, value => clipboard.writeText(value)));
 
 /** The support form in the browser, the version filled in; the user writes and sends it. */
 function reportProblem(): void {
