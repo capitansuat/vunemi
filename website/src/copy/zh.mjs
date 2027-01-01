@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "本次更新",
-    highlights: ["内置浏览器已升级至 Chromium 156 和 Electron 45，保留手机扫码登录功能。记忆文件夹较大时，应用启动更快。"],
+    highlights: ["修复了复制回答的问题。本地模型可在首次任务时重新评估可用内存。改进了对双来源研究摘要的核查。"],
     title: "下载 Vunemi",
     intro: "免费且开源。适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。",
     requirementsTitle: "所需条件",

@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
-    highlights: ["내장 브라우저를 Chromium 156과 Electron 45로 업데이트했습니다. 휴대폰 QR 로그인도 계속 지원합니다. 메모리 폴더가 클 때 앱이 더 빠르게 시작됩니다."],
+    highlights: ["답변 복사 문제를 수정했습니다. 로컬 모델이 첫 작업에서 사용 가능한 메모리를 다시 확인할 수 있습니다. 두 출처를 바탕으로 한 요약 검증도 개선했습니다."],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",
     requirementsTitle: "필요한 것",

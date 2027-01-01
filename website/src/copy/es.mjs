@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novedades de esta versión",
-    highlights: ["El navegador integrado usa Chromium 156 y Electron 45. Se mantiene el inicio de sesión por QR con el móvil. El inicio es más rápido con carpetas de memoria grandes."],
+    highlights: ["Se corrigió la copia de respuestas. Los modelos locales pueden volver a comprobar la memoria disponible en la primera tarea. Se mejoró la verificación de resúmenes de dos fuentes."],
     title: "Descarga Vunemi",
     intro: "Gratis y de código abierto. Para Mac con Apple Silicon y macOS 14 o posterior.",
     requirementsTitle: "Necesitas",

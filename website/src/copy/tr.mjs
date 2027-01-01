@@ -193,7 +193,7 @@ export default {
     title: "Vunemi'yi indir",
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
-    highlights: ["Yerleşik tarayıcı Chromium 156 ve Electron 45’e güncellendi. Telefonla QR girişi korunuyor. Büyük bellek klasörlerinde açılış hızlandı."],
+    highlights: ["Yanıt kopyalama düzeltildi. Yerel modeller ilk görevde kullanılabilir belleği yeniden değerlendirebilir. İki kaynaklı araştırma özetlerinde doğrulama iyileştirildi."],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],
     installTitle: "Kurulum",

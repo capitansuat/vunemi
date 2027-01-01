@@ -195,7 +195,7 @@ export default {
     title: "Download Vunemi",
     intro: "Free and open source. For Apple Silicon Macs with macOS 14 or later.",
     highlightsTitle: "What's new",
-    highlights: ["The built-in browser now uses Chromium 156 and Electron 45. QR sign-in by phone remains available. Vunemi opens faster with large memory folders."],
+    highlights: ["Fixed copying answers. Local models can reassess available memory on the first task. Improved checks for two-source research summaries."],
     requirementsTitle: "You need",
     requirements: ["A Mac with Apple Silicon (M1 or later)", "macOS 14 or later", "Space for a model: the app shows each model's size before downloading"],
     installTitle: "Install",

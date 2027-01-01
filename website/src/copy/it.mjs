@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novità di questa versione",
-    highlights: ["Il browser integrato usa Chromium 156 ed Electron 45. Resta disponibile l’accesso via QR con il telefono. Avvio più rapido con cartelle di memoria grandi."],
+    highlights: ["Corretta la copia delle risposte. I modelli locali possono ricontrollare la memoria disponibile alla prima attività. Migliorata la verifica dei riassunti basati su due fonti."],
     title: "Scarica Vunemi",
     intro: "Gratuito e open source. Per Mac con Apple Silicon e macOS 14 o successivo.",
     requirementsTitle: "Ti serve",
