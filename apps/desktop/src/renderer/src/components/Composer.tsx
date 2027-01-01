@@ -1,4 +1,4 @@
-import { useFeature } from "../lib/platform.js";
+import { useFeature, usePlatform } from "../lib/platform.js";
 import {quoteSourceAnchor} from "../lib/selection-followup.js";
 import {composerDrafts} from '../lib/composer-drafts.js';
 import {isWatchQuote,isBrowserQuote} from '@vunemi/agent-core';
@@ -39,6 +39,7 @@ export function Composer() {
   // The speech model offer opens when the mic is pressed without one, not before.
   const [offer, setOffer] = useState(false);
 
+  const voiceReceipt = useStore(s=>s.voiceReceipt);
   const voice = useStore((s) => s.voice);
   const speakFeature = useFeature("speakAloud");
   const dictated = useStore((s) => s.dictated);
@@ -229,6 +230,8 @@ export function Composer() {
   const speakAloud = speakFeature && (voice.status?.canSpeak ?? true);
   const offerable = !canHear && !!voice.status?.download;
   /** Voice chat that listens only while the microphone button is held. */
+  const voiceApps = useStore(s=>s.voiceApps);
+  const onMac = usePlatform()?.id==="darwin";
   const held = voice.handsFree && voice.hold && canHear;
   const micTitle = !canHear
     ? (voice.status?.hint ?? t("composer.voice.unavailable"))
@@ -241,6 +244,7 @@ export function Composer() {
   return (
     <div>
       <VoiceBar />
+      {voiceReceipt && <p role="status" className="mb-2 px-1 text-[13px] text-muted">✓ {voiceReceipt}</p>}
       <Queue />
       {offerable && (offer || voice.status?.downloading) && <VoiceDownload onClose={() => setOffer(false)} />}
       {voice.error && <p className="mb-2 px-1 text-[11.5px] text-danger">{voice.error}</p>}
@@ -450,7 +454,7 @@ export function Composer() {
                 onClick={(e) => {
                   if (held && e.detail !== 0) return;
                   if (offerable) setOffer(true);
-                  else void (listening ? finishListening(voice.handsFree) : listen());
+                  else void (listening ? finishListening(voice.handsFree) : listen(onMac && voiceApps && !text && !files.length && !mentions.length && !quote && !running));
                 }}
                 disabled={(!canHear && !offerable) || voice.state === "thinking" || (voice.state === "speaking" && !held)}
                 aria-label={listening ? t("composer.voice.stopListening") : t("composer.voice.talk")}

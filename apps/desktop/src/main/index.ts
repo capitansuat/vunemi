@@ -15,6 +15,7 @@ import {requireAttentionTarget} from "./attention-navigation.js";
 import {AttentionSeen,requireAttentionDismissal} from "./attention-seen.js";
 import {AutomationAdjustment} from "./automation-adjustment.js";
 import {installNativeRecipes} from './native-recipes/install.js';
+import { warmIdleSpeech } from "./voice.js";
 import {installNativeRecipesUnavailable} from './native-recipes/unavailable.js';
 import {assertModelRecoveryAllowed} from './task-recovery.js';
 import {scopedApprovalRequest,permissionListRequest,permissionRevokeRequest} from "./task-permissions-ipc.js";
@@ -35,7 +36,8 @@ import { toolAreas } from "./areas.js";
 import { type StandingGrant, TaskPermissionStore, taskProgressTool, choiceTools, createModel, maskSecrets, KeptOutputs, keptOutputTools, type AgentEvent, type OutputKeeper, type ApprovalDecision, type ChoiceAnswer, type HandoffOutcome, type PlanDecision, type ChatModel } from "@vunemi/agent-core";
 import { BrowserController, checkNavigation, trustableHost } from "@vunemi/browser";
 import { defaultRoots, projectFolderProblem, Roots, type KnownFolders } from "@vunemi/files";
-import { Helper, scheduledApp } from "@vunemi/mac";
+import { spokenAppName } from "@vunemi/agent-core";
+import { Helper, scheduledApp, openVoiceBundle } from "@vunemi/mac";
 import { HOLD_MS, MailAccounts, Outbox, type OutboxEvent, type StoredSend } from "@vunemi/mail";
 import { CH, emergencyStopAccelerator, type AddonId, type MeetingsSharedView, type SpeakersView, type Appearance, type ArtefactView, type AutomationView, type ContextInfo, type DownloadRequest, type LocalModelSettings, type LockAttempt, type LockState, type MailAccountInput, type MailAppAccount, type NewMcpServer, type PaneBounds, type PermissionSettings, type SessionList, type StartRunRequest, type TrustedSiteResult, type UpdateStatus, type VaultStatus, type WorkNoteView } from "../shared/ipc.js";
 import { createMcpConnector, type McpServerConfig, type McpTool } from "@vunemi/mcp";
@@ -2961,7 +2963,25 @@ handle(CH.readImage, (_e, path: string) => {
   return `data:image/png;base64,${readFileSync(file).toString("base64")}`;
 });
 
-handle(CH.voiceStatus, () => voice.status());
+// Warm only the local recognizer, once per launch, after the chat UI is ready.
+// Never request microphone access, download a model or delay the status reply.
+let voiceWarmScheduled = false;
+handle(CH.voiceStatus, (event, prepare?: boolean) => {
+  const status = voice.status();
+  if (!voiceWarmScheduled && platform.id === "darwin" && prepare === true && status.canHear &&
+      win && event.sender === win.webContents && event.senderFrame === win.webContents.mainFrame) {
+    voiceWarmScheduled = true;
+    const idle = () => !quitting && !appLock.isLocked && !macAway && !!win?.isVisible() &&
+      nothingRuns() && !engine.busy() && !voice.pid() && !voice.busy() &&
+      connectors.isOn("desktop") && !settings.planBeforeRun &&
+      systemPreferences.getMediaAccessStatus("microphone") !== "denied" &&
+      systemPreferences.getMediaAccessStatus("microphone") !== "restricted";
+    setTimeout(() => {
+      void warmIdleSpeech(modelMemoryReader, idle, () => voice.prepareDictation()).catch(() => {});
+    }, 1000).unref();
+  }
+  return status;
+});
 handle(CH.voiceDownload, async () => {
   try {
     return await voice.download();
@@ -2974,15 +2994,47 @@ handle(CH.voiceDownload, async () => {
   }
 });
 handle(CH.voiceDownloadCancel, () => voice.cancelDownload());
-handle(CH.requestMic, async () => {
+handle(CH.requestMic, async (event, prepareCommand?: boolean) => {
   // Linux has no per-app microphone permission for Electron to ask for: the
   // page's own getUserMedia is the only gate there.
   if (platform.id !== "darwin") return true;
   // macOS asks the user once, and remembers; afterwards this is just a check.
-  if (systemPreferences.getMediaAccessStatus("microphone") === "granted") return true;
-  return systemPreferences.askForMediaAccess("microphone");
+  const granted = systemPreferences.getMediaAccessStatus("microphone") === "granted" ||
+    await systemPreferences.askForMediaAccess("microphone");
+  if (granted && prepareCommand === true && win && event.sender === win.webContents &&
+      event.senderFrame === win.webContents.mainFrame && !appLock.isLocked && nothingRuns()) {
+    voice.prepareDictation();
+  }
+  return granted;
 });
-handle(CH.transcribe, async (_e, wav: ArrayBuffer) => voice.transcribe(Buffer.from(wav)));
+// Only a fresh, final local transcription from the chat window may name an
+// application. Never accept a path, an arbitrary model call or a partial clip.
+let spokenLaunch: {session:string;text:string;until:number}|null=null;
+let speechGeneration=0;
+handle(CH.transcribe, async (e, wav: ArrayBuffer, finalCommand?:boolean) => {
+  if(!win || e.sender!==win.webContents || e.senderFrame!==win.webContents.mainFrame)throw Error("Invalid window");
+  const generation=finalCommand===true ? ++speechGeneration : 0;
+  if(generation)spokenLaunch=null;
+  const session=conversations.currentId;
+  const text=await voice.transcribe(Buffer.from(wav));
+  if(generation && generation===speechGeneration && session===conversations.currentId && spokenAppName(text))
+    spokenLaunch={session,text:text.trim(),until:performance.now()+3000};
+  return text;
+});
+handle(CH.launchSpokenApp,async(e,text:unknown)=>{
+  const ticket=spokenLaunch;
+  spokenLaunch=null;
+  if(!ticket || ticket.text!==text || !win || e.sender!==win.webContents || e.senderFrame!==win.webContents.mainFrame)return null;
+  const name=spokenAppName(ticket.text);
+  if(!name)return null;
+  const permitted=()=>{
+    if(performance.now()>ticket.until || ticket.session!==conversations.currentId || appLock.isLocked || macAway ||
+       !win?.isFocused() || !nothingRuns() || scheduledApps || settings.planBeforeRun || !connectors.isOn("desktop"))return false;
+    const decision=sentinel.check({tool:"desktop_launch",actionClass:"write-local",args:{app:name},alwaysAsk:true});
+    return decision.kind!=="deny" && !(decision.kind==="ask" && decision.alert);
+  };
+  return await openVoiceBundle(name,()=>helper.apps(),permitted) ?? null;
+});
 handle(CH.synthesize, async (_e, text: string) => {
   if (!platform.features.speakAloud) throw new Error(t("linux.speakAloud"));
   const wav = await voice.synthesize(String(text));

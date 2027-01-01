@@ -484,8 +484,8 @@ function standalone(opts:StandaloneTableOptions) {
       opts.onlySources || opts.attachments?.length || opts.mentions?.length || opts.openPage) return;
   return true;
 }
-export function directLocalAction(opts: StandaloneTableOptions & Pick<RunOptions,"tools">) {
-  return standalone(opts) ? localAction(opts.goal,opts.tools) : undefined;
+export function directLocalAction(opts: StandaloneTableOptions & Pick<RunOptions,"tools"|"switchedOff">) {
+  return standalone(opts) ? localAction(opts.goal,opts.tools,opts.switchedOff) : undefined;
 }
 export function composeReadPlan(opts: StandaloneTableOptions & Pick<RunOptions,"tools">) {
   const {resumeTask:task,...current}=opts;
@@ -3214,6 +3214,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
       actionClass,
       reason,
       switchedOff: label,
+      ...(given.kind === "ask" && given.alert && { alert: true }),
       ...(preview !== undefined && { preview }),
     });
     const decision = await Promise.race([

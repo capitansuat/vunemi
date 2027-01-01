@@ -594,6 +594,7 @@ export const messages: Catalogue = {
       handsFreeHint: "语音对话：你停下来就发送，朗读回答，然后再次聆听",
       stopListening: "停止聆听",
       talk: "说话",
+      voiceApps: "通过语音直接打开已安装的应用",
       holdToTalk: "按住说话",
       listensItself: "语音对话会自动聆听",
       listensHeld: "按住麦克风时，语音对话才会聆听",

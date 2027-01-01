@@ -3,7 +3,7 @@ import { createNativeRecipeSlice, type NativeRecipeState } from "./lib/native-re
 import { acceptsPermissionSnapshot, currentPermissionOffer } from "./lib/task-permissions.js";
 import type { TaskPermissionsSnapshot, TaskPermissionOfferView } from "@vunemi/agent-core";
 import { create } from "zustand";
-import { foldTaskReadBatch, foldTasks, tasksFromEvents, type QuotedSource, type TaskRecord, type AgentEvent, type ApprovalDecision, type HandoffOutcome, type PlanDecision } from "@vunemi/agent-core";
+import { spokenAppName, foldTaskReadBatch, foldTasks, tasksFromEvents, type QuotedSource, type TaskRecord, type AgentEvent, type ApprovalDecision, type HandoffOutcome, type PlanDecision } from "@vunemi/agent-core";
 import type { ArtefactView, ActivityEntry, AutomationLibraryView, ContextInfo, EmbeddedState, EngineView, MentionRef, VunemiApi, ProviderStatus, QueuedMessage, SessionList, VoiceStatus } from "../../shared/ipc.js";
 import { earcon, HeldButton, record, type Recorder } from "./lib/audio.js";
 import { foldReadBatch, foldEvent, replyText, type RunView } from "./lib/fold.js";
@@ -181,6 +181,9 @@ interface State extends NativeRecipeState {
   watchFocus: string | null;
   /** The sidebar folded to icons. */
   navFolded: boolean;
+  voiceReceipt: string | null;
+  voiceApps: boolean;
+  setVoiceApps(enabled:boolean): void;
   voice: Voice;
   /** Text just dictated, waiting for the composer to pick it up. */
   dictated: string | null;
@@ -271,7 +274,7 @@ interface State extends NativeRecipeState {
   downloadVoice(): Promise<void>;
   cancelVoiceDownload(): Promise<void>;
   /** Push to talk. In hands-free mode the turn also ends on its own. */
-  listen(): Promise<void>;
+  listen(voiceApps?: boolean): Promise<void>;
   /** Ends the turn and transcribes; `send` decides whether to run it too. */
   finishListening(send: boolean): Promise<void>;
   cancelListening(): void;
@@ -288,6 +291,8 @@ interface State extends NativeRecipeState {
 
 /** The open microphone, if there is one. Not state: nothing renders it. */
 let recorder: Recorder | null = null;
+let appTurn = false;
+let recordingOwner: (() => boolean) | null = null;
 let following: ReturnType<typeof setInterval> | null = null;
 /** Bumped whenever a turn is abandoned, so late answers can be recognised. */
 let turn = 0;
@@ -343,6 +348,15 @@ export const useStore = create<State>((set, get) => ({
   recipeFocus: null,
   watchFocus: null,
   navFolded: readFolded(),
+  voiceReceipt: null,
+  voiceApps: (() => {
+    try { return localStorage.getItem("vunemi.voice.apps.v1")!=="0"; } catch { return false; }
+  })(),
+  setVoiceApps(enabled) {
+    try { localStorage.setItem("vunemi.voice.apps.v1",enabled?"1":"0"); } catch { /* this window only */ }
+    if (!enabled) { appTurn=false; }
+    set({voiceApps:enabled});
+  },
   voice: { status: null, state: "off", partial: "", level: 0, handsFree: false, hold: readVoiceHold(), turn: false, error: null },
   dictated: null,
   suggested: null,
@@ -619,7 +633,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async refreshVoice() {
-    const status = await window.vunemi.voiceStatus();
+    const status = await window.vunemi.voiceStatus(get().voiceApps);
     set((s) => ({ voice: { ...s.voice, status } }));
   },
 
@@ -643,13 +657,19 @@ export const useStore = create<State>((set, get) => ({
     await window.vunemi.voiceDownloadCancel();
   },
 
-  async listen() {
+  async listen(voiceApps = false) {
     const { voice } = get();
     if (voice.state !== "off" || opening) return;
     opening = true;
+    set({voiceReceipt:null});
+    const generation = ++turn;
+    appTurn = voiceApps && !voice.handsFree && !get().running && !get().pendingStart;
+    const session = get().sessions.current;
+    const ownsTurn = () => generation === turn && session === get().sessions.current;
     // macOS puts up its own dialog the first time; do it before the earcon,
     // so the sound doesn't promise a microphone the user hasn't allowed yet.
-    const allowed = await window.vunemi.requestMic().finally(() => (opening = false));
+    const allowed = await window.vunemi.requestMic(appTurn).finally(() => (opening = false));
+    if (!ownsTurn()) { released = false; return; }
     if (!allowed) {
       released = false;
       set((s) => ({
@@ -662,21 +682,31 @@ export const useStore = create<State>((set, get) => ({
     // Voice chat listening by itself: the microphone is open for as long as the chat is.
     const itself = get().voice.handsFree && !get().voice.hold;
     try {
-      recorder = await record({
+      const opened = await record({
         near: itself,
-        onLevel: (level) => set((s) => (s.voice.state === "listening" ? { voice: { ...s.voice, level } } : s)),
+        onLevel: (level) => ownsTurn() && set((s) => (s.voice.state === "listening" ? { voice: { ...s.voice, level } } : s)),
         // Hands-free: silence ends the turn, and the task starts straight away.
         onSilence: () => {
-          if (get().voice.handsFree && !get().voice.hold) void get().finishListening(true);
+          if (!ownsTurn()) return;
+          if (appTurn) void get().finishListening(false);
+          else if (get().voice.handsFree && !get().voice.hold) void get().finishListening(true);
         },
       });
-      followAlong(set);
+      if (!ownsTurn()) {
+        opened.cancel();
+        if (generation === turn) get().cancelListening();
+        return;
+      }
+      recorder = opened;
+      recordingOwner = ownsTurn;
+      followAlong(set, appTurn);
       if (itself) offWhenQuiet(set, get);
       if (released) {
         released = false;
         void get().finishListening(true);
       }
     } catch (err) {
+      if (generation !== turn) return;
       recorder = null;
       released = false;
       earcon("error");
@@ -700,6 +730,11 @@ export const useStore = create<State>((set, get) => ({
   async finishListening(send) {
     const current = recorder;
     if (!current || get().voice.state !== "listening") return;
+    const owner = recordingOwner;
+    const shortcut = appTurn;
+    appTurn = false;
+    if (!owner?.()) { get().cancelListening(); return; }
+    recordingOwner = null;
     recorder = null;
     stopFollowing();
     stayOn();
@@ -708,13 +743,18 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({ voice: { ...s.voice, state: "thinking", level: 0 } }));
     try {
       const wav = await current.stop();
-      const text = wav ? (await window.vunemi.transcribe(wav)).trim() : "";
-      if (mine !== turn) return; // the user gave up while we were transcribing
+      if (!owner()) { if (mine === turn) get().cancelListening(); return; }
+      const text = wav ? (await window.vunemi.transcribe(wav,shortcut && !send)).trim() : "";
+      if (!owner()) { if (mine === turn) get().cancelListening(); return; }
+      const launch = shortcut && !send && get().voiceApps && !get().running && !get().pendingStart &&
+        get().view==="chat" && spokenAppName(text) ? await window.vunemi.launchSpokenApp(text) : null;
+      if (!owner()) { if (mine === turn) get().cancelListening(); return; }
+      set({voiceReceipt:launch});
       set((s) => ({
         voice: { ...s.voice, state: "off", partial: "", error: text ? null : t("mic.nothingHeard") },
         // Voice chat is a conversation: what was said goes straight out,
         // not into the text box as well.
-        ...(text && !send && { dictated: text }),
+        ...(text && !send && !launch && { dictated: text }),
       }));
       if (text && send) {
         set((s) => ({ voice: { ...s.voice, turn: true } }));
@@ -732,6 +772,8 @@ export const useStore = create<State>((set, get) => ({
 
   /** The way out of any voice state: drop the microphone, stop waiting, be quiet. */
   cancelListening() {
+    recordingOwner = null;
+    appTurn = false;
     recorder?.cancel();
     recorder = null;
     released = false;
@@ -934,17 +976,21 @@ type Set = (fn: (s: State) => Partial<State> | State) => void;
  * finishes instead of drifting. One request at a time; a slow pass just skips
  * a beat.
  */
-function followAlong(set: Set): void {
+function followAlong(set: Set, shortCommand = false): void {
   stopFollowing();
   let busy = false;
+  // Leave the recognizer free for the final command. Resume live dictation at 3s.
+  let skipPreview = shortCommand;
   following = setInterval(() => {
-    const clip = !busy ? recorder?.snapshot() : null;
+    if (skipPreview) { skipPreview = false; return; }
+    const owner = recordingOwner;
+    const clip = !busy && owner?.() ? recorder?.snapshot() : null;
     if (!clip) return;
     busy = true;
     void window.vunemi
       .transcribe(clip)
       .then((text) => {
-        if (text.trim() && recorder) set((s) => (s.voice.state === "listening" ? { voice: { ...s.voice, partial: text.trim() } } : s));
+        if (text.trim() && recorder && owner?.()) set((s) => (s.voice.state === "listening" ? { voice: { ...s.voice, partial: text.trim() } } : s));
       })
       .catch(() => {
         // The final transcription is the one that matters; this one can fail.
@@ -985,15 +1031,18 @@ async function startTalking(set: Set, get: () => State): Promise<void> {
   set((s) => ({ voice: { ...s.voice, state: "speaking", partial: "", level: 0, error: null } }));
   // No microphone opens by itself where the user holds a button to talk.
   if (recorder || get().voice.hold) return;
+  const generation = turn;
+  const session = get().sessions.current;
+  const ownsTurn = () => generation === turn && session === get().sessions.current;
   try {
     const opened = await record({
       near: true,
       onLevel: (level) => set((s) => (s.voice.state === "listening" ? { voice: { ...s.voice, level } } : s)),
       onSilence: () => {
-        if (get().voice.handsFree && !get().voice.hold) void get().finishListening(true);
+        if (ownsTurn() && get().voice.handsFree && !get().voice.hold) void get().finishListening(true);
       },
       onSpokenOver: () => {
-        if (get().voice.state !== "speaking") return;
+        if (!ownsTurn() || get().voice.state !== "speaking") return;
         silence();
         // No sound for it: they are already talking.
         set((s) => ({ voice: { ...s.voice, state: "listening", partial: "", level: 0, error: null } }));
@@ -1001,8 +1050,8 @@ async function startTalking(set: Set, get: () => State): Promise<void> {
       },
     });
     // The talking may have ended, or been stopped, while the microphone was opening.
-    if (get().voice.state !== "speaking" || recorder) opened.cancel();
-    else recorder = opened;
+    if (!ownsTurn() || get().voice.state !== "speaking" || recorder) opened.cancel();
+    else { recorder = opened; recordingOwner = ownsTurn; }
   } catch {
     // No microphone: Vunemi still talks, it just can't be spoken over.
   }
@@ -1082,3 +1131,10 @@ export function startTaskPermissionsWatch():()=>void {
  void useStore.getState().refreshTaskPermissions();
  return ()=>{live=false;permissionGeneration++;off?.();offState();};
 }
+
+// A microphone turn belongs to the chat where it started, even across an A → B → A switch.
+useStore.subscribe((state, previous) => {
+  if (state.sessions.current !== previous.sessions.current && (opening || state.voice.state !== "off")) {
+    state.cancelListening();
+  }
+});

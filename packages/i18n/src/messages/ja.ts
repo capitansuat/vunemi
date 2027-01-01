@@ -594,6 +594,7 @@ export const messages: Catalogue = {
       handsFreeHint: "音声チャット：話し終えると送信し、返答を読み上げてから再び聞き取ります",
       stopListening: "聞き取りを終了",
       talk: "話す",
+      voiceApps: "音声でインストール済みアプリを直接開く",
       holdToTalk: "押している間に話します",
       listensItself: "音声チャットは自動で聞き取ります",
       listensHeld: "音声チャットはマイクを押している間だけ聞き取ります",

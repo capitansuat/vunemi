@@ -594,6 +594,7 @@ export const messages: Catalogue = {
       handsFreeHint: "Voice chat: sends when you stop talking, reads the answer aloud, then listens again",
       stopListening: "Stop listening",
       talk: "Talk",
+      voiceApps: "Open installed apps directly with Talk",
       holdToTalk: "Hold to talk",
       listensItself: "Voice chat listens by itself",
       listensHeld: "Voice chat listens while you hold the microphone",

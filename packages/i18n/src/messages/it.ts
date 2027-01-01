@@ -594,6 +594,7 @@ export const messages: Catalogue = {
       handsFreeHint: "Chat vocale: invia quando smetti di parlare, legge la risposta ad alta voce e poi ascolta di nuovo",
       stopListening: "Smetti di ascoltare",
       talk: "Parla",
+      voiceApps: "Apri direttamente le app installate con la voce",
       holdToTalk: "Tieni premuto per parlare",
       listensItself: "La chat vocale ascolta da sola",
       listensHeld: "La chat vocale ascolta finché tieni premuto il microfono",

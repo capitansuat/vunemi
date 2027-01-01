@@ -594,6 +594,7 @@ export const messages: Catalogue = {
       handsFreeHint: "Sprachchat: sendet, sobald du aufhörst zu sprechen, liest die Antwort vor und hört dann wieder zu",
       stopListening: "Zuhören beenden",
       talk: "Sprechen",
+      voiceApps: "Installierte Apps direkt per Sprachbefehl öffnen",
       holdToTalk: "Zum Sprechen gedrückt halten",
       listensItself: "Der Sprachchat hört von selbst zu",
       listensHeld: "Der Sprachchat hört zu, solange du das Mikrofon gedrückt hältst",

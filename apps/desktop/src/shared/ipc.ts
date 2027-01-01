@@ -1156,16 +1156,17 @@ export interface VunemiApi {
   /** A picture a tool attached, as a data URL. Only from Vunemi's own folder. */
   readImage(path: string): Promise<string>;
   /** Microphone and speech. Audio never leaves this Mac. */
-  voiceStatus(): Promise<VoiceStatus>;
+  voiceStatus(prepare?: boolean): Promise<VoiceStatus>;
   /** Downloads the speech model; resolves when it is ready to use. */
   voiceDownload(): Promise<VoiceStatus>;
   voiceDownloadCancel(): Promise<void>;
   /** Progress of the speech model download, and its end. */
   onVoiceStatus(listener: (status: VoiceStatus) => void): () => void;
   /** Asks macOS for the microphone, once, on a click the user made. */
-  requestMic(): Promise<boolean>;
+  requestMic(prepareCommand?: boolean): Promise<boolean>;
   /** 16 kHz mono WAV bytes in, transcript out. */
-  transcribe(wav: ArrayBuffer): Promise<string>;
+  transcribe(wav: ArrayBuffer, finalCommand?: boolean): Promise<string>;
+  launchSpokenApp(transcript:string):Promise<string|null>;
   /** A sentence as a WAV for the window to play; empty if the talking was stopped first. */
   synthesize(text: string): Promise<ArrayBuffer>;
   /** Sentences asked for and not yet made are dropped. */
@@ -1449,6 +1450,7 @@ export const CH = {
   voiceChanged: "voice:changed",
   requestMic: "voice:request-mic",
   transcribe: "voice:transcribe",
+  launchSpokenApp: "voice:launch-app",
   synthesize: "voice:synthesize",
   stopSpeaking: "voice:stop-speaking",
   vaultStatus: "vault:status",

@@ -309,7 +309,7 @@ const api: VunemiApi = {
     return () => ipcRenderer.removeListener(CH.artefactsChanged, handler);
   },
   readImage: (path) => ipcRenderer.invoke(CH.readImage, path),
-  voiceStatus: () => ipcRenderer.invoke(CH.voiceStatus),
+  voiceStatus: (prepare) => ipcRenderer.invoke(CH.voiceStatus, prepare),
   voiceDownload: () => ipcRenderer.invoke(CH.voiceDownload),
   voiceDownloadCancel: () => ipcRenderer.invoke(CH.voiceDownloadCancel),
   onVoiceStatus: (listener) => {
@@ -317,8 +317,9 @@ const api: VunemiApi = {
     ipcRenderer.on(CH.voiceChanged, handler);
     return () => ipcRenderer.removeListener(CH.voiceChanged, handler);
   },
-  requestMic: () => ipcRenderer.invoke(CH.requestMic),
-  transcribe: (wav) => ipcRenderer.invoke(CH.transcribe, wav),
+  requestMic: (prepareCommand) => ipcRenderer.invoke(CH.requestMic, prepareCommand),
+  transcribe: (wav,finalCommand) => ipcRenderer.invoke(CH.transcribe, wav,finalCommand),
+  launchSpokenApp: text => ipcRenderer.invoke(CH.launchSpokenApp,text),
   synthesize: (text) => ipcRenderer.invoke(CH.synthesize, text),
   stopSpeaking: () => ipcRenderer.invoke(CH.stopSpeaking),
   vaultStatus: () => ipcRenderer.invoke(CH.vaultStatus),

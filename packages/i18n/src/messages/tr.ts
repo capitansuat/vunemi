@@ -600,6 +600,7 @@ export const messages = {
       handsFreeHint: "Sesli sohbet: susunca gönderir, cevabı sesli okur, sonra yeniden dinler",
       stopListening: "Dinlemeyi bitir",
       talk: "Konuş",
+      voiceApps: "Konuş düğmesiyle yüklü uygulamaları doğrudan aç",
       holdToTalk: "Konuşmak için basılı tut",
       listensItself: "Sesli sohbet kendiliğinden dinliyor",
       listensHeld: "Sesli sohbet, mikrofonu basılı tuttuğunda dinliyor",

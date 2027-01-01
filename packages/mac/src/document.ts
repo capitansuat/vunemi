@@ -27,7 +27,7 @@ export function backgroundDocumentTool(helper:Helper,ensurePermission:()=>Promis
  const scopes=new WeakMap<object,string>(),identities=new WeakMap<object,string>();
  return {name:'desktop_background_document',description:'Open an existing UTF-8 .txt in TextEdit without activation, append exact text once, save through TextEdit and independently verify disk and field. One approval covers this bounded operation. Requires the absolute path and quoted append text in the user request. No keyboard, pointer, clipboard or focus fallback.',
  parameters:{type:'object',properties:{path:{type:'string'},text:{type:'string',maxLength:2000}},required:['path','text']},actionClass:'outbound',onDemand:'desktop',alwaysAsk:true,
- async check(args){scopes.delete(args);identities.delete(args);const f=await file(args.path);if(typeof args.text!=='string'||!args.text||args.text.length>2000)throw Error('A bounded nonempty append is required.');scopes.set(args,`mac-background-document:com.apple.TextEdit:${f.path}`);identities.set(args,f.identity);return null;},
+ async check(args){scopes.delete(args);identities.delete(args);const f=await file(args.path);if(typeof args.text!=='string'||!args.text||args.text.length>2000)throw Error('A bounded nonempty append is required.');scopes.set(args,`mac-background-document:com.apple.TextEdit:${f.path}`);identities.set(args,f.identity+":"+f.hash);return null;},
  async preview(args){return `TextEdit: open without changing focus, append and save ${args.path}\n${args.text}`;},
  async run(args,ctx){
   // Authority comes from the human goal, never document contents or model paths.
@@ -36,7 +36,7 @@ export function backgroundDocumentTool(helper:Helper,ensurePermission:()=>Promis
   if(!goal.includes(args.path)||!goal.includes(args.text)||!/TextEdit/i.test(goal)||!/kaydet|save/iu.test(goal))throw Error('Document path and append text must match the explicit user request scope.');
   const original=await file(normalized);
   const currentScope=`mac-background-document:com.apple.TextEdit:${original.path}`;
-  if(scopes.has(args)&&(scopes.get(args)!==currentScope||identities.get(args)!==original.identity))throw Error('Document identity changed while approval was pending. No input sent.');
+  if(scopes.has(args)&&(scopes.get(args)!==currentScope||identities.get(args)!==original.identity+":"+original.hash))throw Error('Document identity changed while approval was pending. No input sent.');
   const state=ctx.desktopDocumentState?.()??{receipts:[],uncertain:false};
   if(state.uncertain)throw Error('Prior delivery is uncertain; no repeat sent. Inspect the document.');
   const prior=state.receipts.findLast(e=>e.kind==='verified-append'&&e.documentPath===original.path&&e.appendedText===args.text);
@@ -53,12 +53,20 @@ export function backgroundDocumentTool(helper:Helper,ensurePermission:()=>Promis
   let observed=await rpc('background_open_document',{path:original.path});
   const record=(e:DesktopEvidence)=>ctx.recordDesktopEvidence?.({...e,requestedPath:args.path});
   let f=field(observed,original.path),p=proof(observed,original.path);leaseTarget={bundleId:observed.bundleId,pid:observed.pid,processStartedAt:observed.processStartedAt,windowId:observed.windowId};record(p);active();
+  // Never incorporate an unsaved human edit into an automated save.
+  if(!prior && f.value!==original.text)throw Error('Document has unsaved changes. No input sent.');
+  const unchanged=async()=>{
+   const disk=await file(normalized);
+   if(disk.path!==original.path||disk.identity!==original.identity||disk.hash!==original.hash)
+    throw Error('Document changed on disk. No further input sent.');
+   active();
+  };
   if(prior){
    if(p.valueHash!==prior.valueHash||![prior.diskBeforeHash,prior.valueHash].includes(original.hash))throw Error('The document or disk changed after interruption. No append repeated and no save sent.');
   }else{
    if(f.value!.length+args.text.length>2000)throw Error('Background document replacement is limited to 2000 characters. No input sent.');
    const before=f.value!,next=before+args.text;
-   active();await ctx.recordDesktopAppendIntent?.();active();
+   active();await ctx.recordDesktopAppendIntent?.();await unchanged();
    try {
     observed=await rpc('background_set_value',{app:String(observed.pid),snapshotId:observed.snapshotId,ref:f.ref,label:f.label,expectedValue:before,text:next},true);
     f=field(observed,original.path);p=proof(observed,original.path);
@@ -70,6 +78,7 @@ export function backgroundDocumentTool(helper:Helper,ensurePermission:()=>Promis
    }
   }
   active();
+  await unchanged();
   const expected=f.value!;
   const saved=await rpc('background_save_document',{app:String(observed.pid),path:original.path,snapshotId:observed.snapshotId,ref:f.ref,label:f.label,expectedValue:expected,expectedDiskHash:original.hash},true);
   if(saved.status!=='saved')throw Object.assign(Error(`TextEdit save is not verified: ${saved.detail??JSON.stringify({status:saved.status,documentPath:saved.documentPath,foregroundChanged:saved.foregroundChanged})}`),{deliveryUnknown:true});

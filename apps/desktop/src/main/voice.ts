@@ -400,6 +400,16 @@ export class Voice {
   // -- the sidecar -----------------------------------------------------------
 
   /** Starts whisper-server if it isn't up; concurrent callers share one start. */
+  // Share startup with the final clip. Only that clip should report errors.
+  prepareDictation(): void {
+    if (this.ready) {
+      this.touch();
+      return;
+    }
+    this.inflight++;
+    void this.start("auto").catch(() => {}).finally(() => { this.inflight--; });
+  }
+
   private start(language: string): Promise<void> {
     if (!this.offered) return Promise.reject(new Error(t("voiceEngine.notOnWindows")));
     if (this.ready) return this.ready;
@@ -601,4 +611,15 @@ export function clean(text: string): string {
     .replace(/\s+/g, " ")
     .trim();
   return FILLER.has(said.toLocaleLowerCase("tr")) ? "" : said;
+}
+
+/** Speculative startup is optional. Keep headroom and recheck after the OS probes. */
+export async function warmIdleSpeech(
+  memory: { pressure(): Promise<number | null>; available(): Promise<number | null> },
+  idle: () => boolean,
+  prepare: () => void,
+): Promise<void> {
+  if (!idle()) return;
+  const [pressure, available] = await Promise.all([memory.pressure(), memory.available()]);
+  if (pressure === 1 && available !== null && available >= 8 * 1024 ** 3 && idle()) prepare();
 }

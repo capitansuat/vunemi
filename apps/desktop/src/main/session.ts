@@ -487,7 +487,7 @@ export class AgentSession {
       const inline=!!inlineCandidate && !table && !research && !this.opts.openPage?.();
       const navigation=!!directNavigation({...candidate,quotedSource}) && !this.opts.openPage?.();
       const folder=!table && !research && !!directFolderQuery({...candidate,quotedSource}) && !this.opts.openPage?.();
-      const action=!table && !research && !!directLocalAction({...candidate,quotedSource}) && !this.opts.openPage?.();
+      const action=!table && !research && !!directLocalAction({...candidate,quotedSource,switchedOff:this.opts.switchedOff}) && !this.opts.openPage?.();
       const prefetch=!table && !research && !!prefetchFolderQuery({...candidate,quotedSource}) && !this.opts.openPage?.();
       const composed=!table && !research && !action && !folder && !prefetch && !inline && !this.opts.openPage?.()
         ? composeReadPlan({...candidate,quotedSource}) : undefined;

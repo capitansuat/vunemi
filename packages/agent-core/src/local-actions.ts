@@ -25,11 +25,32 @@ const spoken = (s:string)=>s.normalize("NFC").replace(/[’]/g,"'").replace(/ +/
 const launches = new Map(Object.values(launchPhrases).flatMap(row =>
   row.map((phrase,i)=>[spoken(phrase),(["Calculator","Calendar","TextEdit"] as const)[i]!] as const)));
 
-export function localAction(goal:string, tools:ToolRegistry) {
+// Match a complete spoken instruction. The native resolver independently
+// requires one exact installed bundle. No paths or extra arguments.
+export function spokenAppName(text:string) {
+  if(text.length>120 || /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(text))return;
+  const phrase=text.trim().replace(/[.!。！]$/u,"").trim();
+  const known=launches.get(spoken(phrase));
+  if(known)return known;
+  const match=/^(?:open|launch|start|öffne|starte|ouvre|lance|abre|inicia|apri|avvia|abra|inicie|открой|запусти) (.+)$/iu.exec(phrase)
+    ?? /^(.+?)(?:[’'][\p{L}]+)?(?: uygulamasını)? (?:aç|başlat)$/iu.exec(phrase)
+    ?? /^(?:打开|启动) *(.+)$/u.exec(phrase)
+    ?? /^(.+?)(?:を開いて|を起動して|을 열어 줘|를 열어 줘| 열어 줘)$/u.exec(phrase);
+  const name=match?.[1]?.trim();
+  if(!name || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .&+’'()_-]{0,79}$/u.test(name))return;
+  const aliases: Record<string,string> = {chrome:"Google Chrome",excel:"Microsoft Excel",word:"Microsoft Word",powerpoint:"Microsoft PowerPoint",
+    "hesap makinesi":"Calculator",notlar:"Notes",takvim:"Calendar"};
+  const key = name.toLowerCase();
+  return Object.hasOwn(aliases, key) ? aliases[key] : name;
+}
+export function localAction(goal:string, tools:ToolRegistry, offer?: (name:string)=>{label:string}|null) {
   if(goal.length>1600 || /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(goal)) return;
   const text=goal.trim().replace(/[.!?]$/u,"");
   function action(name:string, source:string, args:Record<string,string>, read=false) {
-    const tool=tools.get(name);
+    // A disabled launch may only be proposed via the existing single-use approval card.
+    // Execution still resolves the live registration and permission in handleCall.
+    const tool=tools.get(name) ?? (name==="desktop_launch" && tools.isSwitchedOff(name) && offer?.(name)
+      ? tools.getAny(name) : undefined);
     if(tool && tools.sourceOf(name)===source && (read ? tool.actionClass==="read" :
         tool.actionClass==="write-local" && tool.alwaysAsk===true)) return {name,args};
   }

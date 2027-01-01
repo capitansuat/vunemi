@@ -35,5 +35,5 @@ export {validQuotedSource,copyQuotedSource,quotedSourceContext,isWatchQuote,isBr
 
 export {mixedResearch} from "./mixed-research.js";
 export {briefRequest} from "./web-brief.js";
-export {localApps} from "./local-actions.js";
+export {localApps,spokenAppName} from "./local-actions.js";
 export {folderPlan,plannedId} from "./folder-plan.js";

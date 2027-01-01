@@ -9,7 +9,7 @@ import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import { t } from "@vunemi/i18n";
 import type { MacApp } from "./helper.js";
-import { notScheduledReason } from "./policy.js";
+import { blockedReason, notScheduledReason } from "./policy.js";
 
 const run = promisify(execFile);
 
@@ -106,4 +106,41 @@ export async function scheduledApp(wanted: string, look: AppLookup): Promise<{ n
   const blocked = notScheduledReason({ ...app, ...(category && { category }) });
   if (blocked) throw new Error(blocked);
   return { name: app.name, bundleId: app.bundleId };
+}
+
+// Voice launch is an exact name lookup. Never reuse the scheduled-task
+// substring fallback, Spotlight paths, shell input, URLs or caller arguments.
+export async function exactVoiceBundle(wanted:string,folders:readonly string[]=FOLDERS) {
+  if(!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .&+’'()_-]{0,79}$/u.test(wanted)) return;
+  const fold=(s:string)=>s.normalize("NFC").toLowerCase();
+  // Accept a spoken vendor prefix only for Apple system bundles. Keep the
+  // normal duplicate check, including collisions with the literal name.
+  const appleName = /^apple +(.+)$/i.exec(wanted)?.[1];
+  const paths=folders.filter(existsSync).flatMap(dir=>readdirSync(dir,{withFileTypes:true})
+    .filter(item=>item.isDirectory() && item.name.endsWith(".app") && (
+      fold(basename(item.name,".app"))===fold(wanted) ||
+      (appleName && fold(basename(item.name,".app"))===fold(appleName))
+    ))
+    .map(item=>join(dir,item.name)));
+  if(paths.length!==1)return;
+  const path=paths[0]!;
+  const app=await readBundle(path);
+  if(!app || !app.bundleId || blockedReason(app))return;
+  if (appleName && fold(app.name) !== fold(wanted) &&
+      (!path.startsWith("/System/Applications/") || !app.bundleId.startsWith("com.apple."))) return;
+  return {...app,path};
+}
+
+export async function openVoiceBundle(name:string,apps:()=>Promise<MacApp[]>,permitted:()=>boolean) {
+  if(process.platform!=="darwin" || !permitted())return;
+  const app=await exactVoiceBundle(name);
+  if(!app || !permitted())return;
+  // A spoken request to open an app should bring its window forward, even
+  // if already running. No file, URL, keystroke or secondary action is sent.
+  await run("/usr/bin/open",[app.path],{timeout:6000});
+  for(let i=0;i<25;i++){
+    if((await apps()).some(a=>a.bundleId===app.bundleId && a.frontmost))return app.name;
+    await new Promise(resolve=>setTimeout(resolve,120));
+  }
+  throw Error("Could not verify the active application.");
 }

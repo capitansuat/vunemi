@@ -62,6 +62,9 @@ function samePolicy(a: AutonomyPolicy, b: AutonomyPolicy): boolean {
 }
 
 export function SettingsView() {
+  const onMac = usePlatform()?.id==="darwin";
+  const voiceApps = useStore(s=>s.voiceApps);
+  const setVoiceApps = useStore(s=>s.setVoiceApps);
   const section = useStore((state) => state.settingsSection);
   const setSection = useStore((state) => state.openSettings);
   const Whole = WHOLE[section];
@@ -117,6 +120,10 @@ export function SettingsView() {
                 );
               })}
             </div>
+            {onMac && <label className="mt-5 flex items-center gap-2 text-[13px] text-fg">
+              <input type="checkbox" checked={voiceApps} onChange={e=>setVoiceApps(e.currentTarget.checked)}/>
+              {t("composer.voice.voiceApps")}
+            </label>}
             <div className="mt-6 overflow-hidden rounded-xl border border-line bg-surface">
               {ACTION_CLASSES.map((action) => action === "financial" ? (
                 // Not a setting: the Sentinel refuses payments whatever this
