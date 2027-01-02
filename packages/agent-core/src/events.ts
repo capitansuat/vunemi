@@ -208,6 +208,8 @@ export type AgentEvent =
       toolChoiceFailure?: { reason: "no-call" | "wrong-tool" | "multiple-calls"; returnedCalls: number; tools: string[] };
       runId: string;
       status: RunStatus;
+      /** A read-only answer can coexist with an unverified viewport change. */
+      reviewWarning?: string;
       /** Final answer text when status is "done"; error message when "failed". */
       detail: string;
       at: number;

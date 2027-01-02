@@ -56,26 +56,31 @@ export type PlanBudget = Budget;
 export async function proposePlan(
   model: ChatModel,
   goal: string,
-  opts: { signal: AbortSignal; context?: ChatMessage[]; allowSingle?: boolean; budget?: PlanBudget; fastFiles?: boolean; requiredFiles?: readonly string[] },
+  opts: { signal: AbortSignal; context?: ChatMessage[]; allowSingle?: boolean; openPage?: boolean; budget?: PlanBudget; fastFiles?: boolean; requiredFiles?: readonly string[] },
 ): Promise<string[] | null | "overrun"> {
   const officePaths=[...new Set(opts.requiredFiles??[])];
   if(officePaths.length>=2&&officePaths.length<=MAX_PLAN_STEPS&&officePaths.every(p=>/\.(docx|xlsx|pptx)$/i.test(p))){
     const names=officePaths.map(p=>p.split('/').at(-1)!);
     return [...(/(?:^|\s)(?:\/|~\/)[^\s“"]+\s+dosyasını\s+oku/iu.test(goal.replace(/[“"][^”"]*[”"]/gu,""))&&names.length<MAX_PLAN_STEPS?["Kaynak dosyalarını oku."]:[]),...officePaths.map((p,i)=>`${names.filter(n=>n===names[i]).length>1?p:names[i]}: istenen içeriği oluştur ve doğrula.`)];
   }
+  // Keep the normal proposal and approval flow, but avoid a second long
+  // reasoning pass just to preview a follow-up on an already observed table.
+  const recentPage=opts.openPage && opts.context?.slice(-12).reverse().find(m=>m.role==="tool" && m.toolName.startsWith("page_"));
+  const tableFollowUp=recentPage && recentPage.role==="tool" && ["page_describe","page_read"].includes(recentPage.toolName) &&
+    /\| --- \||\b(?:columnheader|gridcell)\b/.test(recentPage.content);
   const text = await chatWithinBudget(
     model,
     [
       { role: "system", content: (opts.allowSingle
         ? PLAN_PROMPT.replace("a single step, a question", "a question") + "\nIn this mode, a single action needs a one-step preview."
-        : PLAN_PROMPT) + (opts.fastFiles ? "\nFor this file task, include every requested output. Use short basenames instead of repeating full paths. Group each output with its calculation and verification; do not make approval waits or progress bookkeeping separate steps." : "") },
+        : PLAN_PROMPT) + (opts.openPage ? "\nFor questions about the displayed page, group related fields into a single read and a single comparison. Keep the exact entities and comparison in the question. Do not invent meanings for short names, substitute overall ranking for a direct comparison, or assume that a cause, status or time is available. Do not add reporting or note-taking steps." : "") + (opts.fastFiles ? "\nFor this file task, include every requested output. Use short basenames instead of repeating full paths. Group each output with its calculation and verification; do not make approval waits or progress bookkeeping separate steps." : "") },
       ...(opts.context ?? []),
       { role: "user", content: goal },
     ],
     opts.signal,
     opts.budget ?? PLAN_BUDGET,
     [],
-    opts.fastFiles ? {thinking:false} : {},
+    opts.fastFiles || tableFollowUp ? {thinking:false} : {},
   );
   const parsed=text === "overrun" ? "overrun" : parsePlan(text, opts.allowSingle);
   const paths=[...new Set(opts.requiredFiles ?? [])];

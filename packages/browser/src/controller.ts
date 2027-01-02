@@ -464,11 +464,31 @@ export class BrowserController {
   }
 
   /** Saves a picture of the current tab into `dir`; its path and where the tab was. */
-  async screenshot(dir: string): Promise<{ path: string; url: string; title: string }> {
+  async screenshot(dir: string): Promise<{ path: string; url: string; title: string }>;
+  async screenshot(dir: string, active: () => void): Promise<{ path: string; url: string; title: string } | { text: string }>;
+  async screenshot(dir: string, active?: () => void) {
     const { driver, target } = await this.page();
     const loc = await driver.location();
     const backend = await this.ensure();
-    const image = await driver.screenshot(10_000, backend.capture ? () => backend.capture!(target) : undefined);
+    let image: Buffer;
+    try {
+      image = await driver.screenshot(10_000, backend.capture ? () => backend.capture!(target) : undefined);
+    } catch (error) {
+      if (!active || !(error instanceof Error) || !/UnknownVizError|no frame/i.test(error.message)) throw error;
+      const verify = async () => {
+        active();
+        if (this.current !== target || (await this.page()).driver !== driver ||
+            detectChallenge(loc.url, await driver.axNodes()) || (await driver.location()).url !== loc.url ||
+            this.current !== target) throw error;
+        active();
+      };
+      await verify();
+      const read = await driver.readContent(6000);
+      await verify();
+      if (read.url !== loc.url || !read.markdown.trim()) throw error;
+      return { text: "Image unavailable. Same-page text only (page_read), no visual verification.\n" +
+        header(await this.tabNumber(target), read) + "\n" + read.markdown.slice(0, 6000) };
+    }
     mkdirSync(dir, { recursive: true });
     const path = join(dir, `page-${Date.now()}.jpg`);
     writeFileSync(path, image, { mode: 0o600 });

@@ -207,6 +207,9 @@ function keep(node: AXNode, ancestorLabel: string, interactiveOnly: boolean): Ki
   if (INTERACTIVE_ROLES.has(role)) return "interactive";
   if (role === "heading") return name ? "heading" : null;
 
+  // Even in the compact landing view, group cells under their actual rows.
+  if (role === "row" || role === "table" || role === "grid") return "landmark";
+  if (interactiveOnly && (role === "cell" || role === "rowheader") && name) return "landmark";
   if (interactiveOnly) return null;
 
   if (TEXT_ROLES.has(role)) {

@@ -685,7 +685,9 @@ function pageScreenshot(browser: BrowserController, shotDir: string): ToolDef {
       if (browser.challenge) return `The page is a ${browser.challenge}; no picture was taken. Ask the user to deal with it.`;
       let shot: { path: string; url: string; title: string };
       try {
-        shot = await browser.screenshot(shotDir);
+        const result = await browser.screenshot(shotDir, () => ctx.assertToolActive?.());
+        if ("text" in result) return result.text;
+        shot = result;
       } catch (err) {
         return `Couldn't take a picture of the page (${err instanceof Error ? err.message : String(err)}). The Vunemi window may be hidden; page_read gives the page's text.`;
       }

@@ -98,3 +98,23 @@ describe("page_screenshot", () => {
     expect(attached).toEqual([]);
   });
 });
+
+import { BrowserController } from "../src/controller.js";
+describe("text recovery after failed rendering",()=>{
+  it.each(["same","changed","cancelled","other error","other tab"])("%s",async mode=>{
+    const url="https://example.com/";
+    const driver={
+      location:async()=>({url,title:"A"}),axNodes:async()=>[],
+      screenshot:async()=>{throw Error(mode==="other error"?"mask failed":"UnknownVizError");},
+      readContent:vi.fn(async()=>({markdown:"Scores",whole:"private",url:mode==="changed"?url+"b":url,title:"A"}))
+    };
+    const host={current:mode==="other tab"?"B":"A",page:async()=>({driver,target:"A"}),ensure:async()=>({}),tabNumber:async()=>1};
+    const capture=BrowserController.prototype.screenshot.call(host as never,".",()=>{if(mode==="cancelled")throw Error("stopped");});
+    if(mode==="same"){
+      const result=await capture;
+      expect(result).toMatchObject({text:expect.stringContaining("Scores")});
+      expect(JSON.stringify(result)).not.toContain("private");
+    }else await expect(capture).rejects.toThrow();
+    if(mode!=="same" && mode!=="changed")expect(driver.readContent).not.toHaveBeenCalled();
+  });
+});

@@ -144,3 +144,13 @@ describe("find", () => {
     expect(find(page, "   ")).toEqual([]);
   });
 });
+
+it("retains distinct rows with numeric cells in compact views", () => {
+  const nodes = tree({role:"table",name:"Period A",children:[
+    {role:"row",children:[{role:"columnheader",name:"Metric"}]},
+    {role:"row",children:[{role:"cell",name:"12"}]},
+    {role:"row",children:[{role:"cell",name:"0"}]},
+  ]});
+  const {text} = outline(nodes,{interactiveOnly:true});
+  expect(text).toMatch(/table "Period A".*row.*columnheader "Metric".*row.*cell "12".*row.*cell "0"/s);
+});
