@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novidades desta versão",
-    highlights: ["Ao retomar uma tarefa, o Vunemi verifica novamente os arquivos de origem. Se um documento ou uma aba mudar, você pode revisar o estado atual, pular a etapa ou cancelar. As permissões do TextEdit são verificadas antes da escrita."],
+    highlights: ["As respostas a perguntas adicionais sobre tabelas podem ser mais rápidas. O Vunemi verifica quais valores comparar e mantém a resposta quando a rolagem precisa de uma verificação separada."],
     title: "Baixe o Vunemi",
     intro: "Gratuito e de código aberto. Para Macs com Apple Silicon e macOS 14 ou posterior.",
     requirementsTitle: "Você precisa de",

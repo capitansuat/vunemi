@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Novità di questa versione",
-    highlights: ["Quando riprendi un’attività, Vunemi ricontrolla i file di origine. Se un documento o una scheda cambia, puoi verificarne lo stato, saltare il passaggio o annullare. I permessi di TextEdit vengono controllati prima della scrittura."],
+    highlights: ["Le risposte alle domande successive sulle tabelle possono essere più rapide. Vunemi verifica quali valori confrontare e conserva la risposta se lo scorrimento richiede una verifica separata."],
     title: "Scarica Vunemi",
     intro: "Gratuito e open source. Per Mac con Apple Silicon e macOS 14 o successivo.",
     requirementsTitle: "Ti serve",

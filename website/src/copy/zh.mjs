@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "本次更新",
-    highlights: ["恢复任务时，Vunemi 会重新检查源文件。如果文档或浏览器标签页发生变化，你可以查看当前状态、跳过该步骤或取消操作。写入前会检查文本编辑（TextEdit）权限。"],
+    highlights: ["有关表格的追问可以更快得到回答。Vunemi 会核对需要比较的数值，并在需要单独检查页面滚动结果时保留回答。"],
     title: "下载 Vunemi",
     intro: "免费且开源。适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。",
     requirementsTitle: "所需条件",

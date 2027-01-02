@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Neu in dieser Version",
-    highlights: ["Beim Fortsetzen einer Aufgabe prüft Vunemi die Quelldateien erneut. Wenn sich ein Dokument oder Browser-Tab ändert, kannst du den aktuellen Stand prüfen, den Schritt überspringen oder abbrechen. TextEdit-Berechtigungen werden vor dem Schreiben geprüft."],
+    highlights: ["Rückfragen zu Tabellen können schneller beantwortet werden. Vunemi prüft, welche Werte zusammengehören, und behält die Antwort bei, wenn das Scrollen separat überprüft werden muss."],
     title: "Vunemi herunterladen",
     intro: "Kostenlos und Open Source. Für Macs mit Apple Silicon und macOS 14 oder neuer.",
     requirementsTitle: "Du brauchst",

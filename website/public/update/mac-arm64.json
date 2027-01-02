@@ -1,51 +1,51 @@
 {
-  "currentRelease": "0.6.20",
+  "currentRelease": "0.6.21",
   "releases": [
     {
-      "version": "0.6.20",
+      "version": "0.6.21",
       "updateTo": {
-        "version": "0.6.20",
-        "name": "Vunemi 0.6.20",
-        "pub_date": "2027-01-01T00:00:00Z",
+        "version": "0.6.21",
+        "name": "Vunemi 0.6.21",
+        "pub_date": "2027-01-02T00:00:00Z",
         "notes": "",
-        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.20/Vunemi-0.6.20-arm64.zip"
+        "url": "https://github.com/capitansuat/vunemi/releases/download/v0.6.21/Vunemi-0.6.21-arm64.zip"
       }
     }
   ],
   "sizeMb": 300,
   "notes": {
     "en": [
-      "When you resume a task, Vunemi rechecks source files. If a document or browser tab changes, you can review its current state, skip the step or cancel. TextEdit permissions are checked before writing."
+      "Follow-up questions about tables can be faster. Vunemi checks which values belong together and keeps the answer when a page scroll needs separate review."
     ],
     "de": [
-      "Beim Fortsetzen einer Aufgabe prüft Vunemi die Quelldateien erneut. Wenn sich ein Dokument oder Browser-Tab ändert, kannst du den aktuellen Stand prüfen, den Schritt überspringen oder abbrechen. TextEdit-Berechtigungen werden vor dem Schreiben geprüft."
+      "Rückfragen zu Tabellen können schneller beantwortet werden. Vunemi prüft, welche Werte zusammengehören, und behält die Antwort bei, wenn das Scrollen separat überprüft werden muss."
     ],
     "es": [
-      "Al reanudar una tarea, Vunemi vuelve a comprobar los archivos de origen. Si cambia un documento o una pestaña, puedes revisar su estado, omitir el paso o cancelar. Los permisos de TextEdit se comprueban antes de escribir."
+      "Las preguntas de seguimiento sobre tablas pueden resolverse más rápido. Vunemi comprueba qué valores comparar y conserva la respuesta si hay que revisar el desplazamiento por separado."
     ],
     "fr": [
-      "À la reprise, Vunemi vérifie à nouveau les fichiers sources. Si un document ou un onglet change, vous pouvez vérifier son état, passer l’étape ou annuler. Les autorisations de TextEdit sont vérifiées avant toute écriture."
+      "Les réponses aux questions de suivi sur les tableaux peuvent être plus rapides. Vunemi vérifie quelles valeurs comparer et conserve la réponse si le défilement nécessite une vérification distincte."
     ],
     "it": [
-      "Quando riprendi un’attività, Vunemi ricontrolla i file di origine. Se un documento o una scheda cambia, puoi verificarne lo stato, saltare il passaggio o annullare. I permessi di TextEdit vengono controllati prima della scrittura."
+      "Le risposte alle domande successive sulle tabelle possono essere più rapide. Vunemi verifica quali valori confrontare e conserva la risposta se lo scorrimento richiede una verifica separata."
     ],
     "tr": [
-      "Bir göreve devam ettiğinde Vunemi kaynak dosyaları yeniden kontrol eder. Belge veya tarayıcı sekmesi değişirse güncel durumu inceleyebilir, adımı atlayabilir veya işlemi iptal edebilirsin. TextEdit izinleri yazmadan önce kontrol edilir."
+      "Tablolarla ilgili takip soruları daha hızlı yanıtlanabilir. Vunemi hangi değerlerin birlikte karşılaştırılacağını kontrol eder ve sayfa kaydırma işlemi ayrıca incelenirken yanıtı korur."
     ],
     "pt": [
-      "Ao retomar uma tarefa, o Vunemi verifica novamente os arquivos de origem. Se um documento ou uma aba mudar, você pode revisar o estado atual, pular a etapa ou cancelar. As permissões do TextEdit são verificadas antes da escrita."
+      "As respostas a perguntas adicionais sobre tabelas podem ser mais rápidas. O Vunemi verifica quais valores comparar e mantém a resposta quando a rolagem precisa de uma verificação separada."
     ],
     "ru": [
-      "При возобновлении задачи Vunemi повторно проверяет исходные файлы. Если документ или вкладка изменились, можно проверить текущее состояние, пропустить шаг или отменить действие. Разрешения TextEdit проверяются до записи."
+      "Ответы на уточняющие вопросы о таблицах могут быть быстрее. Vunemi проверяет, какие значения стоит сравнивать, и сохраняет ответ, если прокрутку страницы нужно проверить отдельно."
     ],
     "zh": [
-      "恢复任务时，Vunemi 会重新检查源文件。如果文档或浏览器标签页发生变化，你可以查看当前状态、跳过该步骤或取消操作。写入前会检查文本编辑（TextEdit）权限。"
+      "有关表格的追问可以更快得到回答。Vunemi 会核对需要比较的数值，并在需要单独检查页面滚动结果时保留回答。"
     ],
     "ja": [
-      "タスクを再開すると、Vunemi は元のファイルを再確認します。書類やブラウザのタブが変わった場合は、現状の確認、手順のスキップ、キャンセルを選べます。TextEdit の権限は書き込み前に確認されます。"
+      "表に関する追加の質問に、より速く回答できるようになりました。Vunemi は比較する値の組み合わせを確認し、スクロールの結果を別途確認する必要がある場合も回答を保持します。"
     ],
     "ko": [
-      "작업을 재개하면 Vunemi가 원본 파일을 다시 확인합니다. 문서나 브라우저 탭이 변경되면 현재 상태를 확인하거나 단계를 건너뛰거나 취소할 수 있습니다. TextEdit 권한은 쓰기 전에 확인합니다."
+      "표에 대한 후속 질문에 더 빠르게 답할 수 있습니다. Vunemi는 비교할 값을 확인하고 스크롤 결과를 별도로 검토해야 하는 경우에도 답변을 보존합니다."
     ]
   }
 }

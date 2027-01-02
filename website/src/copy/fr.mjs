@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "Nouveautés de cette version",
-    highlights: ["À la reprise, Vunemi vérifie à nouveau les fichiers sources. Si un document ou un onglet change, vous pouvez vérifier son état, passer l’étape ou annuler. Les autorisations de TextEdit sont vérifiées avant toute écriture."],
+    highlights: ["Les réponses aux questions de suivi sur les tableaux peuvent être plus rapides. Vunemi vérifie quelles valeurs comparer et conserve la réponse si le défilement nécessite une vérification distincte."],
     title: "Télécharger Vunemi",
     intro: "Gratuit et open source. Pour les Mac avec puce Apple et macOS 14 ou ultérieur.",
     requirementsTitle: "Il vous faut",

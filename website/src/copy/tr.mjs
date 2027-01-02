@@ -193,7 +193,7 @@ export default {
     title: "Vunemi'yi indir",
     intro: "Ücretsiz ve açık kaynak. Apple Silicon ve macOS 14 veya sonrası olan Mac'ler için.",
     highlightsTitle: "Bu sürümde neler yeni?",
-    highlights: ["Bir göreve devam ettiğinde Vunemi kaynak dosyaları yeniden kontrol eder. Belge veya tarayıcı sekmesi değişirse güncel durumu inceleyebilir, adımı atlayabilir veya işlemi iptal edebilirsin. TextEdit izinleri yazmadan önce kontrol edilir."],
+    highlights: ["Tablolarla ilgili takip soruları daha hızlı yanıtlanabilir. Vunemi hangi değerlerin birlikte karşılaştırılacağını kontrol eder ve sayfa kaydırma işlemi ayrıca incelenirken yanıtı korur."],
     requirementsTitle: "Gerekenler",
     requirements: ["Apple Silicon'lu bir Mac (M1 veya sonrası)", "macOS 14 veya sonrası", "Model için yer: uygulama her modelin boyutunu indirmeden önce gösterir"],
     installTitle: "Kurulum",

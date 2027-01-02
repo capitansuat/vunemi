@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "이번 버전의 새로운 기능",
-    highlights: ["작업을 재개하면 Vunemi가 원본 파일을 다시 확인합니다. 문서나 브라우저 탭이 변경되면 현재 상태를 확인하거나 단계를 건너뛰거나 취소할 수 있습니다. TextEdit 권한은 쓰기 전에 확인합니다."],
+    highlights: ["표에 대한 후속 질문에 더 빠르게 답할 수 있습니다. Vunemi는 비교할 값을 확인하고 스크롤 결과를 별도로 검토해야 하는 경우에도 답변을 보존합니다."],
     title: "Vunemi 다운로드",
     intro: "무료 오픈 소스. Apple 실리콘, macOS 14 이상 Mac용입니다.",
     requirementsTitle: "필요한 것",

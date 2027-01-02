@@ -191,7 +191,7 @@ export default {
   },
   downloadPage: {
     highlightsTitle: "このバージョンの新機能",
-    highlights: ["タスクを再開すると、Vunemi は元のファイルを再確認します。書類やブラウザのタブが変わった場合は、現状の確認、手順のスキップ、キャンセルを選べます。TextEdit の権限は書き込み前に確認されます。"],
+    highlights: ["表に関する追加の質問に、より速く回答できるようになりました。Vunemi は比較する値の組み合わせを確認し、スクロールの結果を別途確認する必要がある場合も回答を保持します。"],
     title: "Vunemi をダウンロード",
     intro: "無料でオープンソース。Apple シリコン搭載、macOS 14 以降の Mac 向けです。",
     requirementsTitle: "必要なもの",
